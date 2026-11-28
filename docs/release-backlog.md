@@ -19,7 +19,7 @@
 
 ### 2. Telemetry Hygiene & Local Insights
 
-- [ ] **FLOW-002** Eliminate telemetry Git noise, keep the command whitelist complete, and add local summary reporting.
+- [x] **FLOW-002** Eliminate telemetry Git noise, keep the command whitelist complete, add local summary reporting, and wire multi-harness executable hooks (`claude-code`, `antigravity`, `gemini`, `cursor`, `pi`, `opencode`, `codex`) with best-effort transcript usage auto-import.
   - Ensure `.aiw/telemetry-buffer.jsonl` is ignored or stored cleanly so read-only commands (`status`, `doctor`) never dirty tracked Git state.
   - Sync `TELEMETRY_COMMANDS` with all registered CLI commands (including `prd`, `pr`, `orchestrate`, `usage-sidecar`) with a parity test so new commands never fall back to `"unknown"`.
   - Add `aiw telemetry summary` to report local command frequency and failure rates without external transmission.

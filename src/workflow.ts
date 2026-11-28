@@ -78,8 +78,8 @@ export const HELP_OUTPUT = [
   "  aiw context | context-summary | context-quality | context-bench | parity",
   "  aiw routing | token-usage | task-usage | cost-report | usage-sidecar <record|report|import>",
   "  aiw orchestrate --plan=path [--execute] [--runner=cli] [--timeout-ms=ms] [--isolate] [--cleanup] [--max-parallel=number]",
-  "  aiw ui [--port=number] | telemetry <status|show|enable|disable> | plugin <create|validate>",
-  "  aiw heartbeat <beat|status|checkpoint> | hooks <install|status>",
+  "  aiw ui [--port=number] | telemetry <status|show|summary|purge|enable|disable> | plugin <create|validate>",
+  "  aiw heartbeat [--session=id] [--transcript=path] [--json] | hooks <install|status> [--target=harness]",
 ].join("\n");
 
 export async function runCommand(

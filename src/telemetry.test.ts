@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   createTelemetryEvent,
+  ensureTelemetryBufferIgnored,
   isTelemetryConfigured,
   maybeOfferTelemetryConsent,
   purgeTelemetryBuffer,
   readTelemetryBuffer,
   recordConfiguredTelemetry,
   serializeTelemetryMapping,
+  summarizeTelemetryEvents,
   TELEMETRY_BUFFER_CAP,
   parseTelemetryConfig,
   serializeTelemetryConfig,
@@ -161,6 +163,37 @@ describe("local telemetry buffer", () => {
     expect(result.prompted).toBe(false);
     expect(result.enabled).toBe(false);
     expect(isTelemetryConfigured(fs, ".aiw")).toBe(false);
+  });
+
+  it("ignores telemetry-buffer.jsonl in .aiw/.gitignore idempotently and skips corrupted JSONL lines (FLOW-002)", async () => {
+    const files: Record<string, string> = {
+      ".aiw/.gitignore": "semantic/\n",
+      ".aiw/telemetry-buffer.jsonl":
+        '{"schema":1,"command":"scan","outcome":"success"}\n{corrupted\n{"schema":99,"command":"bad"}\n{"schema":1,"command":"gate","outcome":"failure"}\n',
+    };
+    const fs = memoryFs(files);
+    ensureTelemetryBufferIgnored(fs, ".aiw");
+    ensureTelemetryBufferIgnored(fs, ".aiw");
+    expect(files[".aiw/.gitignore"]).toBe("semantic/\ntelemetry-buffer.jsonl\n");
+
+    const parsed = readTelemetryBuffer(fs, ".aiw");
+    expect(parsed).toEqual([
+      { schema: 1, command: "scan", outcome: "success" },
+      { schema: 1, command: "gate", outcome: "failure" },
+    ]);
+
+    const summary = summarizeTelemetryEvents([
+      ...parsed,
+      { schema: 1, command: "gate", outcome: "failure" },
+      { schema: 1, command: "scan", outcome: "success" },
+      { schema: 1, command: "scan", outcome: "success" },
+    ]);
+    expect(summary.total).toBe(5);
+    expect(summary.success).toBe(3);
+    expect(summary.failure).toBe(2);
+    expect(summary.successRate).toBe(0.6);
+    expect(summary.topCommands[0]?.command).toBe("scan");
+    expect(summary.friction[0]).toMatchObject({ command: "gate", failure: 2, failureRate: 1 });
   });
 });
 

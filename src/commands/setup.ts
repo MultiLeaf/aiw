@@ -381,6 +381,7 @@ function handleUninstall({ args, root, aiw, fs }: CommandContext): CommandResult
     "team-preset.yml",
     "registries.yml",
     "telemetry.yml",
+    "telemetry-buffer.jsonl",
     "checkpoints/migration-backup.yml",
   ];
   const dryRun = args.includes("--dry-run");

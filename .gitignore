@@ -4,6 +4,7 @@
 .aiw/semantic.yml
 .aiw/decision.yml
 .aiw/telemetry.yml
+.aiw/telemetry-buffer.jsonl
 .aiw/overrides.yml
 dist
 node_modules/
