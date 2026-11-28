@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { nodeFileSystem } from "../files.js";
+import { TELEMETRY_COMMANDS } from "../telemetry.js";
 import { HELP_OUTPUT, REGISTERED_COMMANDS, runCommand } from "../workflow.js";
 import {
   containsCredential,
@@ -43,6 +44,11 @@ describe("workflow command dispatcher contract", () => {
     const missing = REGISTERED_COMMANDS.filter(
       (command) => !new RegExp(`\\b${command.replace(/-/g, "\\-")}\\b`).test(HELP_OUTPUT),
     );
+    expect(missing).toEqual([]);
+  });
+
+  it("allowlists every registered command in TELEMETRY_COMMANDS (FLOW-002)", () => {
+    const missing = REGISTERED_COMMANDS.filter((command) => !TELEMETRY_COMMANDS.has(command));
     expect(missing).toEqual([]);
   });
 });

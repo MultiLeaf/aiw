@@ -1,3 +1,4 @@
+import { debugLog } from "./debug.js";
 import type { CommandResult, FileSystem } from "./types.js";
 import { loadSettings, saveSettingsSection } from "./settings.js";
 
@@ -72,46 +73,75 @@ export async function maybeOfferTelemetryConsent(
   return { prompted: true, enabled: await offerTelemetryConsent(fs, aiwPath, answer) };
 }
 
-const TELEMETRY_COMMANDS = new Set([
+export const TELEMETRY_COMMANDS: ReadonlySet<string> = new Set([
   "adr",
+  "approve",
+  "assess",
   "audit-package",
   "brainstorm",
   "capabilities",
   "confirm",
   "context",
+  "context-bench",
   "context-quality",
   "context-summary",
+  "cost-report",
+  "ctx",
   "decision",
+  "diagnosis",
+  "digest",
   "doctor",
+  "eval",
+  "evaluate",
   "gate",
   "generate",
+  "heartbeat",
+  "hooks",
   "install",
+  "migrate",
+  "orchestrate",
   "organization-policy",
+  "parity",
   "plan",
   "plugin",
+  "policy",
   "policy-check",
+  "pr",
+  "prd",
   "preset",
+  "proposals",
   "recommend",
   "registry",
+  "reject",
   "repair",
   "resolve",
+  "risk",
   "rollback",
+  "routing",
+  "rules-candidates",
   "scan",
   "self-validate",
   "semantic",
   "skills",
+  "skip",
   "spec",
+  "standards",
   "status",
   "sync",
   "target",
+  "task",
+  "task-usage",
   "telemetry",
   "token-usage",
   "trace",
+  "ui",
   "uninstall",
   "update",
+  "usage-sidecar",
   "validate",
   "verify",
   "verify-package",
+  "workflow",
 ]);
 
 export function parseTelemetryMapping(raw: unknown): TelemetryConfig {
@@ -191,22 +221,56 @@ export function createTelemetryEvent(
 export const TELEMETRY_BUFFER_FILE = "telemetry-buffer.jsonl";
 export const TELEMETRY_BUFFER_CAP = 200;
 
+export type TelemetryCommandStats = {
+  command: string;
+  total: number;
+  success: number;
+  failure: number;
+  failureRate: number;
+};
+
+export type TelemetrySummary = {
+  total: number;
+  cap: number;
+  success: number;
+  failure: number;
+  successRate: number;
+  topCommands: TelemetryCommandStats[];
+  friction: TelemetryCommandStats[];
+};
+
 export function telemetryBufferPath(aiwPath: string): string {
   return `${aiwPath}/${TELEMETRY_BUFFER_FILE}`;
+}
+
+/** Ensure `.aiw/.gitignore` ignores `telemetry-buffer.jsonl` without disturbing existing rules. */
+export function ensureTelemetryBufferIgnored(fs: FileSystem, aiwPath: string): void {
+  const ignorePath = `${aiwPath}/.gitignore`;
+  const existing = fs.exists(ignorePath) ? fs.read(ignorePath) : "";
+  const lines = existing.split(/\r?\n/).map((line) => line.trim());
+  if (lines.includes(TELEMETRY_BUFFER_FILE)) return;
+  const prefix = existing.length === 0 ? "" : existing.endsWith("\n") ? existing : `${existing}\n`;
+  fs.write(ignorePath, `${prefix}${TELEMETRY_BUFFER_FILE}\n`);
 }
 
 export function readTelemetryBuffer(fs: FileSystem, aiwPath: string): TelemetryEvent[] {
   const path = telemetryBufferPath(aiwPath);
   if (!fs.exists(path)) return [];
-  return fs
-    .read(path)
-    .split(/\r?\n/)
-    .filter((line) => line.trim().length > 0)
-    .map((line) => {
+  const events: TelemetryEvent[] = [];
+  for (const line of fs.read(path).split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    try {
       const parsed = JSON.parse(line) as TelemetryEvent;
-      if (parsed.schema !== 1) throw new Error("Invalid buffered telemetry event");
-      return parsed;
-    });
+      if (parsed.schema !== 1) {
+        debugLog("telemetry", "skipped buffered telemetry event with unsupported schema");
+        continue;
+      }
+      events.push(parsed);
+    } catch (error) {
+      debugLog("telemetry", "skipped malformed telemetry buffer line", error);
+    }
+  }
+  return events;
 }
 
 export function appendTelemetryBuffer(
@@ -214,12 +278,63 @@ export function appendTelemetryBuffer(
   aiwPath: string,
   event: TelemetryEvent,
 ): void {
+  ensureTelemetryBufferIgnored(fs, aiwPath);
   const buffered = [...readTelemetryBuffer(fs, aiwPath), event];
   const rotated = buffered.slice(Math.max(0, buffered.length - TELEMETRY_BUFFER_CAP));
   fs.write(
     telemetryBufferPath(aiwPath),
     `${rotated.map((item) => JSON.stringify(item)).join("\n")}\n`,
   );
+}
+
+export function summarizeTelemetryEvents(events: TelemetryEvent[]): TelemetrySummary {
+  const byCommand = new Map<string, { success: number; failure: number }>();
+  let totalSuccess = 0;
+  let totalFailure = 0;
+  for (const event of events) {
+    const command = event.command ?? "unknown";
+    const entry = byCommand.get(command) ?? { success: 0, failure: 0 };
+    if (event.outcome === "failure") {
+      entry.failure += 1;
+      totalFailure += 1;
+    } else {
+      entry.success += 1;
+      totalSuccess += 1;
+    }
+    byCommand.set(command, entry);
+  }
+  const stats: TelemetryCommandStats[] = [...byCommand.entries()].map(([command, counts]) => {
+    const total = counts.success + counts.failure;
+    return {
+      command,
+      total,
+      success: counts.success,
+      failure: counts.failure,
+      failureRate: total > 0 ? Number((counts.failure / total).toFixed(4)) : 0,
+    };
+  });
+  const topCommands = [...stats].sort((a, b) =>
+    b.total !== a.total ? b.total - a.total : a.command.localeCompare(b.command),
+  );
+  const friction = stats
+    .filter((entry) => entry.failure > 0)
+    .sort((a, b) =>
+      b.failure !== a.failure
+        ? b.failure - a.failure
+        : b.failureRate !== a.failureRate
+          ? b.failureRate - a.failureRate
+          : a.command.localeCompare(b.command),
+    );
+  const total = events.length;
+  return {
+    total,
+    cap: TELEMETRY_BUFFER_CAP,
+    success: totalSuccess,
+    failure: totalFailure,
+    successRate: total > 0 ? Number((totalSuccess / total).toFixed(4)) : 1,
+    topCommands,
+    friction,
+  };
 }
 
 export function purgeTelemetryBuffer(fs: FileSystem, aiwPath: string): void {
@@ -241,8 +356,9 @@ export async function recordConfiguredTelemetry(
         const event = createTelemetryEvent(command, result, config);
         if (event) appendTelemetryBuffer(fs, aiwPath, event);
       }
-    } catch {
+    } catch (error) {
       // Telemetry must never affect the requested workflow operation.
+      debugLog("telemetry", "failed to append local telemetry buffer", error);
     }
     return;
   }
@@ -251,8 +367,9 @@ export async function recordConfiguredTelemetry(
     if (!isTelemetryConfigured(fs, aiwPath)) return;
     const event = createTelemetryEvent(command, result, config);
     if (event) await client.record(event);
-  } catch {
+  } catch (error) {
     // Telemetry must never affect the requested workflow operation.
+    debugLog("telemetry", "host telemetry client recording failed", error);
   }
 }
 
