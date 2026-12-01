@@ -12,7 +12,6 @@ import {
   type TaskUsageSummary,
 } from "../cost-attribution.js";
 import {
-  APPROVAL_STAGES,
   createApprovalLedger,
   effectiveLane,
   getUnresolvedPrerequisites,
@@ -274,7 +273,7 @@ export function readActiveWorkflow(
 }
 
 export function workflowNextAction(ledger: ApprovalLedger): string {
-  const next = APPROVAL_STAGES.find(
+  const next = processStages(ledger).find(
     (stage) =>
       ledger.stages[stage]?.status !== "approved" && ledger.stages[stage]?.status !== "skipped",
   );

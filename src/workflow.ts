@@ -51,7 +51,7 @@ export const HELP_OUTPUT = [
   "  aiw capabilities [--target=target]",
   "",
   "SDD workflow & gates:",
-  "  aiw workflow <start|status|complete|abandon> [--id=id] [--reason=text]",
+  "  aiw workflow <start|status|summary|prune|complete|abandon> [--id=id] [--reason=text]",
   "  aiw task <start|status|escalate|evidence> [--ticket=TEAM-123|--no-ticket] [--lane=light --lane-reason=text]",
   "  aiw brainstorm | prd | spec | adr | plan | pr | diagnosis | assess",
   "  aiw gate <stage> [--observe] [--triage] | approve <stage> | reject <stage> --reason=text | skip <stage> --reason=text",

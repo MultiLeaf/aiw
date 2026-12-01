@@ -14,8 +14,10 @@ import { debugLog } from "../debug.js";
 import { assertSafeProjectPath, writeProjectFilesAtomically } from "../files.js";
 import {
   detectStageListDrift,
+  effectiveLane,
   parseApprovalLedgerLenient,
   parseWorkflowSession,
+  processStages,
   recordDriftSkip,
   serializeApprovalLedger,
   stageDefinition,
@@ -208,9 +210,17 @@ function handleStatus({ aiw, fs }: CommandContext): CommandResult {
     const workflowPath = join(aiw, "workflow.yml");
     if (!fs.exists(workflowPath)) return { exitCode: 0, output: manifest };
     const { session, ledger } = readWorkflowState(aiw, fs, false);
+    const stages = processStages(ledger);
+    const resolved = stages.filter(
+      (stage) =>
+        ledger.stages[stage]?.status === "approved" || ledger.stages[stage]?.status === "skipped",
+    ).length;
+    const processName = ledger.process ?? "feature";
+    const lane = effectiveLane(session);
+    const ticketSuffix = session.ticket ? ` · ticket: ${session.ticket}` : "";
     return {
       exitCode: 0,
-      output: `${manifest}\nSDD workflow ${session.workflowId} (${session.status})\n${workflowNextAction(ledger)}`,
+      output: `${manifest}\nSDD workflow ${session.workflowId} (${session.status})\nProcess: ${processName} · Lane: ${lane}${ticketSuffix} · Progress: ${resolved}/${stages.length} stages\n${workflowNextAction(ledger)}`,
     };
   } catch (error) {
     return { exitCode: 1, error: error instanceof Error ? error.message : String(error) };
