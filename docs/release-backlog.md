@@ -27,7 +27,7 @@
 
 ### 3. Artifact & Checkpoint Lifecycle Hygiene
 
-- [ ] **FLOW-003** Add checkpoint pruning and a unified active-workflow status view.
+- [x] **FLOW-003** Add checkpoint pruning and a unified active-workflow status view.
   - Add `aiw workflow prune` (with `--dry-run` and `--keep=<N>`) to archive or remove old closed `task-light-*.yml` and `workflow-*-approvals.yml` checkpoints under `.aiw/checkpoints/`.
   - Add `aiw workflow summary` (and enrich `aiw status`) to show the active workflow's stage tree, artifact paths, gate states, and next required action in one screen.
   - _Acceptance:_ `aiw workflow prune --dry-run` previews without mutating state and never touches active workflow checkpoints; `aiw workflow summary` accurately reflects ledger and artifact state.

@@ -27,6 +27,13 @@ import {
 } from "../human-approval.js";
 import { collectWorkingTreeChanges } from "../risk-assess.js";
 import type { CommandResult, HumanApprovalStage } from "../types.js";
+import {
+  applyCheckpointPrune,
+  buildWorkflowSummary,
+  formatPruneReport,
+  formatWorkflowSummary,
+  planCheckpointPrune,
+} from "../workflow-lifecycle.js";
 import { installationRequired, parseNamedOptions } from "./shared.js";
 import type { CommandContext, CommandHandler } from "./types.js";
 import {
@@ -231,7 +238,7 @@ function handleTask({ args, root, aiw, fs }: CommandContext): CommandResult {
       );
       return { exitCode: 0, output: lines.join("\n") };
     }
-    const next = APPROVAL_STAGES.find(
+    const next = processStages(ledger).find(
       (stage) => (ledger.stages[stage]?.status ?? "not-started") === "not-started",
     );
     if (session.status === "active" && next)
@@ -296,6 +303,48 @@ async function handleWorkflow({
       exitCode: 0,
       output: `Workflow ${session.workflowId} (${session.status})\n${stages.join("\n")}\n${workflowNextAction(ledger)}`,
     };
+  }
+  if (action === "summary") {
+    const jsonOutput = args.slice(2).includes("--json");
+    const extra = args.slice(2).filter((argument) => argument !== "--json");
+    if (extra.length > 0) return { exitCode: 1, error: "Usage: aiw workflow summary [--json]" };
+    if (!fs.exists(sessionPath)) {
+      return jsonOutput
+        ? { exitCode: 0, output: JSON.stringify({ active: false, workflow: null }, null, 2) }
+        : { exitCode: 0, output: "No SDD workflow is active." };
+    }
+    const { session, ledger } = readWorkflowState(aiw, fs, false);
+    const model = buildWorkflowSummary(fs, root, aiw, session, ledger, workflowNextAction(ledger));
+    return {
+      exitCode: 0,
+      output: jsonOutput ? JSON.stringify(model, null, 2) : formatWorkflowSummary(model),
+    };
+  }
+  if (action === "prune") {
+    const flags = args.slice(2);
+    const dryRun = flags.includes("--dry-run");
+    const includeHeartbeats = flags.includes("--include-heartbeats");
+    const named = parseNamedOptions(
+      flags.filter((argument) => argument !== "--dry-run" && argument !== "--include-heartbeats"),
+      ["keep"],
+    );
+    if (!named) {
+      return {
+        exitCode: 1,
+        error: "Usage: aiw workflow prune [--dry-run] [--keep=N] [--include-heartbeats]",
+      };
+    }
+    const keepRaw = named.keep;
+    const keep = keepRaw === undefined ? 10 : Number(keepRaw);
+    if (!Number.isSafeInteger(keep) || keep < 0) {
+      return { exitCode: 1, error: "--keep must be a non-negative integer." };
+    }
+    const plan = planCheckpointPrune(fs, aiw, { keep, includeHeartbeats });
+    if (dryRun) {
+      return { exitCode: 0, output: formatPruneReport(plan, true) };
+    }
+    const removed = applyCheckpointPrune(fs, aiw, plan);
+    return { exitCode: 0, output: formatPruneReport(plan, false, removed) };
   }
   if (action === "abandon") {
     const options = parseNamedOptions(args.slice(2), ["reason"]);
@@ -448,7 +497,7 @@ async function handleWorkflow({
   }
   return {
     exitCode: 1,
-    error: "Usage: aiw workflow <start|status|complete> [options]",
+    error: "Usage: aiw workflow <start|status|summary|prune|complete|abandon> [options]",
   };
 }
 
