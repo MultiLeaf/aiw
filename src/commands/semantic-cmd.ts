@@ -1,0 +1,194 @@
+import { join } from "node:path";
+import { debugLog } from "../debug.js";
+import { scanProject } from "../scanner.js";
+import {
+  buildCoveringTestQuery,
+  createOllamaEmbeddingProvider,
+  inspectSemanticIndexFreshness,
+  loadSemanticConfig,
+  parseSemanticIndex,
+  parseSemanticQueryArgs,
+  querySemanticIndex,
+  renderJudgeContext,
+  SEMANTIC_INDEX_PATH,
+} from "../semantic.js";
+import type { CommandResult } from "../types.js";
+import {
+  buildAndSaveSemanticIndex,
+  executeSemanticQuery,
+  readIndexableFile,
+} from "./semantic-query.js";
+import { parseNamedOptions } from "./shared.js";
+import type { CommandContext } from "./types.js";
+
+export { executeSemanticQuery, type SemanticQueryExecutionResult } from "./semantic-query.js";
+
+export async function handleSemantic(ctx: CommandContext): Promise<CommandResult> {
+  const { args, root, aiw, fs, services } = ctx;
+  const usage =
+    "Usage: aiw semantic index [--full] | aiw semantic query <query> [--text=<query>] [--mode=hybrid|vector|lexical] [--top-k=N] [--rerank] [--refresh] [--json] | aiw semantic judge-context --paths=a.ts,b.ts [--budget=N] | aiw semantic status";
+  const action = args[1];
+  const semanticConfig = loadSemanticConfig(fs, aiw);
+  if (action === "index") {
+    if (!semanticConfig?.enabled)
+      return {
+        exitCode: 1,
+        error:
+          "Semantic mapping is disabled. Set semantic.enabled=true in .aiw/settings.yml to build an index.",
+      };
+    const full = args.slice(2).includes("--full");
+    const provider = services.embeddingProvider ?? createOllamaEmbeddingProvider(semanticConfig);
+    if (!(await provider.available()))
+      return {
+        exitCode: 1,
+        error: `Semantic model ${semanticConfig.model} is not available at ${semanticConfig.baseUrl}.`,
+      };
+    const { index, stats } = await buildAndSaveSemanticIndex(ctx, semanticConfig, provider, full);
+    const reused = stats?.reusedChunks ?? 0;
+    const embedded = stats?.embeddedChunks ?? index.chunks.length;
+    return {
+      exitCode: 0,
+      output: `Semantic index updated (${semanticConfig.model}): ${index.chunks.length} total chunks (${reused} reused, ${embedded} embedded).`,
+    };
+  }
+  if (action === "status") {
+    const config = semanticConfig;
+    if (!config)
+      return {
+        exitCode: 0,
+        output: `Semantic mapping is not configured. Add a semantic section to .aiw/settings.yml to enable it.`,
+      };
+    const indexPath = join(aiw, SEMANTIC_INDEX_PATH);
+    let built = "index: not built (run aiw scan or aiw semantic index)";
+    if (fs.exists(indexPath)) {
+      const index = parseSemanticIndex(fs.read(indexPath));
+      const lines = [`indexed chunks: ${index.chunks.length}`];
+      try {
+        const scanFiles = await (services.scanner?.scan(root) ?? scanProject(root));
+        const freshness = await inspectSemanticIndexFreshness(
+          index,
+          scanFiles.files,
+          async (file) => readIndexableFile(fs, root, file),
+          config,
+        );
+        if (!freshness.incremental) {
+          lines.push(
+            "index freshness: legacy (no file hashes; run `aiw semantic index` to upgrade)",
+          );
+        } else if (freshness.totalStale === 0) {
+          lines.push("index freshness: up to date");
+        } else {
+          lines.push(
+            `index freshness: ${freshness.totalStale} stale file(s) (${freshness.addedFiles} added, ${freshness.changedFiles} changed, ${freshness.removedFiles} removed) — run \`aiw semantic index\` or \`aiw semantic query --refresh\``,
+          );
+        }
+      } catch (error) {
+        debugLog("models", "semantic freshness inspection skipped during status", error);
+      }
+      built = lines.join("\n");
+    }
+    return {
+      exitCode: 0,
+      output: `Semantic mapping ${config.enabled ? "enabled" : "disabled"}: model ${config.model} at ${config.baseUrl}\n${built}`,
+    };
+  }
+  if (action === "judge-context") {
+    const parsed = parseNamedOptions(args.slice(2), ["paths", "budget"]);
+    if (!parsed?.paths)
+      return {
+        exitCode: 1,
+        error: "Usage: aiw semantic judge-context --paths=a.ts,b.ts [--budget=N]",
+      };
+    if (!semanticConfig?.enabled)
+      return {
+        exitCode: 1,
+        error:
+          "Semantic mapping is disabled. Set semantic.enabled=true in .aiw/settings.yml to use judge context.",
+      };
+    const config = semanticConfig;
+    const indexPath = join(aiw, SEMANTIC_INDEX_PATH);
+    if (!fs.exists(indexPath))
+      return {
+        exitCode: 1,
+        error:
+          "Semantic index is missing. Run aiw scan to build it before requesting judge context.",
+      };
+    const provider = services.embeddingProvider ?? createOllamaEmbeddingProvider(config);
+    if (!(await provider.available()))
+      return {
+        exitCode: 1,
+        error: `Semantic model ${config.model} is not available at ${config.baseUrl}. Judges fall back to the raw diff (fail-safe).`,
+      };
+    const paths = parsed.paths
+      .split(",")
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const budget = Number(parsed.budget ?? 4000);
+    if (!Number.isFinite(budget) || budget <= 0)
+      return { exitCode: 1, error: "--budget must be a positive number." };
+    const chunks: { file: string; excerpt: string }[] = [];
+    for (const path of paths) {
+      const matches = await querySemanticIndex(
+        parseSemanticIndex(fs.read(indexPath)),
+        buildCoveringTestQuery(path),
+        provider,
+        config,
+      );
+      for (const match of matches) chunks.push({ file: match.file, excerpt: match.excerpt });
+    }
+    return {
+      exitCode: 0,
+      output:
+        renderJudgeContext("## Changed paths\n" + paths.join("\n"), chunks, budget) +
+        "\n(context aids only — retrieval results are never confirmed facts)",
+    };
+  }
+  if (action === "query") {
+    const parsed = parseSemanticQueryArgs(args.slice(2));
+    if (!parsed) return { exitCode: 1, error: usage };
+    const result = await executeSemanticQuery(ctx, parsed);
+    if (result.error) return { exitCode: 1, error: result.error };
+    if (parsed.json) {
+      return {
+        exitCode: 0,
+        output: JSON.stringify(
+          {
+            query: result.query,
+            mode: result.mode,
+            degraded: result.degraded,
+            advisories: result.advisories,
+            matches: result.matches,
+          },
+          null,
+          2,
+        ),
+      };
+    }
+    const body =
+      result.matches.length === 0
+        ? "No semantic matches."
+        : result.matches
+            .map((match) => {
+              const details = [
+                `score ${match.score.toFixed(3)}`,
+                ...(result.mode === "hybrid" && match.vectorScore !== undefined
+                  ? [`vec ${match.vectorScore.toFixed(3)}`]
+                  : []),
+                ...(result.mode === "hybrid" && match.lexicalScore !== undefined
+                  ? [`bm25 ${match.lexicalScore.toFixed(2)}`]
+                  : []),
+                ...(match.rerankScore !== undefined
+                  ? [`rerank ${match.rerankScore.toFixed(3)}`]
+                  : []),
+              ].join(", ");
+              return `- ${match.file} (${details})\n  ${match.excerpt}`;
+            })
+            .join("\n");
+    const trailer = result.advisories.join("\n");
+    return {
+      exitCode: 0,
+      output: trailer ? `${body}\n${trailer}` : body,
+    };
+  }
+  return { exitCode: 1, error: usage };
+}

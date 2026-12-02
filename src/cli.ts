@@ -2,9 +2,19 @@
 import { nodeFileSystem } from "./files.js";
 import { runCommand, type WorkflowServices } from "./workflow.js";
 import type { CommandResult } from "./types.js";
-import { recordConfiguredTelemetry } from "./telemetry.js";
+import { extractBlockingReasonCode, recordConfiguredTelemetry } from "./telemetry.js";
 import { join } from "node:path";
 import { startDashboard } from "./dashboard.js";
+
+function readActiveTarget(aiwPath: string): string | undefined {
+  const manifestPath = join(aiwPath, "manifest.yml");
+  if (!nodeFileSystem.exists(manifestPath)) return undefined;
+  try {
+    return nodeFileSystem.read(manifestPath).match(/^\s*active:\s*(\S+)/m)?.[1];
+  } catch {
+    return undefined;
+  }
+}
 
 export function run(
   args: string[],
@@ -31,6 +41,7 @@ async function runWithTelemetry(
     },
     ...services,
   };
+  const startedAt = Date.now();
   const result = await runCommand(args, root, nodeFileSystem, dependencies);
   if (
     args[0] === "ui" ||
@@ -38,13 +49,12 @@ async function runWithTelemetry(
     (args[0] === "telemetry" && result.exitCode !== 0)
   )
     return result;
-  await recordConfiguredTelemetry(
-    nodeFileSystem,
-    join(root, ".aiw"),
-    services.telemetry,
-    args[0],
-    result,
-  );
+  const aiwPath = join(root, ".aiw");
+  await recordConfiguredTelemetry(nodeFileSystem, aiwPath, services.telemetry, args[0], result, {
+    durationMs: Date.now() - startedAt,
+    reasonCode: extractBlockingReasonCode(result.error),
+    target: readActiveTarget(aiwPath),
+  });
   return result;
 }
 if (process.argv[1]?.endsWith("cli.js") || process.argv[1]?.endsWith("/aiw")) {
