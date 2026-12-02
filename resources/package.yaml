@@ -38,6 +38,11 @@ resources:
     - { id: review-judge-b, version: 0.1.0, path: skills/review-judge-b.md }
     - { id: review-refuter, version: 0.1.0, path: skills/review-refuter.md }
     - { id: pr-submission, version: 0.1.0, path: skills/pr-submission.md }
+    - { id: product-requirements, version: 0.1.0, path: skills/product-requirements.md }
+    - { id: bugfix-diagnosis, version: 0.1.0, path: skills/bugfix-diagnosis.md }
+    - { id: release-management, version: 0.1.0, path: skills/release-management.md }
+    - { id: python-development, version: 0.1.0, path: skills/python-development.md }
+    - { id: go-development, version: 0.1.0, path: skills/go-development.md }
   rules:
     - { id: language-policy, version: 0.1.0, path: rules/language-policy.md }
     - { id: tdd-policy, version: 0.1.0, path: rules/tdd-policy.md }
@@ -61,6 +66,10 @@ resources:
     - { id: documentation-writer, version: 0.1.0, path: agents/documentation-writer.md }
     - { id: nestjs-engineer, version: 0.1.0, path: agents/nestjs-engineer.md }
     - { id: prisma-engineer, version: 0.1.0, path: agents/prisma-engineer.md }
+    - { id: bugfix-investigator, version: 0.1.0, path: agents/bugfix-investigator.md }
+    - { id: python-engineer, version: 0.1.0, path: agents/python-engineer.md }
+    - { id: go-engineer, version: 0.1.0, path: agents/go-engineer.md }
+    - { id: frontend-engineer, version: 0.1.0, path: agents/frontend-engineer.md }
   hooks:
     - { id: pre-implementation, version: 0.1.0, path: hooks/pre-implementation.md }
     - { id: post-implementation, version: 0.1.0, path: hooks/post-implementation.md }
@@ -82,6 +91,7 @@ resources:
     - { id: migration-report, version: 0.1.0, path: templates/migration-report.md }
     - { id: product-requirements, version: 0.1.0, path: templates/product-requirements.md }
     - { id: pr-readiness, version: 0.1.0, path: templates/pr-readiness.md }
+    - { id: diagnosis, version: 0.1.0, path: templates/diagnosis.md }
 provides:
   skills:
     [
@@ -107,6 +117,11 @@ provides:
       review-judge-b,
       review-refuter,
       pr-submission,
+      product-requirements,
+      bugfix-diagnosis,
+      release-management,
+      python-development,
+      go-development,
     ]
   rules:
     [
@@ -134,6 +149,10 @@ provides:
       documentation-writer,
       nestjs-engineer,
       prisma-engineer,
+      bugfix-investigator,
+      python-engineer,
+      go-engineer,
+      frontend-engineer,
     ]
   hooks: [pre-implementation, post-implementation, pre-commit, post-change, pre-release]
   templates:
@@ -152,4 +171,5 @@ provides:
       migration-report,
       product-requirements,
       pr-readiness,
+      diagnosis,
     ]

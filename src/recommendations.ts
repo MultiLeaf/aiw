@@ -69,6 +69,56 @@ const CATALOG: Capability[] = [
         : undefined,
   },
   {
+    id: "product-requirements",
+    provider: "multileaf",
+    universal: true,
+    rationale:
+      "Product framing (problem, users, outcomes, non-goals, success signals) clarifies scope before technical specification.",
+    permissions: [],
+    resources: local([
+      { type: "skills", id: "product-requirements" },
+      { type: "agents", id: "requirements-analyst" },
+      { type: "templates", id: "product-requirements" },
+    ]),
+    matches: (profile) =>
+      hasProjectSignals(profile)
+        ? { evidence: projectEvidence(profile), confidence: 0.86 }
+        : undefined,
+  },
+  {
+    id: "bugfix-diagnosis",
+    provider: "multileaf",
+    universal: true,
+    rationale:
+      "Evidence-first bug diagnosis ensures defects are reproduced and root-caused before editing production code.",
+    permissions: [],
+    resources: local([
+      { type: "skills", id: "bugfix-diagnosis" },
+      { type: "agents", id: "bugfix-investigator" },
+      { type: "templates", id: "diagnosis" },
+    ]),
+    matches: (profile) =>
+      hasProjectSignals(profile)
+        ? { evidence: projectEvidence(profile), confidence: 0.88 }
+        : undefined,
+  },
+  {
+    id: "release-management",
+    provider: "multileaf",
+    universal: true,
+    rationale:
+      "Reproducible releases benefit from explicit SemVer, changelog, audit, and post-publish verification discipline.",
+    permissions: [],
+    resources: local([
+      { type: "skills", id: "release-management" },
+      { type: "hooks", id: "pre-release" },
+    ]),
+    matches: (profile) =>
+      hasProjectSignals(profile)
+        ? { evidence: projectEvidence(profile), confidence: 0.82 }
+        : undefined,
+  },
+  {
     id: "requirements-specification",
     provider: "multileaf",
     universal: true,
@@ -269,6 +319,7 @@ const CATALOG: Capability[] = [
     permissions: [],
     resources: local([
       { type: "skills", id: "technical-design" },
+      { type: "agents", id: "frontend-engineer" },
       { type: "agents", id: "technical-architect" },
       { type: "rules", id: "architecture-policy" },
       { type: "templates", id: "technical-design" },
@@ -286,6 +337,7 @@ const CATALOG: Capability[] = [
     permissions: [],
     resources: local([
       { type: "skills", id: "vite-frontend" },
+      { type: "agents", id: "frontend-engineer" },
       { type: "agents", id: "typescript-engineer" },
       { type: "rules", id: "quality-gates" },
       { type: "templates", id: "technical-design" },
@@ -293,6 +345,38 @@ const CATALOG: Capability[] = [
     matches: (profile) =>
       profile.frameworks.includes("vite")
         ? { evidence: projectEvidence(profile, "vite"), confidence: 1 }
+        : undefined,
+  },
+  {
+    id: "python-development",
+    provider: "multileaf",
+    rationale:
+      "Python is detected; add typed Python development practices, pytest-first verification, and specialist guidance.",
+    permissions: [],
+    resources: local([
+      { type: "skills", id: "python-development" },
+      { type: "agents", id: "python-engineer" },
+      { type: "rules", id: "quality-gates" },
+    ]),
+    matches: (profile) =>
+      profile.runtime.languages.includes("python")
+        ? { evidence: ["language:python"], confidence: 1 }
+        : undefined,
+  },
+  {
+    id: "go-development",
+    provider: "multileaf",
+    rationale:
+      "Go is detected; add idiomatic error handling, race-tested verification, and Go specialist guidance.",
+    permissions: [],
+    resources: local([
+      { type: "skills", id: "go-development" },
+      { type: "agents", id: "go-engineer" },
+      { type: "rules", id: "quality-gates" },
+    ]),
+    matches: (profile) =>
+      profile.runtime.languages.includes("go")
+        ? { evidence: ["language:go"], confidence: 1 }
         : undefined,
   },
   {

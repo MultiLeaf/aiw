@@ -34,7 +34,7 @@
 
 ### 4. Skills, Agents, Rules & Hooks Coverage
 
-- [ ] **FLOW-004** Close resource gaps across workflow stages, common stacks, and hook validation.
+- [x] **FLOW-004** Close resource gaps across workflow stages, common stacks, and hook validation.
   - Add dedicated bundled skills for uncovered workflow stages: `product-requirements`, `bugfix-diagnosis`, and `release-management` (aligned with `resources/hooks/pre-release.md`).
   - Broaden bundled agent/skill coverage beyond NestJS/Prisma/Vite with stack-agnostic or high-demand roles (e.g., `bugfix-investigator`, Python/Go/React-Next.js specialists).
   - Extend `aiw doctor` to verify installed project hooks remain in sync with bundled hook contracts.
