@@ -13,6 +13,11 @@ import { BASE_DIRECTORIES, WORKFLOW_DIRECTORY } from "../constants.js";
 import { debugLog } from "../debug.js";
 import { assertSafeProjectPath, writeProjectFilesAtomically } from "../files.js";
 import {
+  HOOK_HARNESS_TARGETS,
+  inspectHarnessHooks,
+  installHarnessHooks,
+} from "../hook-installer.js";
+import {
   detectStageListDrift,
   effectiveLane,
   parseApprovalLedgerLenient,
@@ -338,6 +343,43 @@ async function handleDoctor({ args, root, aiw, fs }: CommandContext): Promise<Co
       }
     }
   }
+  // FLOW-004: verify installed project harness hooks remain valid and in sync.
+  const hookStatuses = HOOK_HARNESS_TARGETS.map((target) => inspectHarnessHooks(fs, root, target));
+  const invalidHooks = hookStatuses.filter((status) => status.state === "invalid");
+  if (invalidHooks.length > 0) {
+    return {
+      exitCode: 1,
+      error: `Invalid harness hook configuration detected:\n${invalidHooks
+        .map(
+          (status) => `- ${status.target} [${status.configPath}]: ${status.detail ?? "malformed"}`,
+        )
+        .join(
+          "\n",
+        )}\nFix or remove the malformed hook file, then rerun \`aiw hooks install --target=<harness>\`.`,
+    };
+  }
+  const partialHooks = hookStatuses.filter((status) => status.state === "partial");
+  let hookNote = "";
+  if (partialHooks.length > 0) {
+    if (fixRequested) {
+      const repairedHooks: string[] = [];
+      for (const status of partialHooks) {
+        const repaired = installHarnessHooks(fs, root, status.target);
+        repairedHooks.push(`${status.target} (${repaired.added.join(", ")})`);
+      }
+      hookNote = `\nRepaired partial harness hooks: ${repairedHooks.join("; ")}.`;
+    } else {
+      hookNote =
+        `\nAdvisory: partial harness hooks detected:\n` +
+        partialHooks
+          .map(
+            (status) =>
+              `- ${status.target} [${status.configPath}]: missing ${status.missingEvents.join(", ")}`,
+          )
+          .join("\n") +
+        `\nRun \`aiw doctor --fix\` or \`aiw hooks install --target=<harness>\` to repair.`;
+    }
+  }
   // FRIC-004: interactive doctor offers telemetry consent once when unset.
   let telemetryNote = "";
   if (stdin.isTTY) {
@@ -354,7 +396,7 @@ async function handleDoctor({ args, root, aiw, fs }: CommandContext): Promise<Co
       terminal.close();
     }
   }
-  return { exitCode: 0, output: `AI Workflow health check passed.${telemetryNote}` };
+  return { exitCode: 0, output: `AI Workflow health check passed.${hookNote}${telemetryNote}` };
 }
 
 function handleRepair({ root, aiw, fs }: CommandContext): CommandResult {

@@ -159,8 +159,11 @@ describe("capability recommendations", () => {
     expect(recommended.map((capability) => capability.id).sort()).toEqual([
       "bounded-research",
       "brainstorming",
+      "bugfix-diagnosis",
       "code-review",
       "implementation-planning",
+      "product-requirements",
+      "release-management",
       "requirements-specification",
       "technical-design",
       "ticket-driven-development",
