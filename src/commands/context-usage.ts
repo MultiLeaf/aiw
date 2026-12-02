@@ -550,6 +550,7 @@ function handleUsageSidecar({ args, root, aiw, fs }: CommandContext): CommandRes
 
 function handleTokenUsage({ args, aiw, fs }: CommandContext): CommandResult {
   const usagePath = join(aiw, "usage.yml");
+  const sidecarPath = join(aiw, USAGE_SIDECAR_PATH);
   const entries = fs.exists(usagePath) ? parseTokenUsage(fs.read(usagePath)) : [];
   const stage = args.find((arg) => arg.startsWith("--stage="))?.slice(8);
   const budget = args.find((arg) => arg.startsWith("--budget="))?.slice(9);
@@ -560,24 +561,58 @@ function handleTokenUsage({ args, aiw, fs }: CommandContext): CommandResult {
         exitCode: 1,
         error: "Usage: aiw token-usage --stage=name --budget=number --used=number",
       };
+    const usedTokens = Number(used);
     const next = recordTokenUsage(entries, {
       stage,
       budget: Number(budget),
-      used: Number(used),
+      used: usedTokens,
     });
     fs.write(usagePath, serializeTokenUsage(next));
+    // V24-003: mirror positive usage into the unified usage-sidecar ledger.
+    if (Number.isInteger(usedTokens) && usedTokens > 0) {
+      try {
+        const ledger = fs.exists(sidecarPath) ? parseUsageSidecar(fs.read(sidecarPath)) : [];
+        const mirrored = appendUsageSidecarEntry(ledger, {
+          command: `token-usage:${stage}`,
+          label: "estimated",
+          tiers: {
+            "cache-read": 0,
+            "fresh-input": usedTokens,
+            "cache-write": 0,
+            output: 0,
+          },
+          workflow: activeWorkflowId(fs, aiw),
+        });
+        fs.write(sidecarPath, serializeUsageSidecar(mirrored));
+      } catch {
+        // Mirroring must not break legacy token-usage recording.
+      }
+    }
     return { exitCode: 0, output: `Token usage recorded: ${stage} (${used}/${budget})` };
   }
-  if (entries.length === 0) return { exitCode: 0, output: "No token usage recorded yet." };
-  const summary = summarizeUsageByModel(entries);
+  const sidecarEntries = fs.exists(sidecarPath) ? parseUsageSidecar(fs.read(sidecarPath)) : [];
+  if (entries.length === 0 && sidecarEntries.length === 0)
+    return { exitCode: 0, output: "No token usage recorded yet." };
+  const sections: string[] = [];
+  if (entries.length > 0) {
+    const summary = summarizeUsageByModel(entries);
+    sections.push(
+      `Token usage by model:\n${summary
+        .map(
+          (entry) =>
+            `- ${entry.model}: ${entry.tokens.toLocaleString("en-US")} tokens (${entry.stages.join(", ")})`,
+        )
+        .join("\n")}\n\nRaw records:\n${serializeTokenUsage(entries)}`,
+    );
+  }
+  if (sidecarEntries.length > 0) {
+    sections.push(
+      `Unified usage sidecar (.aiw/${USAGE_SIDECAR_PATH}, ${sidecarEntries.length} entries):\n${serializeUsageSidecarSummary(summarizeUsageSidecar(sidecarEntries))}`,
+    );
+  }
   return {
     exitCode: 0,
-    output: `Token usage by model:\n${summary
-      .map(
-        (entry) =>
-          `- ${entry.model}: ${entry.tokens.toLocaleString("en-US")} tokens (${entry.stages.join(", ")})`,
-      )
-      .join("\n")}\n\nRaw records:\n${serializeTokenUsage(entries)}`,
+    output: sections.join("\n\n"),
   };
 }
 

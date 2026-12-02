@@ -57,7 +57,7 @@
   - Update `brainstorming`, `requirements-specification`, and `implementation-planning` skills away from legacy fixed paths; deduplicate repeated widget boilerplate; bring `renderAiInit` up to date with `aiw next`, `--skip`, `light lane`, `bugfix`/`idea-assessment`, `aiw mcp`, and `aiw hooks`.
   - Connect orphan bundled resources (`adversarial-review`, `pr-submission`, `pr-readiness`, `documentation-maintenance`, `documentation-writer`) into `src/recommendations.ts`.
   - Validate project MCP config health in `aiw doctor` and offer `aiw mcp install` / `aiw hooks install` during interactive install.
-- [ ] **V24-003** Enrich local telemetry, consolidate `usage.yml` into `usage-sidecar.yml`, and modularize oversized command files.
+- [x] **V24-003** Enrich local telemetry, consolidate `usage.yml` into `usage-sidecar.yml`, and modularize oversized command files.
   - Add local-only `durationMs`, `reasonCode`, and `target` fields to `TelemetryEvent` and p50/p95 + top-blocker reporting to `aiw telemetry summary`.
   - Consolidate token/usage persistence on `usage-sidecar.yml` (keeping backward-compatible reads of `usage.yml`).
   - Split `src/commands/intelligence.ts` (>800 LOC) and `src/commands/runtime-tools.ts` (>750 LOC) into focused `<450` LOC command modules.
