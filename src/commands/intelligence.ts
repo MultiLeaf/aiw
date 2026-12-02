@@ -9,6 +9,7 @@ import {
   createOllamaDecisionProvider,
   loadDecisionConfig,
   parseReviewFindings,
+  resolveDecisionTransport,
 } from "../decision.js";
 import { mergeFacts } from "../intelligence.js";
 import {
@@ -303,9 +304,10 @@ async function handleDecision(ctx: CommandContext): Promise<CommandResult> {
         exitCode: 0,
         output: `Decision model is not configured. Add a decision section to .aiw/settings.yml to enable it.`,
       };
+    const transport = resolveDecisionTransport(config);
     return {
       exitCode: 0,
-      output: `Decision model ${config.enabled ? "enabled" : "disabled"}: ${config.model} at ${config.baseUrl}`,
+      output: `Decision model ${config.enabled ? "enabled" : "disabled"}: ${config.model} at ${config.baseUrl} (transport: ${transport})`,
     };
   }
   if (action === "triage") {

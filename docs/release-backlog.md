@@ -47,3 +47,35 @@
   - Support `aiw workflow start --skip=<stage1,stage2> --skip-reason=<reason>` to batch-skip optional stages (`brainstorming`, `product-requirements`, `technical-design`, `pr`) up front.
   - Add `aiw orchestrate --from-plan` to generate a draft `orchestration.yml` task graph from the active implementation plan's tasks and dependencies.
   - _Acceptance:_ `aiw next` deterministically identifies the next action across `feature`, `bugfix`, and `refactor` processes; batch `--skip` rejects required stages; `--from-plan` produces a valid schema-1 orchestration plan.
+
+## Phase 1 (`v0.24.0`) — Cleanup, Contradictions & Universal Decision Driver
+
+- [x] **V24-001** Ship a universal OpenAI-compatible JSON decision driver (`transport: auto | systemone | openai-json`) in `src/decision.ts` and update onboarding + `aiw decision status`.
+  - Keep `/v1/systemone` for Clef models (`clef*`) and auto-select `/v1/chat/completions` structured JSON (`json_schema` with automatic `json_object` fallback) for all other local Ollama and external OpenAI-compatible models.
+  - Validate decision models with a live 1-question decision probe during onboarding and show model-appropriate examples.
+- [ ] **V24-002** Align `ai-init`, legacy skills, orphan recommendations, MCP doctor checks, and onboarding prompts.
+  - Update `brainstorming`, `requirements-specification`, and `implementation-planning` skills away from legacy fixed paths; deduplicate repeated widget boilerplate; bring `renderAiInit` up to date with `aiw next`, `--skip`, `light lane`, `bugfix`/`idea-assessment`, `aiw mcp`, and `aiw hooks`.
+  - Connect orphan bundled resources (`adversarial-review`, `pr-submission`, `pr-readiness`, `documentation-maintenance`, `documentation-writer`) into `src/recommendations.ts`.
+  - Validate project MCP config health in `aiw doctor` and offer `aiw mcp install` / `aiw hooks install` during interactive install.
+- [ ] **V24-003** Enrich local telemetry, consolidate `usage.yml` into `usage-sidecar.yml`, and modularize oversized command files.
+  - Add local-only `durationMs`, `reasonCode`, and `target` fields to `TelemetryEvent` and p50/p95 + top-blocker reporting to `aiw telemetry summary`.
+  - Consolidate token/usage persistence on `usage-sidecar.yml` (keeping backward-compatible reads of `usage.yml`).
+  - Split `src/commands/intelligence.ts` (>800 LOC) and `src/commands/runtime-tools.ts` (>750 LOC) into focused `<450` LOC command modules.
+
+## Phase 2 (`v0.25.0`) — Semantic Engine v2, Fast MCP & Token Efficiency
+
+- [ ] **V25-001** Upgrade semantic index to `schema: 2` with Base64 `Float32Array` vectors, pre-normalized norms, `startLine`/`endLine`, chunk overlap, and `--path` / `--exclude-tests` filters.
+- [ ] **V25-002** Upgrade `aiw mcp` with in-memory index caching (invalidated by file `mtimeMs`/`size`), `aiw_read_slice`, `aiw_stage_digest`, `aiw_gate_check`, `aiw_standards`, and MCP resources (`aiw://profile`, `aiw://workflow`, `aiw://standards`).
+- [ ] **V25-003** Add file-scoped `globs`/`paths` frontmatter rendering for Cursor, Claude Code, and Antigravity adapters and consolidate micro-rules (<200 B) into cohesive rule packs.
+
+## Phase 3 (`v0.26.0`) — Concurrency, CLI Consolidation & Renewed Dashboard
+
+- [ ] **V26-001** Support concurrent multi-workflow state keyed by Git branch / worktree alongside `orchestrate --isolate`.
+- [ ] **V26-002** Consolidate fragmented CLI top-level commands into grouped namespaces (`aiw usage`, `aiw context`, `aiw package`, `aiw policy`) with soft deprecation notices on legacy aliases, and retire unused island modules and passive markdown hooks.
+- [ ] **V26-003** Renew `aiw ui` (`src/dashboard.ts`) using real domain parsers (`parseManifest`, `parseProfile`, `buildWorkflowSummary`, `summarizeUsageSidecar`, `summarizeTelemetryEvents`, `inspectHarnessHooks`, `inspectMcpConfig`).
+
+## Phase 4 (`v1.0.0`) — Stability, Matrix & Ecosystem
+
+- [ ] **V100-001** Raise `engines.node` to `>=20.19.0` and run CI across a Node 20 / 22 / 24 matrix.
+- [ ] **V100-002** Freeze `.aiw/*.yml` schemas, `BlockingError` reason codes, and public exports (`plugin-sdk`, `orchestration`, `mcp` tools), and remove deprecated CLI aliases.
+- [ ] **V100-003** Separate optional stack packs (NestJS, Prisma, Vite, Python, Go) into a curated remote registry.
