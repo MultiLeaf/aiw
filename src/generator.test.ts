@@ -55,30 +55,47 @@ describe("project resource generator", () => {
     expect(contents.join("\n")).not.toContain("npm test");
   });
 
-  it("emits a semantic-retrieval-first rule when semantic retrieval is available", () => {
-    const paths: string[] = [];
-    generateProjectResources(profile, ["typescript-quality"], (path) => paths.push(path), true);
-    const rule = paths.find((path) => path === "generated/rules/semantic-retrieval.md");
-    expect(rule).toBeDefined();
-    const contents: string[] = [];
+  it("emits a semantic-retrieval-first rule and root-context section when semantic retrieval is available", () => {
+    const files = new Map<string, string>();
     generateProjectResources(
       profile,
       ["typescript-quality"],
       (path, content) => {
-        if (path === "generated/rules/semantic-retrieval.md") contents.push(content);
+        files.set(path, content);
       },
       true,
     );
-    expect(contents.join("\n")).toContain("aiw semantic query");
-    expect(contents.join("\n")).toMatch(/grep|rg/);
+    const rule = files.get("generated/rules/semantic-retrieval.md");
+    expect(rule).toBeDefined();
+    expect(rule).toContain("aiw semantic query");
+    expect(rule).toContain("--refresh");
+    expect(rule).toMatch(/grep|rg/);
+    const rootContext = files.get("generated/context/root-context.md");
+    expect(rootContext).toContain("## Semantic search (managed by AI Workflow)");
+    expect(rootContext).toContain('aiw semantic query "<terms>"');
+    expect(rootContext).toContain("--refresh");
   });
 
-  it("omits the semantic-retrieval rule when semantic mapping is disabled", () => {
-    const paths: string[] = [];
-    generateProjectResources(profile, ["typescript-quality"], (path) => paths.push(path));
-    expect(paths).not.toContain("generated/rules/semantic-retrieval.md");
-    generateProjectResources(profile, ["typescript-quality"], (path) => paths.push(path), false);
-    expect(paths).not.toContain("generated/rules/semantic-retrieval.md");
+  it("omits the semantic-retrieval rule and root-context section when semantic mapping is disabled", () => {
+    const filesDefault = new Map<string, string>();
+    generateProjectResources(profile, ["typescript-quality"], (path, content) =>
+      filesDefault.set(path, content),
+    );
+    expect(filesDefault.has("generated/rules/semantic-retrieval.md")).toBe(false);
+    expect(filesDefault.get("generated/context/root-context.md")).not.toContain(
+      "## Semantic search",
+    );
+    const filesDisabled = new Map<string, string>();
+    generateProjectResources(
+      profile,
+      ["typescript-quality"],
+      (path, content) => filesDisabled.set(path, content),
+      false,
+    );
+    expect(filesDisabled.has("generated/rules/semantic-retrieval.md")).toBe(false);
+    expect(filesDisabled.get("generated/context/root-context.md")).not.toContain(
+      "## Semantic search",
+    );
   });
 
   it("uses distinct test commands from monorepo workspaces", () => {

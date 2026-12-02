@@ -142,8 +142,8 @@ export function serializeSemanticConfig(config: SemanticConfig): string {
 
 export function loadSemanticConfig(fs: FileSystem, aiwPath: string): SemanticConfig | undefined {
   const settings = loadSettings(fs, aiwPath);
-  if (settings !== undefined)
-    return "semantic" in settings ? parseSemanticMapping(settings.semantic) : undefined;
+  if (settings !== undefined && "semantic" in settings)
+    return parseSemanticMapping(settings.semantic);
   const configPath = `${aiwPath}/${SEMANTIC_CONFIG_PATH}`;
   if (!fs.exists(configPath)) return undefined;
   return parseSemanticConfig(fs.read(configPath));
@@ -566,4 +566,136 @@ export function renderJudgeContext(
     used += block.length;
   }
   return lines.join("");
+}
+
+export type SemanticQueryMode = "hybrid" | "vector" | "lexical";
+
+export interface SemanticQueryArgs {
+  text: string;
+  rerank: boolean;
+  refresh: boolean;
+  mode: SemanticQueryMode;
+  json: boolean;
+  topK?: number;
+}
+
+/**
+ * Parse arguments after `aiw semantic query`:
+ * supports positional query terms (`aiw semantic query auth session`),
+ * named `--text=<query>`, `--mode=hybrid|vector|lexical`, `--top-k=<N>`,
+ * `--rerank`, `--refresh`, and `--json`.
+ */
+export function parseSemanticQueryArgs(rawArgs: string[]): SemanticQueryArgs | undefined {
+  let textFromFlag: string | undefined;
+  let rerank = false;
+  let refresh = false;
+  let json = false;
+  let mode: SemanticQueryMode = "hybrid";
+  let modeSeen = false;
+  let topK: number | undefined;
+  const positional: string[] = [];
+  for (const arg of rawArgs) {
+    if (arg === "--rerank") {
+      rerank = true;
+      continue;
+    }
+    if (arg === "--refresh") {
+      refresh = true;
+      continue;
+    }
+    if (arg === "--json") {
+      json = true;
+      continue;
+    }
+    if (arg.startsWith("--mode=")) {
+      if (modeSeen) return undefined;
+      const value = arg.slice("--mode=".length);
+      if (value !== "hybrid" && value !== "vector" && value !== "lexical") return undefined;
+      mode = value;
+      modeSeen = true;
+      continue;
+    }
+    if (arg.startsWith("--top-k=")) {
+      if (topK !== undefined) return undefined;
+      const raw = arg.slice("--top-k=".length);
+      if (!/^\d+$/.test(raw)) return undefined;
+      const parsed = Number(raw);
+      if (!Number.isInteger(parsed) || parsed <= 0) return undefined;
+      topK = parsed;
+      continue;
+    }
+    if (arg.startsWith("--text=")) {
+      if (textFromFlag !== undefined) return undefined;
+      textFromFlag = arg.slice("--text=".length);
+      continue;
+    }
+    if (arg.startsWith("--")) return undefined;
+    positional.push(arg);
+  }
+  if (textFromFlag !== undefined && positional.length > 0) return undefined;
+  const text = (textFromFlag ?? positional.join(" ")).trim();
+  if (!text) return undefined;
+  return {
+    text,
+    rerank,
+    refresh,
+    mode,
+    json,
+    ...(topK !== undefined ? { topK } : {}),
+  };
+}
+
+export interface SemanticIndexFreshness {
+  incremental: boolean;
+  addedFiles: number;
+  changedFiles: number;
+  removedFiles: number;
+  totalStale: number;
+}
+
+/**
+ * Compare current repository files against the stored sha256 `fileHashes` in a
+ * semantic index without making any embedding/network requests.
+ */
+export async function inspectSemanticIndexFreshness(
+  index: SemanticIndex,
+  files: string[],
+  readContent: (file: string) => Promise<string | undefined>,
+  config: SemanticConfig,
+): Promise<SemanticIndexFreshness> {
+  if (!index.fileHashes) {
+    return {
+      incremental: false,
+      addedFiles: 0,
+      changedFiles: 0,
+      removedFiles: 0,
+      totalStale: 0,
+    };
+  }
+  let addedFiles = 0;
+  let changedFiles = 0;
+  const currentFiles = new Set<string>();
+  for (const file of files) {
+    if (config.excludeLockfiles && isExcludedIndexFile(file)) continue;
+    const content = await readContent(file);
+    if (content === undefined) continue;
+    currentFiles.add(file);
+    const previous = index.fileHashes[file];
+    if (previous === undefined) {
+      addedFiles += 1;
+    } else if (hashFileContent(content) !== previous) {
+      changedFiles += 1;
+    }
+  }
+  let removedFiles = 0;
+  for (const indexedFile of Object.keys(index.fileHashes)) {
+    if (!currentFiles.has(indexedFile)) removedFiles += 1;
+  }
+  return {
+    incremental: true,
+    addedFiles,
+    changedFiles,
+    removedFiles,
+    totalStale: addedFiles + changedFiles + removedFiles,
+  };
 }

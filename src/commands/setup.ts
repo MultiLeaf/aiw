@@ -39,6 +39,7 @@ import {
   type OwnershipMetadata,
 } from "../ownership.js";
 import { checksumPackage } from "../package-integrity.js";
+import { loadSemanticConfig, parseSemanticIndex, SEMANTIC_INDEX_PATH } from "../semantic.js";
 import { parsePrivateRegistries, parseTeamPreset } from "../team-configuration.js";
 import {
   loadTelemetryConfig,
@@ -380,6 +381,25 @@ async function handleDoctor({ args, root, aiw, fs }: CommandContext): Promise<Co
         `\nRun \`aiw doctor --fix\` or \`aiw hooks install --target=<harness>\` to repair.`;
     }
   }
+  let semanticNote = "";
+  try {
+    const semanticConfig = loadSemanticConfig(fs, aiw);
+    if (semanticConfig?.enabled) {
+      const indexPath = join(aiw, SEMANTIC_INDEX_PATH);
+      if (!fs.exists(indexPath)) {
+        semanticNote =
+          "\nAdvisory: semantic mapping is enabled but index is missing; run `aiw semantic index` to build it.";
+      } else {
+        const index = parseSemanticIndex(fs.read(indexPath));
+        if (!index.fileHashes) {
+          semanticNote =
+            "\nAdvisory: semantic index predates incremental hashing; run `aiw semantic index` to upgrade.";
+        }
+      }
+    }
+  } catch (error) {
+    debugLog("models", "semantic doctor check skipped", error);
+  }
   // FRIC-004: interactive doctor offers telemetry consent once when unset.
   let telemetryNote = "";
   if (stdin.isTTY) {
@@ -396,7 +416,10 @@ async function handleDoctor({ args, root, aiw, fs }: CommandContext): Promise<Co
       terminal.close();
     }
   }
-  return { exitCode: 0, output: `AI Workflow health check passed.${hookNote}${telemetryNote}` };
+  return {
+    exitCode: 0,
+    output: `AI Workflow health check passed.${hookNote}${semanticNote}${telemetryNote}`,
+  };
 }
 
 function handleRepair({ root, aiw, fs }: CommandContext): CommandResult {

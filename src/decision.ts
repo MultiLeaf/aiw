@@ -99,8 +99,8 @@ export function parseDecisionConfig(text: string): DecisionConfig {
 
 export function loadDecisionConfig(fs: FileSystem, aiwPath: string): DecisionConfig | undefined {
   const settings = loadSettings(fs, aiwPath);
-  if (settings !== undefined)
-    return "decision" in settings ? parseDecisionMapping(settings.decision) : undefined;
+  if (settings !== undefined && "decision" in settings)
+    return parseDecisionMapping(settings.decision);
   const configPath = `${aiwPath}/${DECISION_CONFIG_PATH}`;
   if (!fs.exists(configPath)) return undefined;
   return parseDecisionConfig(fs.read(configPath));

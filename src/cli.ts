@@ -32,7 +32,12 @@ async function runWithTelemetry(
     ...services,
   };
   const result = await runCommand(args, root, nodeFileSystem, dependencies);
-  if (args[0] === "ui" || (args[0] === "telemetry" && result.exitCode !== 0)) return result;
+  if (
+    args[0] === "ui" ||
+    (args[0] === "mcp" && (args[1] === undefined || args[1] === "serve")) ||
+    (args[0] === "telemetry" && result.exitCode !== 0)
+  )
+    return result;
   await recordConfiguredTelemetry(
     nodeFileSystem,
     join(root, ".aiw"),

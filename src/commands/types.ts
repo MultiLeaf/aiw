@@ -9,6 +9,7 @@ export interface CommandContext {
   aiw: string;
   fs: FileSystem;
   services: WorkflowServices;
+  runSubcommand?: (args: string[]) => Promise<CommandResult>;
 }
 
 export type CommandHandler = (ctx: CommandContext) => Promise<CommandResult> | CommandResult;

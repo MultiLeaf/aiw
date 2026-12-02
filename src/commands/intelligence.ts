@@ -26,17 +26,30 @@ import {
   buildCoveringTestQuery,
   buildSemanticIndex,
   createOllamaEmbeddingProvider,
+  DEFAULT_SEMANTIC_CONFIG,
+  inspectSemanticIndexFreshness,
   loadSemanticConfig,
   parseSemanticIndex,
+  parseSemanticQueryArgs,
   querySemanticIndex,
   renderJudgeContext,
   rerankSemanticMatches,
   SEMANTIC_INDEX_PATH,
   serializeSemanticIndex,
+  type EmbeddingProvider,
   type RerankedMatch,
+  type SemanticConfig,
   type SemanticIndex,
   type SemanticIndexBuildStats,
+  type SemanticQueryArgs,
+  type SemanticQueryMode,
 } from "../semantic.js";
+import {
+  buildLexicalChunksFromFiles,
+  queryHybridSemanticIndex,
+  queryLexicalChunks,
+  type HybridSemanticMatch,
+} from "../semantic-search.js";
 import { readFactOverrides } from "../settings.js";
 import { parseTokenUsage, recordTokenUsage, serializeTokenUsage } from "../token-usage.js";
 import type { CommandResult } from "../types.js";
@@ -360,10 +373,272 @@ async function handleDecision(ctx: CommandContext): Promise<CommandResult> {
   return { exitCode: 1, error: usage };
 }
 
+function readIndexableFile(
+  fs: CommandContext["fs"],
+  root: string,
+  file: string,
+): string | undefined {
+  const absolute = join(root, file);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(
+      fs.readBytes?.(absolute) ?? Buffer.from(fs.read(absolute), "utf8"),
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+async function buildAndSaveSemanticIndex(
+  ctx: CommandContext,
+  semanticConfig: SemanticConfig,
+  provider: EmbeddingProvider,
+  full: boolean,
+): Promise<{ index: SemanticIndex; stats?: SemanticIndexBuildStats }> {
+  const { root, aiw, fs, services } = ctx;
+  const indexPath = join(aiw, SEMANTIC_INDEX_PATH);
+  let existingIndex: SemanticIndex | undefined;
+  if (!full && fs.exists(indexPath)) {
+    try {
+      existingIndex = parseSemanticIndex(fs.read(indexPath));
+    } catch (error) {
+      debugLog("models", "existing semantic index unreadable; rebuilding from scratch", error);
+    }
+  }
+  let stats: SemanticIndexBuildStats | undefined;
+  const scanFiles = await (services.scanner?.scan(root) ?? scanProject(root));
+  const index = await buildSemanticIndex(
+    scanFiles.files,
+    async (file) => readIndexableFile(fs, root, file),
+    provider,
+    semanticConfig,
+    {
+      existingIndex,
+      onStats: (recorded) => {
+        stats = recorded;
+      },
+    },
+  );
+  fs.mkdir(join(aiw, "semantic"));
+  fs.write(indexPath, serializeSemanticIndex(index));
+  return { index, stats };
+}
+
+export interface SemanticQueryExecutionResult {
+  query: string;
+  mode: SemanticQueryMode;
+  degraded: boolean;
+  advisories: string[];
+  matches: (RerankedMatch & { vectorScore?: number; lexicalScore?: number })[];
+  error?: string;
+}
+
+export async function executeSemanticQuery(
+  ctx: CommandContext,
+  parsed: SemanticQueryArgs,
+  options: { allowLexicalFallbackWhenDisabled?: boolean } = {},
+): Promise<SemanticQueryExecutionResult> {
+  const { root, aiw, fs, services } = ctx;
+  const config = loadSemanticConfig(fs, aiw);
+  const effectiveConfig: SemanticConfig = {
+    ...(config ?? DEFAULT_SEMANTIC_CONFIG),
+    ...(parsed.topK !== undefined ? { topK: parsed.topK } : {}),
+  };
+  const indexPath = join(aiw, SEMANTIC_INDEX_PATH);
+  const hadExistingIndex = fs.exists(indexPath);
+  const advisories: string[] = [];
+
+  const runLexicalFallback = async (degraded: boolean): Promise<SemanticQueryExecutionResult> => {
+    const scanFiles = await (services.scanner?.scan(root) ?? scanProject(root));
+    let chunks = await buildLexicalChunksFromFiles(
+      scanFiles.files,
+      async (file) => readIndexableFile(fs, root, file),
+      effectiveConfig,
+    );
+    if (chunks.length === 0 && hadExistingIndex) {
+      chunks = parseSemanticIndex(fs.read(indexPath)).chunks;
+    }
+    const lexicalMatches = queryLexicalChunks(chunks, parsed.text, effectiveConfig.topK);
+    return {
+      query: parsed.text,
+      mode: "lexical",
+      degraded,
+      advisories,
+      matches: lexicalMatches,
+    };
+  };
+
+  if (parsed.mode === "lexical") {
+    return runLexicalFallback(false);
+  }
+
+  if (!config?.enabled) {
+    if (options.allowLexicalFallbackWhenDisabled) {
+      advisories.push("Advisory: semantic mapping is disabled; returning lexical BM25 matches.");
+      return runLexicalFallback(true);
+    }
+    return {
+      query: parsed.text,
+      mode: parsed.mode,
+      degraded: false,
+      advisories,
+      matches: [],
+      error:
+        "Semantic mapping is disabled. Set semantic.enabled=true in .aiw/settings.yml (or pass `--mode=lexical`).",
+    };
+  }
+
+  if (!hadExistingIndex && !parsed.refresh) {
+    if (options.allowLexicalFallbackWhenDisabled) {
+      advisories.push(
+        "Advisory: semantic index is missing; returning lexical BM25 fallback matches (pass refresh=true or run `aiw semantic index` to build vectors).",
+      );
+      return runLexicalFallback(true);
+    }
+    return {
+      query: parsed.text,
+      mode: parsed.mode,
+      degraded: false,
+      advisories,
+      matches: [],
+      error:
+        "Semantic index is missing. Run `aiw scan` or `aiw semantic index` first (or pass `--refresh` or `--mode=lexical`).",
+    };
+  }
+
+  const provider = services.embeddingProvider ?? createOllamaEmbeddingProvider(effectiveConfig);
+  const providerAvailable = await provider.available();
+  if (!providerAvailable) {
+    if (parsed.mode === "hybrid") {
+      advisories.push(
+        `Advisory: semantic model ${effectiveConfig.model} is not available at ${effectiveConfig.baseUrl}; returning lexical BM25 fallback matches.`,
+      );
+      return runLexicalFallback(true);
+    }
+    return {
+      query: parsed.text,
+      mode: parsed.mode,
+      degraded: false,
+      advisories,
+      matches: [],
+      error: `Semantic model ${effectiveConfig.model} is not available at ${effectiveConfig.baseUrl}.`,
+    };
+  }
+
+  let index: SemanticIndex;
+  if (parsed.refresh) {
+    const refreshed = await buildAndSaveSemanticIndex(ctx, effectiveConfig, provider, false);
+    index = refreshed.index;
+    const embedded = refreshed.stats?.embeddedChunks ?? index.chunks.length;
+    const reused = refreshed.stats?.reusedChunks ?? 0;
+    if (!hadExistingIndex || embedded > 0) {
+      advisories.push(`Index refreshed: ${embedded} embedded, ${reused} reused.`);
+    }
+  } else {
+    index = parseSemanticIndex(fs.read(indexPath));
+    try {
+      const scanFiles = await (services.scanner?.scan(root) ?? scanProject(root));
+      const freshness = await inspectSemanticIndexFreshness(
+        index,
+        scanFiles.files,
+        async (file) => readIndexableFile(fs, root, file),
+        effectiveConfig,
+      );
+      if (!freshness.incremental) {
+        advisories.push(
+          "Advisory: semantic index predates incremental hashing; pass --refresh or run `aiw semantic index` to upgrade.",
+        );
+      } else if (freshness.totalStale > 0) {
+        advisories.push(
+          `Advisory: ${freshness.totalStale} file(s) changed since last index; pass --refresh or run \`aiw semantic index\` to update.`,
+        );
+      }
+    } catch (error) {
+      debugLog("models", "semantic freshness inspection skipped during query", error);
+    }
+  }
+
+  const rawMatches: (HybridSemanticMatch | RerankedMatch)[] =
+    parsed.mode === "vector"
+      ? (await querySemanticIndex(index, parsed.text, provider, effectiveConfig)).map((m) => ({
+          ...m,
+          vectorScore: m.score,
+          matchMode: "vector" as const,
+        }))
+      : await queryHybridSemanticIndex(index, parsed.text, provider, effectiveConfig);
+
+  let ranked: (RerankedMatch & { vectorScore?: number; lexicalScore?: number })[] = rawMatches.map(
+    (match) => ({ ...match }),
+  );
+  if (parsed.rerank) {
+    const decisionConfig = loadDecisionConfig(fs, aiw);
+    if (!decisionConfig?.enabled) {
+      advisories.push(
+        "Advisory: decision model is disabled; returning cosine-similarity order without rerank.",
+      );
+    } else {
+      const decisionProvider =
+        services.decisionProvider ?? createOllamaDecisionProvider(decisionConfig);
+      try {
+        if (!(await decisionProvider.available())) {
+          advisories.push(
+            `Advisory: decision model ${decisionConfig.model} is not available at ${decisionConfig.baseUrl}; returning cosine-similarity order without rerank.`,
+          );
+        } else {
+          const outcome = await rerankSemanticMatches(
+            rawMatches,
+            parsed.text,
+            async (query, candidates) => {
+              const response = await decisionProvider.decide(
+                buildSemanticRerankRequest(query, candidates),
+              );
+              const scores: Record<string, number | undefined> = {};
+              for (const [id, answer] of Object.entries(response.answers))
+                scores[id] = typeof answer.score === "number" ? answer.score : undefined;
+              return scores;
+            },
+          );
+          const metaByKey = new Map(
+            rawMatches.map((m) => [
+              `${m.file}\u0000${m.excerpt}`,
+              {
+                vectorScore: "vectorScore" in m ? m.vectorScore : undefined,
+                lexicalScore: "lexicalScore" in m ? m.lexicalScore : undefined,
+              },
+            ]),
+          );
+          ranked = outcome.matches.map((match) => {
+            const meta = metaByKey.get(`${match.file}\u0000${match.excerpt}`);
+            return {
+              ...match,
+              ...(meta?.vectorScore !== undefined ? { vectorScore: meta.vectorScore } : {}),
+              ...(meta?.lexicalScore !== undefined ? { lexicalScore: meta.lexicalScore } : {}),
+            };
+          });
+          advisories.push(
+            `rerank influence: ${outcome.changedPositions}/${outcome.matches.length} positions reordered (advisory; cosine recall unchanged)`,
+          );
+        }
+      } catch (error) {
+        debugLog("models", "semantic rerank degraded to cosine order", error);
+        advisories.push(
+          `Advisory: decision rerank failed (${error instanceof Error ? error.message : String(error)}); returning cosine-similarity order.`,
+        );
+      }
+    }
+  }
+  return {
+    query: parsed.text,
+    mode: parsed.mode,
+    degraded: false,
+    advisories,
+    matches: ranked,
+  };
+}
+
 async function handleSemantic(ctx: CommandContext): Promise<CommandResult> {
   const { args, root, aiw, fs, services } = ctx;
   const usage =
-    "Usage: aiw semantic index [--full] | aiw semantic query --text=<query> [--rerank] | aiw semantic judge-context --paths=a.ts,b.ts [--budget=N] | aiw semantic status";
+    "Usage: aiw semantic index [--full] | aiw semantic query <query> [--text=<query>] [--mode=hybrid|vector|lexical] [--top-k=N] [--rerank] [--refresh] [--json] | aiw semantic judge-context --paths=a.ts,b.ts [--budget=N] | aiw semantic status";
   const action = args[1];
   const semanticConfig = loadSemanticConfig(fs, aiw);
   if (action === "index") {
@@ -380,40 +655,7 @@ async function handleSemantic(ctx: CommandContext): Promise<CommandResult> {
         exitCode: 1,
         error: `Semantic model ${semanticConfig.model} is not available at ${semanticConfig.baseUrl}.`,
       };
-    const indexPath = join(aiw, SEMANTIC_INDEX_PATH);
-    let existingIndex: SemanticIndex | undefined;
-    if (!full && fs.exists(indexPath)) {
-      try {
-        existingIndex = parseSemanticIndex(fs.read(indexPath));
-      } catch (error) {
-        debugLog("models", "existing semantic index unreadable; rebuilding from scratch", error);
-      }
-    }
-    let stats: SemanticIndexBuildStats | undefined;
-    const scanFiles = await (services.scanner?.scan(root) ?? scanProject(root));
-    const index = await buildSemanticIndex(
-      scanFiles.files,
-      async (file) => {
-        const absolute = join(root, file);
-        try {
-          return new TextDecoder("utf-8", { fatal: true }).decode(
-            fs.readBytes?.(absolute) ?? Buffer.from(fs.read(absolute), "utf8"),
-          );
-        } catch {
-          return undefined;
-        }
-      },
-      provider,
-      semanticConfig,
-      {
-        existingIndex,
-        onStats: (recorded) => {
-          stats = recorded;
-        },
-      },
-    );
-    fs.mkdir(join(aiw, "semantic"));
-    fs.write(indexPath, serializeSemanticIndex(index));
+    const { index, stats } = await buildAndSaveSemanticIndex(ctx, semanticConfig, provider, full);
     const reused = stats?.reusedChunks ?? 0;
     const embedded = stats?.embeddedChunks ?? index.chunks.length;
     return {
@@ -429,9 +671,34 @@ async function handleSemantic(ctx: CommandContext): Promise<CommandResult> {
         output: `Semantic mapping is not configured. Add a semantic section to .aiw/settings.yml to enable it.`,
       };
     const indexPath = join(aiw, SEMANTIC_INDEX_PATH);
-    const built = fs.exists(indexPath)
-      ? `indexed chunks: ${parseSemanticIndex(fs.read(indexPath)).chunks.length}`
-      : "index: not built (run aiw scan)";
+    let built = "index: not built (run aiw scan or aiw semantic index)";
+    if (fs.exists(indexPath)) {
+      const index = parseSemanticIndex(fs.read(indexPath));
+      const lines = [`indexed chunks: ${index.chunks.length}`];
+      try {
+        const scanFiles = await (services.scanner?.scan(root) ?? scanProject(root));
+        const freshness = await inspectSemanticIndexFreshness(
+          index,
+          scanFiles.files,
+          async (file) => readIndexableFile(fs, root, file),
+          config,
+        );
+        if (!freshness.incremental) {
+          lines.push(
+            "index freshness: legacy (no file hashes; run `aiw semantic index` to upgrade)",
+          );
+        } else if (freshness.totalStale === 0) {
+          lines.push("index freshness: up to date");
+        } else {
+          lines.push(
+            `index freshness: ${freshness.totalStale} stale file(s) (${freshness.addedFiles} added, ${freshness.changedFiles} changed, ${freshness.removedFiles} removed) — run \`aiw semantic index\` or \`aiw semantic query --refresh\``,
+          );
+        }
+      } catch (error) {
+        debugLog("models", "semantic freshness inspection skipped during status", error);
+      }
+      built = lines.join("\n");
+    }
     return {
       exitCode: 0,
       output: `Semantic mapping ${config.enabled ? "enabled" : "disabled"}: model ${config.model} at ${config.baseUrl}\n${built}`,
@@ -489,78 +756,50 @@ async function handleSemantic(ctx: CommandContext): Promise<CommandResult> {
     };
   }
   if (action === "query") {
-    const queryArgs = args.slice(2).filter((arg) => arg !== "--rerank");
-    const rerankRequested = args.slice(2).includes("--rerank");
-    const parsed = parseNamedOptions(queryArgs, ["text"]);
-    if (!parsed?.text) return { exitCode: 1, error: usage };
-    const config = loadSemanticConfig(fs, aiw);
-    if (!config?.enabled)
+    const parsed = parseSemanticQueryArgs(args.slice(2));
+    if (!parsed) return { exitCode: 1, error: usage };
+    const result = await executeSemanticQuery(ctx, parsed);
+    if (result.error) return { exitCode: 1, error: result.error };
+    if (parsed.json) {
       return {
-        exitCode: 1,
-        error: "Semantic mapping is disabled. Set semantic.enabled=true in .aiw/semantic.yml.",
+        exitCode: 0,
+        output: JSON.stringify(
+          {
+            query: result.query,
+            mode: result.mode,
+            degraded: result.degraded,
+            advisories: result.advisories,
+            matches: result.matches,
+          },
+          null,
+          2,
+        ),
       };
-    const indexPath = join(aiw, SEMANTIC_INDEX_PATH);
-    if (!fs.exists(indexPath))
-      return { exitCode: 1, error: "Semantic index is missing. Run `aiw scan` first." };
-    const provider = services.embeddingProvider ?? createOllamaEmbeddingProvider(config);
-    if (!(await provider.available()))
-      return {
-        exitCode: 1,
-        error: `Semantic model ${config.model} is not available at ${config.baseUrl}.`,
-      };
-    const matches = await querySemanticIndex(
-      parseSemanticIndex(fs.read(indexPath)),
-      parsed.text,
-      provider,
-      config,
-    );
-    let ranked: RerankedMatch[] = matches.map((match) => ({ ...match }));
-    let influence: string | undefined;
-    if (rerankRequested) {
-      const decisionConfig = loadDecisionConfig(fs, aiw);
-      if (!decisionConfig?.enabled) {
-        influence =
-          "Advisory: decision model is disabled; returning cosine-similarity order without rerank.";
-      } else {
-        const decisionProvider =
-          services.decisionProvider ?? createOllamaDecisionProvider(decisionConfig);
-        try {
-          if (!(await decisionProvider.available())) {
-            influence = `Advisory: decision model ${decisionConfig.model} is not available at ${decisionConfig.baseUrl}; returning cosine-similarity order without rerank.`;
-          } else {
-            const outcome = await rerankSemanticMatches(
-              matches,
-              parsed.text,
-              async (query, candidates) => {
-                const response = await decisionProvider.decide(
-                  buildSemanticRerankRequest(query, candidates),
-                );
-                const scores: Record<string, number | undefined> = {};
-                for (const [id, answer] of Object.entries(response.answers))
-                  scores[id] = typeof answer.score === "number" ? answer.score : undefined;
-                return scores;
-              },
-            );
-            ranked = outcome.matches;
-            influence = `rerank influence: ${outcome.changedPositions}/${outcome.matches.length} positions reordered (advisory; cosine recall unchanged)`;
-          }
-        } catch (error) {
-          debugLog("models", "semantic rerank degraded to cosine order", error);
-          influence = `Advisory: decision rerank failed (${error instanceof Error ? error.message : String(error)}); returning cosine-similarity order.`;
-        }
-      }
     }
+    const body =
+      result.matches.length === 0
+        ? "No semantic matches."
+        : result.matches
+            .map((match) => {
+              const details = [
+                `score ${match.score.toFixed(3)}`,
+                ...(result.mode === "hybrid" && match.vectorScore !== undefined
+                  ? [`vec ${match.vectorScore.toFixed(3)}`]
+                  : []),
+                ...(result.mode === "hybrid" && match.lexicalScore !== undefined
+                  ? [`bm25 ${match.lexicalScore.toFixed(2)}`]
+                  : []),
+                ...(match.rerankScore !== undefined
+                  ? [`rerank ${match.rerankScore.toFixed(3)}`]
+                  : []),
+              ].join(", ");
+              return `- ${match.file} (${details})\n  ${match.excerpt}`;
+            })
+            .join("\n");
+    const trailer = result.advisories.join("\n");
     return {
       exitCode: 0,
-      output:
-        ranked.length === 0
-          ? "No semantic matches."
-          : `${ranked
-              .map(
-                (match) =>
-                  `- ${match.file} (score ${match.score.toFixed(3)}${match.rerankScore !== undefined ? `, rerank ${match.rerankScore.toFixed(3)}` : ""})\n  ${match.excerpt}`,
-              )
-              .join("\n")}${influence ? `\n${influence}` : ""}`,
+      output: trailer ? `${body}\n${trailer}` : body,
     };
   }
   return { exitCode: 1, error: usage };
