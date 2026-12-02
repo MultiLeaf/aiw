@@ -5,6 +5,7 @@ import { contextUsageCommands } from "./commands/context-usage.js";
 import { evalProposalsCommands } from "./commands/eval-proposals.js";
 import { generationCommands } from "./commands/generation.js";
 import { intelligenceCommands } from "./commands/intelligence.js";
+import { mcpCommands } from "./commands/mcp.js";
 import { migrationCommands } from "./commands/migration.js";
 import { packagesPolicyCommands } from "./commands/packages-policy.js";
 import { runtimeToolsCommands } from "./commands/runtime-tools.js";
@@ -30,6 +31,7 @@ const COMMAND_HANDLERS: Record<string, CommandHandler> = {
   ...evalProposalsCommands,
   ...contextUsageCommands,
   ...runtimeToolsCommands,
+  ...mcpCommands,
 };
 
 export const REGISTERED_COMMANDS: readonly string[] = Object.keys(COMMAND_HANDLERS).sort();
@@ -79,7 +81,8 @@ export const HELP_OUTPUT = [
   "  aiw context | context-summary | context-quality | context-bench | parity",
   "  aiw routing | token-usage | task-usage | cost-report | usage-sidecar <record|report|import>",
   "  aiw orchestrate --plan=path [--execute] [--runner=cli] [--timeout-ms=ms] [--isolate] [--cleanup] [--max-parallel=number] | orchestrate --from-plan [--out=path]",
-  "  aiw ui [--port=number] | telemetry <status|show|summary|purge|enable|disable> | plugin <create|validate>",
+  "  aiw ui [--port=number] | mcp [serve|config|install|status] [--target=target] [--dry-run]",
+  "  aiw telemetry <status|show|summary|purge|enable|disable> | plugin <create|validate>",
   "  aiw heartbeat [--session=id] [--transcript=path] [--json] | hooks <install|status> [--target=harness]",
 ].join("\n");
 
@@ -100,7 +103,14 @@ export async function runCommand(
       ? COMMAND_HANDLERS[command]
       : undefined;
     if (handler) {
-      return await handler({ args, root, aiw, fs, services });
+      return await handler({
+        args,
+        root,
+        aiw,
+        fs,
+        services,
+        runSubcommand: (subArgs) => runCommand(subArgs, root, fs, services),
+      });
     }
     return { exitCode: 0, output: HELP_OUTPUT };
   } catch (error) {
