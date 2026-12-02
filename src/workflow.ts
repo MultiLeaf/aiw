@@ -51,7 +51,8 @@ export const HELP_OUTPUT = [
   "  aiw capabilities [--target=target]",
   "",
   "SDD workflow & gates:",
-  "  aiw workflow <start|status|summary|prune|complete|abandon> [--id=id] [--reason=text]",
+  "  aiw next [--json]",
+  "  aiw workflow <start|status|summary|prune|complete|abandon> [--id=id] [--skip=s1,s2 --skip-reason=text] [--reason=text]",
   "  aiw task <start|status|escalate|evidence> [--ticket=TEAM-123|--no-ticket] [--lane=light --lane-reason=text]",
   "  aiw brainstorm | prd | spec | adr | plan | pr | diagnosis | assess",
   "  aiw gate <stage> [--observe] [--triage] | approve <stage> | reject <stage> --reason=text | skip <stage> --reason=text",
@@ -77,7 +78,7 @@ export const HELP_OUTPUT = [
   "Context, usage & runtime:",
   "  aiw context | context-summary | context-quality | context-bench | parity",
   "  aiw routing | token-usage | task-usage | cost-report | usage-sidecar <record|report|import>",
-  "  aiw orchestrate --plan=path [--execute] [--runner=cli] [--timeout-ms=ms] [--isolate] [--cleanup] [--max-parallel=number]",
+  "  aiw orchestrate --plan=path [--execute] [--runner=cli] [--timeout-ms=ms] [--isolate] [--cleanup] [--max-parallel=number] | orchestrate --from-plan [--out=path]",
   "  aiw ui [--port=number] | telemetry <status|show|summary|purge|enable|disable> | plugin <create|validate>",
   "  aiw heartbeat [--session=id] [--transcript=path] [--json] | hooks <install|status> [--target=harness]",
 ].join("\n");

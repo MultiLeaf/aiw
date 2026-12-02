@@ -1,8 +1,10 @@
-import { join, relative, sep } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import { stdin } from "node:process";
+import { resolveStageArtifact } from "../artifact-paths.js";
 import { BlockingError, describeBlockingReason } from "../blocking-reasons.js";
 import { debugLog } from "../debug.js";
 import { harvestApprovalObservations, monitorSession } from "../eval/monitor.js";
+import { assertSafeProjectPath } from "../files.js";
 import { createEmptyStore, parseProposalStore, serializeProposalStore } from "../eval/proposals.js";
 import {
   HEARTBEAT_STATE_PATH,
@@ -23,6 +25,8 @@ import {
   normalizeHookTarget,
 } from "../hook-installer.js";
 import {
+  ORCHESTRATION_AGENTS,
+  buildOrchestrationPlanFromMarkdown,
   createCliOrchestrator,
   createTaskWorktrees,
   currentBranch,
@@ -32,9 +36,12 @@ import {
   parseOrchestrationPlan,
   parseOrchestrationResults,
   removeWorktrees,
+  sanitizeOrchestrationPlanId,
+  serializeOrchestrationPlan,
   serializeOrchestrationPreview,
   serializeOrchestrationResults,
   validateOrchestrationParallelism,
+  type OrchestrationAgent,
 } from "../orchestration.js";
 import {
   createPluginScaffold,
@@ -73,6 +80,7 @@ import {
 } from "../usage-sidecar.js";
 import { installationRequired, parseNamedOptions, readStdin, safeProjectFile } from "./shared.js";
 import type { CommandContext, CommandHandler } from "./types.js";
+import { activeWorkflowId } from "./workflow-state.js";
 
 async function handleUi({ args, root, aiw, fs, services }: CommandContext): Promise<CommandResult> {
   if (!fs.exists(join(aiw, "manifest.yml"))) return installationRequired();
@@ -139,6 +147,76 @@ async function handleOrchestrate({
   }
   const isolate = args.includes("--isolate");
   const cleanup = args.includes("--cleanup");
+  const fromPlan = args.includes("--from-plan");
+  if (fromPlan) {
+    const force = args.includes("--force");
+    const fromPlanNamed = parseNamedOptions(
+      args.slice(1).filter((arg) => arg !== "--from-plan" && arg !== "--force"),
+      ["source", "out", "agent", "id"],
+    );
+    if (!fromPlanNamed) {
+      return {
+        exitCode: 1,
+        error:
+          "Usage: aiw orchestrate --from-plan [--source=path] [--out=path] [--agent=codex|claude|gemini|antigravity] [--id=plan-id] [--force]",
+      };
+    }
+    const workflowId = activeWorkflowId(fs, aiw);
+    const sourcePath = fromPlanNamed.source
+      ? safeProjectFile(root, fromPlanNamed.source, fs)
+      : resolveStageArtifact(fs, aiw, "plan", workflowId).path;
+    if (!fs.exists(sourcePath)) {
+      return {
+        exitCode: 1,
+        error: `Implementation plan not found at ${sourcePath}. Create one with \`aiw plan\` or pass --source=path.`,
+      };
+    }
+    const manifestActive = fs
+      .read(join(aiw, "manifest.yml"))
+      .match(/^\s*active:\s*(.+)$/m)?.[1]
+      ?.trim();
+    const defaultAgent: OrchestrationAgent = ORCHESTRATION_AGENTS.includes(
+      manifestActive as OrchestrationAgent,
+    )
+      ? (manifestActive as OrchestrationAgent)
+      : "codex";
+    const requestedAgent = fromPlanNamed.agent ?? defaultAgent;
+    if (!ORCHESTRATION_AGENTS.includes(requestedAgent as OrchestrationAgent)) {
+      return {
+        exitCode: 1,
+        error: `Unsupported orchestration agent: ${requestedAgent}. Supported: ${ORCHESTRATION_AGENTS.join(", ")}.`,
+      };
+    }
+    const planId = fromPlanNamed.id
+      ? sanitizeOrchestrationPlanId(fromPlanNamed.id)
+      : sanitizeOrchestrationPlanId(workflowId ? `plan-${workflowId}` : "from-plan");
+    let drafted;
+    try {
+      drafted = buildOrchestrationPlanFromMarkdown(fs.read(sourcePath), {
+        id: planId,
+        agent: requestedAgent as OrchestrationAgent,
+      });
+    } catch (error) {
+      return { exitCode: 1, error: error instanceof Error ? error.message : String(error) };
+    }
+    const serialized = serializeOrchestrationPlan(drafted);
+    if (!fromPlanNamed.out) {
+      return { exitCode: 0, output: serialized.trimEnd() };
+    }
+    const destination = resolve(root, fromPlanNamed.out);
+    assertSafeProjectPath(fs, root, destination);
+    if (fs.exists(destination) && !force) {
+      return {
+        exitCode: 1,
+        error: `Refusing to overwrite existing orchestration plan at ${fromPlanNamed.out}; rerun with --force to replace it.`,
+      };
+    }
+    fs.write(destination, serialized);
+    return {
+      exitCode: 0,
+      output: `Orchestration plan written to ${fromPlanNamed.out} (${drafted.tasks.length} task(s), agent: ${requestedAgent}). Preview with \`aiw orchestrate --plan=${fromPlanNamed.out}\`.`,
+    };
+  }
   if (cleanup) {
     const leaked = listManagedWorktrees(root, aiw);
     if (leaked.length === 0) return { exitCode: 0, output: "No managed worktrees to clean." };

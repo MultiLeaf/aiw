@@ -3,8 +3,10 @@ import { resolveStageArtifact } from "./artifact-paths.js";
 import { debugLog } from "./debug.js";
 import {
   effectiveLane,
+  parseApprovalLedger,
   parseWorkflowSession,
   processStages,
+  stageDefinition,
   type ApprovalLedger,
   type WorkflowSession,
 } from "./human-approval.js";
@@ -327,5 +329,222 @@ export function formatWorkflowSummary(model: WorkflowSummaryModel): string {
   }
   lines.push(`Historical workflow checkpoints: ${model.historicalCheckpoints}`);
   lines.push(model.nextAction);
+  return lines.join("\n");
+}
+
+export type NextStepState =
+  | "not-installed"
+  | "no-active-workflow"
+  | "light-evidence-needed"
+  | "ready-to-complete"
+  | "stage-escalated"
+  | "awaiting-human-approval"
+  | "stage-revision-needed"
+  | "artifact-missing"
+  | "ready-for-gate";
+
+export type NextStepAdvice = {
+  state: NextStepState;
+  workflowId?: string;
+  process?: string;
+  lane?: "full" | "light";
+  stage?: HumanApprovalStage;
+  artifactPath?: string;
+  artifactExists?: boolean;
+  command: string;
+  reason: string;
+  optionalSkipCommand?: string;
+};
+
+function scaffoldCommandForStage(
+  stage: HumanApprovalStage,
+  artifactPath: string,
+  ticket?: string,
+): string {
+  switch (stage) {
+    case "brainstorming":
+      return 'aiw brainstorm --title="<topic>"';
+    case "product-requirements":
+      return 'aiw prd --title="<feature>"';
+    case "specification":
+      return ticket
+        ? `aiw spec --ticket=${ticket} --title="<feature>"`
+        : 'aiw spec --title="<feature>"';
+    case "technical-design":
+      return `Create ${artifactPath} (and ADRs via \`aiw adr --title="<decision>"\`)`;
+    case "plan":
+      return 'aiw plan --title="<feature>"';
+    case "implementation":
+      return `Implement tasks and record evidence in ${artifactPath}`;
+    case "verification":
+      return `Run validation checks and record results in ${artifactPath}`;
+    case "review":
+      return `Complete code review findings in ${artifactPath}`;
+    case "traceability":
+      return "aiw trace";
+    case "pr":
+      return 'aiw pr --title="<PR title>"';
+    case "diagnosis":
+      return 'aiw diagnosis --title="<bug summary>"';
+    case "assessment":
+      return 'aiw assess --title="<idea>"';
+  }
+}
+
+export function resolveNextStep(fs: FileSystem, root: string, aiw: string): NextStepAdvice {
+  if (!fs.exists(join(aiw, "manifest.yml"))) {
+    return {
+      state: "not-installed",
+      command: "aiw install",
+      reason: "AI Workflow is not installed in this repository yet.",
+    };
+  }
+  const sessionPath = join(aiw, "workflow.yml");
+  const ledgerPath = join(aiw, "approvals.yml");
+  if (!fs.exists(sessionPath) || !fs.exists(ledgerPath)) {
+    return {
+      state: "no-active-workflow",
+      command: 'aiw task start --ticket=TEAM-123 --title="<task>"',
+      reason: "No SDD workflow is currently active.",
+    };
+  }
+  const session = parseWorkflowSession(fs.read(sessionPath));
+  if (session.status !== "active") {
+    return {
+      state: "no-active-workflow",
+      workflowId: session.workflowId,
+      command: 'aiw task start --ticket=TEAM-123 --title="<task>"',
+      reason: `Previous workflow ${session.workflowId} is ${session.status}. Start a new workflow when ready.`,
+    };
+  }
+  const ledger = parseApprovalLedger(fs.read(ledgerPath));
+  const lane = effectiveLane(session);
+  const processName = ledger.process ?? "feature";
+  if (lane === "light") {
+    const evidencePath = join(aiw, `checkpoints/task-light-${session.workflowId}.yml`);
+    const hasEvidence =
+      fs.exists(evidencePath) && /entries:\s*\n\s*-\s+note:/m.test(fs.read(evidencePath));
+    if (!hasEvidence) {
+      return {
+        state: "light-evidence-needed",
+        workflowId: session.workflowId,
+        process: processName,
+        lane,
+        command: 'aiw task evidence --validation="<command and observed result>"',
+        reason: "Light-lane workflows require recorded validation evidence before completion.",
+      };
+    }
+    return {
+      state: "ready-to-complete",
+      workflowId: session.workflowId,
+      process: processName,
+      lane,
+      command: "aiw workflow complete",
+      reason: "Light-lane validation evidence is recorded; workflow is ready to complete.",
+    };
+  }
+
+  const nextStage = processStages(ledger).find(
+    (stage) =>
+      ledger.stages[stage]?.status !== "approved" && ledger.stages[stage]?.status !== "skipped",
+  );
+  if (!nextStage) {
+    return {
+      state: "ready-to-complete",
+      workflowId: session.workflowId,
+      process: processName,
+      lane,
+      command: "aiw workflow complete",
+      reason: "All stages in the active process are approved or explicitly skipped.",
+    };
+  }
+
+  const record = ledger.stages[nextStage];
+  const resolved = resolveStageArtifact(fs, aiw, nextStage, session.workflowId);
+  const artifactExists = fs.exists(resolved.path);
+  const relArtifact = relative(root, resolved.path).split(sep).join("/");
+  const optionalSkipCommand = stageDefinition(nextStage).optional
+    ? `aiw skip ${nextStage} --reason="<why this optional stage is skipped>"`
+    : undefined;
+
+  if (record?.escalated) {
+    return {
+      state: "stage-escalated",
+      workflowId: session.workflowId,
+      process: processName,
+      lane,
+      stage: nextStage,
+      artifactPath: relArtifact,
+      artifactExists,
+      command: `aiw resolve --stage=${nextStage}`,
+      reason: `Stage ${nextStage} reached its rejection budget (${record.rejectionCount ?? 0} rejection(s)); explicit human resolution is required.`,
+    };
+  }
+  if (record?.status === "pending-human") {
+    return {
+      state: "awaiting-human-approval",
+      workflowId: session.workflowId,
+      process: processName,
+      lane,
+      stage: nextStage,
+      artifactPath: relArtifact,
+      artifactExists,
+      command: `aiw approve ${nextStage}`,
+      reason: `Quality gate passed for ${nextStage}. Present ${relArtifact} to the human and record approval (or \`aiw reject ${nextStage} --reason="..."\`).`,
+    };
+  }
+  if (record?.status === "rejected" || record?.status === "stale") {
+    return {
+      state: "stage-revision-needed",
+      workflowId: session.workflowId,
+      process: processName,
+      lane,
+      stage: nextStage,
+      artifactPath: relArtifact,
+      artifactExists,
+      command: `aiw gate ${nextStage}`,
+      reason: `Stage ${nextStage} is ${record.status}; revise ${relArtifact} and rerun its quality gate.`,
+      ...(optionalSkipCommand ? { optionalSkipCommand } : {}),
+    };
+  }
+  if (!artifactExists) {
+    return {
+      state: "artifact-missing",
+      workflowId: session.workflowId,
+      process: processName,
+      lane,
+      stage: nextStage,
+      artifactPath: relArtifact,
+      artifactExists: false,
+      command: scaffoldCommandForStage(nextStage, relArtifact, session.ticket),
+      reason: `Stage ${nextStage} has no artifact yet at ${relArtifact}.`,
+      ...(optionalSkipCommand ? { optionalSkipCommand } : {}),
+    };
+  }
+  return {
+    state: "ready-for-gate",
+    workflowId: session.workflowId,
+    process: processName,
+    lane,
+    stage: nextStage,
+    artifactPath: relArtifact,
+    artifactExists: true,
+    command: `aiw gate ${nextStage}`,
+    reason: `Artifact ${relArtifact} exists for ${nextStage}; run its quality gate next.`,
+    ...(optionalSkipCommand ? { optionalSkipCommand } : {}),
+  };
+}
+
+export function formatNextStep(advice: NextStepAdvice): string {
+  const lines: string[] = [];
+  if (advice.workflowId) {
+    lines.push(
+      `Workflow: ${advice.workflowId}${advice.process ? ` (${advice.process} · ${advice.lane ?? "full"} lane)` : ""}`,
+    );
+  }
+  if (advice.stage) lines.push(`Stage: ${advice.stage} (${advice.state})`);
+  lines.push(`Why: ${advice.reason}`);
+  lines.push(`Next command: ${advice.command}`);
+  if (advice.optionalSkipCommand) lines.push(`Optional skip: ${advice.optionalSkipCommand}`);
   return lines.join("\n");
 }
