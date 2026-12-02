@@ -162,7 +162,17 @@ export const defaultOnboardingRuntime: OnboardingRuntime = {
         baseUrl: config.baseUrl,
         ...(config.apiKeyEnv ? { apiKeyEnv: config.apiKeyEnv } : {}),
       });
-      return await provider.available();
+      if (!(await provider.available())) return false;
+      const response = await provider.decide({
+        state: "AI Workflow onboarding validation check: all requirements are verified.",
+        questions: {
+          ready: {
+            type: "noul",
+            instructions: "Does the state indicate requirements are verified?",
+          },
+        },
+      });
+      return response.answers.ready?.type === "noul";
     } catch (error) {
       debugLog("onboarding", `decision validation failed for ${config.model}`, error);
       return false;
@@ -255,10 +265,11 @@ async function gatherCapabilitySetup(
         }
       }
       if (candidates.length === 0) {
+        const examples = options.onlyEmbedding
+          ? "e.g. nomic-embed-text, mxbai-embed-large"
+          : "e.g. qwen2.5:3b, llama3.2:3b, clef-flash:latest";
         const manual = (
-          await answer(
-            `Model name to use [${options.pullModel}] (e.g. nomic-embed-text, mxbai-embed-large): `,
-          )
+          await answer(`Model name to use [${options.pullModel}] (${examples}): `)
         ).trim();
         if (manual.length === 0) return undefined;
         return { baseUrl: OLLAMA_BASE_URL, model: manual };
