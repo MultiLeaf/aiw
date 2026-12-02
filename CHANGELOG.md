@@ -4,6 +4,30 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-02
+
+### Added
+
+- **Universal OpenAI-compatible decision model driver (`V24-001`, #47)**:
+  - Added `decision.transport: auto | systemone | openai-json` in `src/decision.ts`: Clef models (`clef*`) keep `/v1/systemone`, while all other local Ollama and external OpenAI-compatible models (e.g. `qwen2.5:3b`, `llama3.2:3b`, `gpt-4o-mini`, `claude-3-5-haiku`) automatically use `/v1/chat/completions` with strict `json_schema` and automatic fallback to `json_object` on `400`/`422`.
+  - Upgraded `validateDecision` onboarding to run a live 1-question `decide()` probe, updated manual model prompts, and surfaced resolved `transport` in `aiw decision status`.
+- **Workflow alignment, recommendations, MCP doctor checks & onboarding (`V24-002`, #48)**:
+  - Connected previously unrecommended bundled resources in `src/recommendations.ts`: `adversarial-review` (`review-judge-a/b`, `review-refuter`), `pr-readiness` (`pr-submission`, `templates/pr-readiness`), `documentation-maintenance` (`documentation-maintenance`, `documentation-policy`, `documentation-writer`), plus `templates/code-review` and `templates/implementation-evidence`.
+  - Extended `aiw doctor` to fail on malformed project MCP configs and advise when semantic mapping is enabled without MCP configured for the active target; interactive `aiw install` now offers opt-in MCP server and harness hooks setup (`offerMcpAndHooksOnboarding`).
+- **Enriched local telemetry, unified usage reporting & modularized commands (`V24-003`, #49)**:
+  - Added allowlisted local-only telemetry fields (`durationMs`, `reasonCode`, `target`) plus `p50`/`p95`/`max` latency, per-command `avgMs`, and `Top blocking reasons` in `aiw telemetry summary [--json]` (remote telemetry clients remain strictly limited to aggregate `command`/`outcome`).
+  - Mirrored `aiw token-usage --stage=... --used=...` into `.aiw/checkpoints/usage-sidecar.yml` and displayed unified sidecar summaries in `aiw token-usage`.
+  - Split `src/commands/intelligence.ts` and `src/commands/runtime-tools.ts` into focused `<450` LOC command modules (`scan.ts`, `decision-cmd.ts`, `semantic-query.ts`, `semantic-cmd.ts`, `orchestrate-cmd.ts`, `telemetry-cmd.ts`, `hooks-heartbeat.ts`, `ui-plugin.ts`).
+
+### Changed
+
+- Updated `renderAiInit` (`src/adapter.ts`) and stage skills (`brainstorming`, `requirements-specification`, `implementation-planning`) to reference workflow-scoped artifact paths (`.aiw/generated/<kind>/<workflowId>/...`), `aiw next`, batch `--skip`, `light lane`, `bugfix`/`idea-assessment` processes, `aiw mcp install`, and `aiw hooks install` (#48).
+
+### Fixed
+
+- Fixed `aiw install --target=<target>` (equals-sign syntax) to match `aiw install --target <target>` (#48).
+- Normalized OpenAI-compatible `baseUrl` handling in `src/decision.ts` so endpoints ending in `/v1` never produce `/v1/v1/...` URLs (#47).
+
 ## [0.23.0] - 2026-12-02
 
 ### Added
