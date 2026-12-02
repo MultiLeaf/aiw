@@ -4,6 +4,35 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-02
+
+### Added
+
+- **Local models resilience, incremental semantic indexing & SDD integration (`FLOW-001`, #39)**:
+  - Configurable `timeoutMs` with `AbortSignal.timeout` on Ollama/external decision & embedding requests, `:latest` tag normalization in `/api/tags` matching, and `AIW_DEBUG=models` diagnostics.
+  - Incremental semantic indexing (`buildSemanticIndex`) keyed by per-file `sha256` `fileHashes` and `chunkChars` (backward-compatible `schema: 1`) plus `aiw semantic index [--full]`.
+  - Graceful advisory degradation in `aiw scan`, `aiw recommend`, and `aiw semantic query --rerank` when local models are offline.
+  - Optional advisory semantic context injection (`## Relevant Context (Semantic Retrieval — Advisory)`) in `aiw plan`, `aiw diagnosis`, and `aiw adr` (skip with `--no-semantic`), plus opt-in `aiw gate <verification|review> --triage`.
+- **Telemetry hygiene, local insights & 7-harness executable hooks (`FLOW-002`, #40)**:
+  - Exported `TELEMETRY_COMMANDS` synced with all registered CLI commands (with a CI parity test), untracked `.aiw/telemetry-buffer.jsonl`, added automatic `.aiw/.gitignore` management and `aiw uninstall` cleanup, and made buffer parsing resilient to malformed JSONL lines.
+  - Added `aiw telemetry summary [--json] [--with-usage]` and `aiw telemetry purge`.
+  - Expanded `aiw hooks install [--target=...]` and added `aiw hooks status` across 7 harnesses (`claude-code`/`claude`, `antigravity`/`agy`, `gemini`, `cursor`, `pi`/`pi.dev`, `opencode`, `codex`), and upgraded `aiw heartbeat` to accept multi-harness stdin payloads, `--json`, and best-effort idempotent transcript usage auto-import into `usage-sidecar.yml`.
+- **Artifact & checkpoint lifecycle hygiene (`FLOW-003`, #41)**:
+  - Added `aiw workflow prune [--dry-run] [--keep=N] [--include-heartbeats]` protecting active workflows and static checkpoints while safely removing recursive archived artifact trees.
+  - Added `aiw workflow summary [--json]` and enriched `aiw status` with process, lane, ticket, and stage progress.
+- **Stage/stack bundled resources & hook validation in `doctor` (`FLOW-004`, #42)**:
+  - Added bundled skills (`product-requirements`, `bugfix-diagnosis`, `release-management`, `python-development`, `go-development`), agents (`bugfix-investigator`, `frontend-engineer`, `python-engineer`, `go-engineer`), and template (`diagnosis`), wired into `resources/package.yaml` and `recommendCapabilities`.
+  - Extended `aiw doctor` to validate installed project harness hooks and repair partial hooks with `aiw doctor --fix`.
+- **SDD workflow ergonomics & plan-to-orchestrate bridge (`FLOW-005`, #43)**:
+  - Added `aiw next [--json]` for deterministic next-command guidance across all workflow states and processes.
+  - Added batch optional stage skipping (`--skip=s1,s2 --skip-reason=<reason>`) on `aiw workflow start` and `aiw task start`.
+  - Added `aiw orchestrate --from-plan [--source=path] [--out=path] [--agent=...] [--id=...] [--force]` to synthesize validated schema-1 orchestration plans directly from implementation plans.
+
+### Fixed
+
+- Fixed `workflowNextAction` and `aiw task status` to iterate `processStages(ledger)` instead of `APPROVAL_STAGES` so `bugfix` and `idea-assessment` workflows suggest `diagnosis`/`assessment` rather than `brainstorming` (#41).
+- Resolved the `cross-spawn` advisory (`GHSA-ghv9-86vm-4v8m`) via `npm audit fix` (`0` vulnerabilities) (#41).
+
 ## [0.21.0] - 2026-11-28
 
 ### Added
