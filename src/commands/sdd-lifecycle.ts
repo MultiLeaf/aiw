@@ -30,9 +30,11 @@ import type { CommandResult, HumanApprovalStage } from "../types.js";
 import {
   applyCheckpointPrune,
   buildWorkflowSummary,
+  formatNextStep,
   formatPruneReport,
   formatWorkflowSummary,
   planCheckpointPrune,
+  resolveNextStep,
 } from "../workflow-lifecycle.js";
 import { installationRequired, parseNamedOptions } from "./shared.js";
 import type { CommandContext, CommandHandler } from "./types.js";
@@ -49,19 +51,42 @@ import {
   writeCompletionReport,
 } from "./workflow-state.js";
 
+function parseBatchSkipStages(rawSkip: string | undefined): {
+  stages?: HumanApprovalStage[];
+  error?: string;
+} {
+  if (rawSkip === undefined) return {};
+  const parts = rawSkip
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  if (parts.length === 0) {
+    return { error: "--skip must list at least one optional stage (comma-separated)." };
+  }
+  const unknown = parts.filter((stage) => !APPROVAL_STAGES.includes(stage as HumanApprovalStage));
+  if (unknown.length > 0) {
+    return {
+      error: `Unknown stage(s) in --skip: ${unknown.join(", ")}. Known stages: ${APPROVAL_STAGES.join(", ")}.`,
+    };
+  }
+  return { stages: parts as HumanApprovalStage[] };
+}
+
 function handleTask({ args, root, aiw, fs }: CommandContext): CommandResult {
   if (!fs.exists(join(aiw, "manifest.yml"))) return installationRequired();
   const usage =
-    "Usage: aiw task start --ticket=TEAM-123 [--title=text] [--id=workflow-id] [--lane=light --lane-reason=text] | aiw task start [--no-ticket] [--title=text] ... | aiw task status | aiw task escalate --reason=text | aiw task evidence --validation=text";
+    "Usage: aiw task start --ticket=TEAM-123 [--title=text] [--id=workflow-id] [--lane=light --lane-reason=text] [--skip=s1,s2 --skip-reason=text] | aiw task start [--no-ticket] [--title=text] ... | aiw task status | aiw task escalate --reason=text | aiw task evidence --validation=text";
   const action = args[1];
   const sessionPath = join(aiw, "workflow.yml");
   if (action === "start") {
     const noTicket = args.slice(2).includes("--no-ticket");
     const options = parseNamedOptions(
       args.slice(2).filter((argument) => argument !== "--no-ticket"),
-      ["ticket", "title", "id", "lane", "lane-reason", "process"],
+      ["ticket", "title", "id", "lane", "lane-reason", "process", "skip", "skip-reason"],
     );
     if (!options || (noTicket && options.ticket)) return { exitCode: 1, error: usage };
+    const parsedSkips = parseBatchSkipStages(options.skip);
+    if (parsedSkips.error) return { exitCode: 1, error: parsedSkips.error };
     // FRIC-002: no ticket given (or --no-ticket) — self-serve a local ticket.
     const resolvedTicket = options.ticket ?? nextLocalTicket(fs, aiw);
     validateTaskTicket(resolvedTicket);
@@ -107,6 +132,8 @@ function handleTask({ args, root, aiw, fs }: CommandContext): CommandResult {
       ...(options.title ? { title: options.title } : {}),
       ...(lane ? { lane, laneReason: laneReason! } : {}),
       ...(processName ? { process: processName } : {}),
+      ...(parsedSkips.stages ? { skipStages: parsedSkips.stages } : {}),
+      ...(options["skip-reason"] ? { skipReason: options["skip-reason"] } : {}),
     });
     if (result.exitCode !== 0) return result;
     const advisory = laneAdvisory(root, fs, lane === "light");
@@ -263,14 +290,16 @@ async function handleWorkflow({
   if (action === "start") {
     const options = parseNamedOptions(
       args.slice(2).filter((argument) => argument !== "--json"),
-      ["id", "process", "rejection-budget"],
+      ["id", "process", "rejection-budget", "skip", "skip-reason"],
     );
     if (!options)
       return {
         exitCode: 1,
         error:
-          "Usage: aiw workflow start [--id=workflow-id] [--process=bugfix|idea-assessment] [--rejection-budget=number]",
+          "Usage: aiw workflow start [--id=workflow-id] [--process=bugfix|idea-assessment] [--rejection-budget=number] [--skip=s1,s2 --skip-reason=text]",
       };
+    const parsedSkips = parseBatchSkipStages(options.skip);
+    if (parsedSkips.error) return { exitCode: 1, error: parsedSkips.error };
     const processName = options.process;
     if (processName !== undefined && !isWorkflowProcess(processName))
       return {
@@ -291,6 +320,8 @@ async function handleWorkflow({
       id: options.id,
       ...(processName ? { process: processName } : {}),
       ...(rejectionBudget !== undefined ? { rejectionBudget } : {}),
+      ...(parsedSkips.stages ? { skipStages: parsedSkips.stages } : {}),
+      ...(options["skip-reason"] ? { skipReason: options["skip-reason"] } : {}),
     });
   }
   if (action === "status") {
@@ -598,7 +629,19 @@ function handleApprovalDecision(
   };
 }
 
+function handleNext({ args, root, aiw, fs }: CommandContext): CommandResult {
+  const jsonOutput = args.slice(1).includes("--json");
+  const extra = args.slice(1).filter((argument) => argument !== "--json");
+  if (extra.length > 0) return { exitCode: 1, error: "Usage: aiw next [--json]" };
+  const advice = resolveNextStep(fs, root, aiw);
+  return {
+    exitCode: 0,
+    output: jsonOutput ? JSON.stringify(advice, null, 2) : formatNextStep(advice),
+  };
+}
+
 export const sddLifecycleCommands: Record<string, CommandHandler> = {
+  next: handleNext,
   task: handleTask,
   workflow: handleWorkflow,
   approve: (ctx: CommandContext): CommandResult => handleApprovalDecision("approve", ctx),

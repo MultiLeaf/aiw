@@ -21,6 +21,7 @@ import {
   processStages,
   serializeApprovalLedger,
   serializeWorkflowSession,
+  skipOptionalStage,
   stageFingerprint,
   type ApprovalLedger,
   type WorkflowProcess,
@@ -159,6 +160,8 @@ export function beginWorkflowSession(
     laneReason?: string;
     process?: WorkflowProcess;
     rejectionBudget?: number;
+    skipStages?: HumanApprovalStage[];
+    skipReason?: string;
   },
 ): CommandResult {
   const sessionPath = join(aiw, "workflow.yml");
@@ -204,16 +207,70 @@ export function beginWorkflowSession(
       ? { lane: "light" as const, laneReason: options.laneReason }
       : {}),
   };
-  const ledger = createApprovalLedger(workflowId, {
+  let ledger = createApprovalLedger(workflowId, {
     ...(options.lane === "light" && options.laneReason
       ? { lane: "light" as const, laneReason: options.laneReason }
       : {}),
     ...(options.process && options.process !== "feature" ? { process: options.process } : {}),
     ...(options.rejectionBudget !== undefined ? { rejectionBudget: options.rejectionBudget } : {}),
   });
+  const skippedStages: HumanApprovalStage[] = [];
+  if (options.skipStages && options.skipStages.length > 0) {
+    if (options.lane === "light") {
+      return {
+        exitCode: 1,
+        error:
+          "--skip cannot be combined with --lane=light; light-lane workflows do not track stage approvals.",
+      };
+    }
+    if (!options.skipReason?.trim()) {
+      return {
+        exitCode: 1,
+        error:
+          "--skip requires --skip-reason=<reason> to record why each optional stage is skipped.",
+      };
+    }
+    if (options.skipReason.length > 500 || /[\r\n]/.test(options.skipReason)) {
+      return {
+        exitCode: 1,
+        error: "--skip-reason must be a single line of at most 500 bytes.",
+      };
+    }
+    const allowedStages = processStages(ledger);
+    const requested = [...new Set(options.skipStages)];
+    for (const stage of requested) {
+      if (!allowedStages.includes(stage)) {
+        return {
+          exitCode: 1,
+          error: `Stage ${stage} is not part of the ${ledger.process ?? "feature"} process.`,
+        };
+      }
+    }
+    const ordered = allowedStages.filter((stage) => requested.includes(stage));
+    try {
+      for (const stage of ordered) {
+        ledger = skipOptionalStage(ledger, stage, {
+          reason: options.skipReason,
+          humanAccepted: true,
+          updatedAt: now,
+        });
+        skippedStages.push(stage);
+      }
+    } catch (error) {
+      return {
+        exitCode: 1,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  }
   fs.write(ledgerPath, serializeApprovalLedger(ledger));
   fs.write(sessionPath, serializeWorkflowSession(session));
-  return { exitCode: 0, output: `Workflow started: ${workflowId}.` };
+  return {
+    exitCode: 0,
+    output:
+      `Workflow started: ${workflowId}.` +
+      (skippedStages.length > 0 ? ` Skipped optional stage(s): ${skippedStages.join(", ")}.` : ""),
+  };
 }
 
 export function approvalArtifactPath(

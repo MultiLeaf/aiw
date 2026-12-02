@@ -252,6 +252,111 @@ export interface AgentOrchestrator {
   run(task: OrchestrationTask): Promise<{ success: boolean; detail: string }>;
 }
 
+export function serializeOrchestrationPlan(plan: OrchestrationPlan): string {
+  const lines: string[] = [`schema: ${plan.schema}`, `id: ${plan.id}`, "tasks:"];
+  for (const task of plan.tasks) {
+    lines.push(`  - id: ${task.id}`);
+    lines.push(`    agent: ${task.agent}`);
+    lines.push(`    prompt: ${JSON.stringify(task.prompt)}`);
+    lines.push(`    depends_on: [${task.dependsOn.join(", ")}]`);
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+export function sanitizeOrchestrationPlanId(raw: string): string {
+  const cleaned = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-{2,}/g, "-");
+  return cleaned && /^[a-z0-9]/.test(cleaned) ? cleaned : "from-plan";
+}
+
+/**
+ * FLOW-005: parse TASK-### blocks from an implementation plan Markdown file
+ * and synthesize a strictly validated schema-1 OrchestrationPlan.
+ */
+export function buildOrchestrationPlanFromMarkdown(
+  planMarkdown: string,
+  options: { id: string; agent: OrchestrationAgent },
+): OrchestrationPlan {
+  if (!ORCHESTRATION_AGENTS.includes(options.agent)) {
+    throw new Error(
+      `Unsupported orchestration agent: ${options.agent}. Supported: ${ORCHESTRATION_AGENTS.join(", ")}.`,
+    );
+  }
+  const normalized = planMarkdown.replace(/\r\n/g, "\n");
+  const lines = normalized.split("\n");
+  const taskStarts: { index: number; id: string; headline: string }[] = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const match = /^\s*(?:[-*]\s*(?:\[[ xX]\]\s*)?|#{2,4}\s*)(TASK-\d+)\s*[:\-—]?\s*(.*)$/.exec(
+      lines[index] ?? "",
+    );
+    if (match) {
+      taskStarts.push({ index, id: match[1], headline: match[2].trim() });
+    }
+  }
+  if (taskStarts.length === 0) {
+    throw new Error("Implementation plan contains no TASK-### entries to orchestrate.");
+  }
+
+  const seenIds = new Set<string>();
+  const rawTasks: { id: string; prompt: string; rawDeps: string[] }[] = [];
+
+  for (let i = 0; i < taskStarts.length; i += 1) {
+    const current = taskStarts[i];
+    if (seenIds.has(current.id)) continue;
+    seenIds.add(current.id);
+    const endIndex = i + 1 < taskStarts.length ? taskStarts[i + 1].index : lines.length;
+    const blockLines: string[] = [];
+    for (let lineIdx = current.index + 1; lineIdx < endIndex; lineIdx += 1) {
+      const line = lines[lineIdx] ?? "";
+      if (/^##\s+/.test(line)) break;
+      blockLines.push(line);
+    }
+
+    const details: string[] = [];
+    const rawDeps: string[] = [];
+    for (const line of blockLines) {
+      const trimmed = line.trim().replace(/^[-*]\s*/, "");
+      if (!trimmed) continue;
+      const depMatch = /^(?:Depends(?:\s+on)?|Dependencies)\s*:\s*(.+)$/i.exec(trimmed);
+      if (depMatch) {
+        for (const idMatch of depMatch[1].matchAll(/TASK-\d+/g)) {
+          if (idMatch[0] !== current.id) rawDeps.push(idMatch[0]);
+        }
+        continue;
+      }
+      if (/^(?:Requirement|Code|Tests|Validation|Regression)\s*:/i.test(trimmed)) {
+        details.push(trimmed);
+      }
+    }
+
+    const baseTitle = current.headline || `Complete ${current.id}`;
+    const prompt = [baseTitle, ...details]
+      .join(" | ")
+      .replace(/[\r\n\t]+/g, " ")
+      .replace(/\s{2,}/g, " ")
+      .trim()
+      .slice(0, 7500);
+    rawTasks.push({ id: current.id, prompt, rawDeps });
+  }
+
+  const validTaskIds = new Set(rawTasks.map((task) => task.id));
+  const draft: OrchestrationPlan = {
+    schema: 1,
+    id: sanitizeOrchestrationPlanId(options.id),
+    tasks: rawTasks.map((task) => ({
+      id: task.id,
+      agent: options.agent,
+      prompt: task.prompt,
+      dependsOn: [...new Set(task.rawDeps.filter((dep) => validTaskIds.has(dep)))],
+    })),
+  };
+  // Round-trip through the strict schema-1 parser to guarantee validity and acyclicity.
+  return parseOrchestrationPlan(serializeOrchestrationPlan(draft));
+}
+
 export function parseOrchestrationPlan(content: string): OrchestrationPlan {
   if (/\r(?!\n)/.test(content))
     throw new Error("Orchestration plan contains unsupported characters.");

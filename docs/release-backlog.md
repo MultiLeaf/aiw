@@ -42,7 +42,7 @@
 
 ### 5. SDD Workflow Ergonomics & Plan-to-Orchestrate Bridge
 
-- [ ] **FLOW-005** Reduce stage-to-stage friction and connect `plan` directly to multi-agent orchestration.
+- [x] **FLOW-005** Reduce stage-to-stage friction and connect `plan` directly to multi-agent orchestration.
   - Add `aiw next` to inspect the active workflow and print (or guide) the exact next command: missing artifact, pending gate, or required human approval.
   - Support `aiw workflow start --skip=<stage1,stage2> --skip-reason=<reason>` to batch-skip optional stages (`brainstorming`, `product-requirements`, `technical-design`, `pr`) up front.
   - Add `aiw orchestrate --from-plan` to generate a draft `orchestration.yml` task graph from the active implementation plan's tasks and dependencies.

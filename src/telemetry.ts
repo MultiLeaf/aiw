@@ -99,6 +99,7 @@ export const TELEMETRY_COMMANDS: ReadonlySet<string> = new Set([
   "hooks",
   "install",
   "migrate",
+  "next",
   "orchestrate",
   "organization-policy",
   "parity",
