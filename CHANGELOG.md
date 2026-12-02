@@ -4,6 +4,24 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-02
+
+### Added
+
+- **Hybrid BM25 + vector semantic search (`src/semantic-search.ts`, #45)**:
+  - Code-aware tokenizer (`camelCase`/`snake_case`/compound identifiers), BM25 lexical scoring with file-path and exact-match boosts, and Reciprocal Rank Fusion (`k = 60`) combining vector similarity and BM25 rankings.
+  - Upgraded `aiw semantic query <terms> [--text=<query>] [--mode=hybrid|vector|lexical] [--top-k=N] [--refresh] [--rerank] [--json]` to accept positional queries, default to `hybrid`, degrade gracefully to live-disk BM25 lexical fallback when Ollama is offline, and refresh changed files incrementally on demand with `--refresh`.
+- **Zero-dependency local stdio MCP server (`aiw mcp`, #45)**:
+  - Standard JSON-RPC 2.0 MCP server over stdio exposing 5 tools: `aiw_semantic_query` (hybrid BM25 + vector with zero-config lexical fallback), `aiw_next`, `aiw_status`, `aiw_workflow_summary`, and `aiw_risk_assess`.
+  - Added `aiw mcp [serve]`, `aiw mcp config [--target=...]`, `aiw mcp install [--target=...] [--dry-run]` (non-destructive merge for `claude`, `cursor`, `codex`, `gemini`, `antigravity`/`agy`, `copilot`, and `universal`), and `aiw mcp status`.
+- **Root-context semantic guidance & index freshness diagnostics (#45)**:
+  - Injected a managed `## Semantic search (managed by AI Workflow)` section into `root-context.md` (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) and aligned `rules/semantic-retrieval.md` with `aiw_semantic_query` and `aiw semantic query "<terms>" --refresh`.
+  - Added offline index freshness inspection (`inspectSemanticIndexFreshness`) reported in `aiw semantic status`, `aiw semantic query`, and `aiw doctor`.
+
+### Fixed
+
+- Fixed `loadSemanticConfig` and `loadDecisionConfig` so an `.aiw/settings.yml` containing only unrelated sections (such as `telemetry`) no longer shadows legacy `.aiw/semantic.yml` or `.aiw/decision.yml` (#45).
+
 ## [0.22.0] - 2026-12-02
 
 ### Added
