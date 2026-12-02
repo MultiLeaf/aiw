@@ -53,7 +53,7 @@
 - [x] **V24-001** Ship a universal OpenAI-compatible JSON decision driver (`transport: auto | systemone | openai-json`) in `src/decision.ts` and update onboarding + `aiw decision status`.
   - Keep `/v1/systemone` for Clef models (`clef*`) and auto-select `/v1/chat/completions` structured JSON (`json_schema` with automatic `json_object` fallback) for all other local Ollama and external OpenAI-compatible models.
   - Validate decision models with a live 1-question decision probe during onboarding and show model-appropriate examples.
-- [ ] **V24-002** Align `ai-init`, legacy skills, orphan recommendations, MCP doctor checks, and onboarding prompts.
+- [x] **V24-002** Align `ai-init`, legacy skills, orphan recommendations, MCP doctor checks, and onboarding prompts.
   - Update `brainstorming`, `requirements-specification`, and `implementation-planning` skills away from legacy fixed paths; deduplicate repeated widget boilerplate; bring `renderAiInit` up to date with `aiw next`, `--skip`, `light lane`, `bugfix`/`idea-assessment`, `aiw mcp`, and `aiw hooks`.
   - Connect orphan bundled resources (`adversarial-review`, `pr-submission`, `pr-readiness`, `documentation-maintenance`, `documentation-writer`) into `src/recommendations.ts`.
   - Validate project MCP config health in `aiw doctor` and offer `aiw mcp install` / `aiw hooks install` during interactive install.

@@ -16,7 +16,9 @@ import {
   HOOK_HARNESS_TARGETS,
   inspectHarnessHooks,
   installHarnessHooks,
+  normalizeHookTarget,
 } from "../hook-installer.js";
+import { inspectMcpConfig, installMcpConfig, MCP_TARGETS, normalizeMcpTarget } from "../mcp.js";
 import {
   detectStageListDrift,
   effectiveLane,
@@ -47,15 +49,54 @@ import {
   offerTelemetryConsent,
   parseTelemetryConfig,
 } from "../telemetry.js";
-import type { CommandResult } from "../types.js";
+import type { CommandResult, FileSystem } from "../types.js";
 import { EMPTY_LOCKFILE } from "./shared.js";
 import type { CommandContext, CommandHandler } from "./types.js";
 import { readWorkflowState, workflowNextAction } from "./workflow-state.js";
 
+export async function offerMcpAndHooksOnboarding(
+  fs: FileSystem,
+  root: string,
+  target: string,
+  answer: (question: string) => Promise<string>,
+): Promise<{ mcpPath?: string; hooksPath?: string }> {
+  const result: { mcpPath?: string; hooksPath?: string } = {};
+  const mcpTarget = normalizeMcpTarget(target);
+  if (mcpTarget && inspectMcpConfig(fs, root, mcpTarget).state === "missing") {
+    const reply = (
+      await answer(`Configure local MCP server (ai-workflow) for ${mcpTarget}? [y/N] `)
+    )
+      .trim()
+      .toLowerCase();
+    if (reply === "y" || reply === "yes") {
+      const installed = installMcpConfig(fs, root, mcpTarget);
+      if (installed.changed) result.mcpPath = installed.configPath;
+    }
+  }
+  const hookTarget = normalizeHookTarget(target);
+  if (hookTarget && inspectHarnessHooks(fs, root, hookTarget).state === "missing") {
+    const reply = (await answer(`Install harness heartbeat hooks for ${hookTarget}? [y/N] `))
+      .trim()
+      .toLowerCase();
+    if (reply === "y" || reply === "yes") {
+      const installed = installHarnessHooks(fs, root, hookTarget);
+      if (installed.added.length > 0) result.hooksPath = installed.configPath;
+    }
+  }
+  return result;
+}
+
 async function handleInstall({ args, root, aiw, fs }: CommandContext): Promise<CommandResult> {
   const flag = args.indexOf("--target");
-  const positionalTarget = flag < 0 && args[1] && !args[1].startsWith("-") ? args[1] : undefined;
-  const rawRequestedTarget = flag >= 0 ? args[flag + 1] : positionalTarget;
+  const equalsFlag = args.find((arg) => arg.startsWith("--target="));
+  const positionalTarget =
+    flag < 0 && !equalsFlag && args[1] && !args[1].startsWith("-") ? args[1] : undefined;
+  const rawRequestedTarget =
+    flag >= 0
+      ? args[flag + 1]
+      : equalsFlag
+        ? equalsFlag.slice("--target=".length)
+        : positionalTarget;
   const requestedTarget = rawRequestedTarget ? normalizeTarget(rawRequestedTarget) : undefined;
   const target = requestedTarget || detectTarget(root, fs) || "codex";
   if (!isTarget(target)) throw new Error(`Unsupported target: ${target}`);
@@ -179,6 +220,7 @@ async function handleInstall({ args, root, aiw, fs }: CommandContext): Promise<C
   );
   let optionalModels: string[] = [];
   let telemetryEnabled: boolean | undefined;
+  let integrations: { mcpPath?: string; hooksPath?: string } = {};
   if (stdin.isTTY) {
     const terminal = createInterface({ input: stdin, output: stdout });
     try {
@@ -186,6 +228,9 @@ async function handleInstall({ args, root, aiw, fs }: CommandContext): Promise<C
         terminal.question(question),
       );
       telemetryEnabled = await offerTelemetryConsent(fs, aiw, (question) =>
+        terminal.question(question),
+      );
+      integrations = await offerMcpAndHooksOnboarding(fs, root, target, (question) =>
         terminal.question(question),
       );
     } finally {
@@ -203,7 +248,9 @@ async function handleInstall({ args, root, aiw, fs }: CommandContext): Promise<C
         ? telemetryEnabled
           ? " Telemetry enabled (command name and outcome only); disable anytime with `aiw telemetry disable`."
           : " Telemetry disabled; enable anytime with `aiw telemetry enable`."
-        : ""),
+        : "") +
+      (integrations.mcpPath ? ` MCP server configured in ${integrations.mcpPath}.` : "") +
+      (integrations.hooksPath ? ` Harness hooks installed in ${integrations.hooksPath}.` : ""),
   };
 }
 
@@ -381,7 +428,29 @@ async function handleDoctor({ args, root, aiw, fs }: CommandContext): Promise<Co
         `\nRun \`aiw doctor --fix\` or \`aiw hooks install --target=<harness>\` to repair.`;
     }
   }
+  // V24-002: verify installed project MCP configurations are well-formed.
+  const seenMcpPaths = new Set<string>();
+  const invalidMcp: ReturnType<typeof inspectMcpConfig>[] = [];
+  for (const mcpTarget of MCP_TARGETS) {
+    const status = inspectMcpConfig(fs, root, mcpTarget);
+    if (seenMcpPaths.has(status.configPath)) continue;
+    seenMcpPaths.add(status.configPath);
+    if (status.state === "invalid") invalidMcp.push(status);
+  }
+  if (invalidMcp.length > 0) {
+    return {
+      exitCode: 1,
+      error: `Invalid MCP configuration detected:\n${invalidMcp
+        .map(
+          (status) => `- ${status.target} [${status.configPath}]: ${status.detail ?? "malformed"}`,
+        )
+        .join(
+          "\n",
+        )}\nFix or remove the malformed MCP file, then rerun \`aiw mcp install --target=<target>\`.`,
+    };
+  }
   let semanticNote = "";
+  let mcpNote = "";
   try {
     const semanticConfig = loadSemanticConfig(fs, aiw);
     if (semanticConfig?.enabled) {
@@ -394,6 +463,15 @@ async function handleDoctor({ args, root, aiw, fs }: CommandContext): Promise<Co
         if (!index.fileHashes) {
           semanticNote =
             "\nAdvisory: semantic index predates incremental hashing; run `aiw semantic index` to upgrade.";
+        }
+      }
+      const activeTarget = normalizeMcpTarget(
+        parseManifest(fs.read(join(aiw, "manifest.yml"))).target.active,
+      );
+      if (activeTarget) {
+        const mcpStatus = inspectMcpConfig(fs, root, activeTarget);
+        if (mcpStatus.state === "missing") {
+          mcpNote = `\nAdvisory: MCP server is not configured for ${activeTarget} (${mcpStatus.configPath}); run \`aiw mcp install --target=${activeTarget}\` to expose \`aiw_semantic_query\` and workflow tools.`;
         }
       }
     }
@@ -418,7 +496,7 @@ async function handleDoctor({ args, root, aiw, fs }: CommandContext): Promise<Co
   }
   return {
     exitCode: 0,
-    output: `AI Workflow health check passed.${hookNote}${semanticNote}${telemetryNote}`,
+    output: `AI Workflow health check passed.${hookNote}${semanticNote}${mcpNote}${telemetryNote}`,
   };
 }
 

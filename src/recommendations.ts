@@ -181,11 +181,63 @@ const CATALOG: Capability[] = [
     resources: local([
       { type: "skills", id: "code-review" },
       { type: "agents", id: "quality-reviewer" },
+      { type: "templates", id: "code-review" },
     ]),
     requires: ["verification"],
     matches: (profile) =>
       profile.runtime.languages.length
         ? { evidence: projectEvidence(profile), confidence: 0.86 }
+        : undefined,
+  },
+  {
+    id: "adversarial-review",
+    provider: "multileaf",
+    rationale:
+      "Two independent blind review judges plus a proof-carrying refuter reduce false positives and catch subtle regressions on high-risk diffs.",
+    permissions: [],
+    resources: local([
+      { type: "skills", id: "review-judge-a" },
+      { type: "skills", id: "review-judge-b" },
+      { type: "skills", id: "review-refuter" },
+    ]),
+    requires: ["code-review"],
+    matches: (profile) =>
+      profile.testing || profile.ci.length > 0
+        ? { evidence: projectEvidence(profile), confidence: 0.81 }
+        : undefined,
+  },
+  {
+    id: "pr-readiness",
+    provider: "multileaf",
+    universal: true,
+    rationale:
+      "A structured PR submission report verifies diff scope, linked evidence, rollback notes, and CI readiness before opening a pull request.",
+    permissions: [],
+    resources: local([
+      { type: "skills", id: "pr-submission" },
+      { type: "templates", id: "pr-readiness" },
+    ]),
+    requires: ["verification"],
+    matches: (profile) =>
+      hasProjectSignals(profile)
+        ? { evidence: projectEvidence(profile), confidence: 0.85 }
+        : undefined,
+  },
+  {
+    id: "documentation-maintenance",
+    provider: "multileaf",
+    universal: true,
+    rationale:
+      "Keeping README, architecture, and workflow docs aligned with code changes prevents onboarding drift.",
+    permissions: [],
+    resources: local([
+      { type: "skills", id: "documentation-maintenance" },
+      { type: "rules", id: "documentation-policy" },
+      { type: "agents", id: "documentation-writer" },
+    ]),
+    matches: (profile) =>
+      hasProjectSignals(profile)
+        ? { evidence: projectEvidence(profile), confidence: 0.8 }
         : undefined,
   },
   {
@@ -286,6 +338,7 @@ const CATALOG: Capability[] = [
       { type: "skills", id: "verification" },
       { type: "agents", id: "quality-reviewer" },
       { type: "templates", id: "test-plan" },
+      { type: "templates", id: "implementation-evidence" },
       { type: "templates", id: "verification-report" },
     ]),
     requires: ["implementation-planning"],
