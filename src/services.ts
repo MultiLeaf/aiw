@@ -47,6 +47,8 @@ export interface WorkflowDependencies {
   decisionProvider?: DecisionProvider;
   /** Overrides shell execution for git signal collection in `aiw evaluate`. */
   runShell?: ShellRunner;
+  /** Interactive prompt callback for guided flows (`aiw setup`, `aiw next --run`). */
+  prompt?: (question: string) => Promise<string>;
 }
 
 export interface WorkflowService {

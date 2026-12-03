@@ -111,9 +111,10 @@ async function handleInstall({ args, root, aiw, fs }: CommandContext): Promise<C
       : "";
     let optionalModels: string[] = [];
     let telemetryEnabled: boolean | undefined;
+    const nonInteractive = args.includes("--non-interactive");
     const shouldConfigureModels =
       args.includes("--configure-models") || !fs.exists(join(aiw, "settings.yml"));
-    if (stdin.isTTY && shouldConfigureModels) {
+    if (!nonInteractive && stdin.isTTY && shouldConfigureModels) {
       const terminal = createInterface({ input: stdin, output: stdout });
       try {
         optionalModels = await configureOptionalModels(fs, aiw, (question) =>
@@ -222,7 +223,7 @@ async function handleInstall({ args, root, aiw, fs }: CommandContext): Promise<C
   let optionalModels: string[] = [];
   let telemetryEnabled: boolean | undefined;
   let integrations: { mcpPath?: string; hooksPath?: string } = {};
-  if (stdin.isTTY) {
+  if (!args.includes("--non-interactive") && stdin.isTTY) {
     const terminal = createInterface({ input: stdin, output: stdout });
     try {
       optionalModels = await configureOptionalModels(fs, aiw, (question) =>
@@ -484,7 +485,7 @@ async function handleDoctor({ args, root, aiw, fs }: CommandContext): Promise<Co
   }
   // FRIC-004: interactive doctor offers telemetry consent once when unset.
   let telemetryNote = "";
-  if (stdin.isTTY) {
+  if (!args.includes("--non-interactive") && stdin.isTTY) {
     const terminal = createInterface({ input: stdin, output: stdout });
     try {
       const consent = await maybeOfferTelemetryConsent(fs, aiw, true, (question) =>
