@@ -33,6 +33,7 @@ import {
   type HybridSemanticMatch,
   type SearchFilterOptions,
 } from "../semantic-search.js";
+import type { SemanticIndexCache } from "../mcp-cache.js";
 import type { CommandContext } from "./types.js";
 
 export function readIndexableFile(
@@ -97,7 +98,10 @@ export interface SemanticQueryExecutionResult {
 export async function executeSemanticQuery(
   ctx: CommandContext,
   parsed: SemanticQueryArgs,
-  options: { allowLexicalFallbackWhenDisabled?: boolean } = {},
+  options: {
+    allowLexicalFallbackWhenDisabled?: boolean;
+    indexCache?: SemanticIndexCache;
+  } = {},
 ): Promise<SemanticQueryExecutionResult> {
   const { root, aiw, fs, services } = ctx;
   const config = loadSemanticConfig(fs, aiw);
@@ -112,6 +116,10 @@ export async function executeSemanticQuery(
     ...(parsed.pathFilter ? { pathFilter: parsed.pathFilter } : {}),
     ...(parsed.excludeTests ? { excludeTests: true } : {}),
   };
+  const loadCachedIndex = (): SemanticIndex =>
+    options.indexCache
+      ? options.indexCache.getIndex(indexPath, () => fs.read(indexPath))
+      : parseSemanticIndex(fs.read(indexPath));
 
   const runLexicalFallback = async (degraded: boolean): Promise<SemanticQueryExecutionResult> => {
     const scanFiles = await (services.scanner?.scan(root) ?? scanProject(root));
@@ -122,7 +130,7 @@ export async function executeSemanticQuery(
       filters,
     );
     if (chunks.length === 0 && hadExistingIndex) {
-      chunks = filterBySearchPath(parseSemanticIndex(fs.read(indexPath)).chunks, filters);
+      chunks = filterBySearchPath(loadCachedIndex().chunks, filters);
     }
     const lexicalMatches = queryLexicalChunks(chunks, parsed.text, effectiveConfig.topK);
     return {
@@ -192,13 +200,14 @@ export async function executeSemanticQuery(
   if (parsed.refresh) {
     const refreshed = await buildAndSaveSemanticIndex(ctx, effectiveConfig, provider, false);
     index = refreshed.index;
+    options.indexCache?.setIndex(indexPath, index);
     const embedded = refreshed.stats?.embeddedChunks ?? index.chunks.length;
     const reused = refreshed.stats?.reusedChunks ?? 0;
     if (!hadExistingIndex || embedded > 0) {
       advisories.push(`Index refreshed: ${embedded} embedded, ${reused} reused.`);
     }
   } else {
-    index = parseSemanticIndex(fs.read(indexPath));
+    index = loadCachedIndex();
     try {
       const scanFiles = await (services.scanner?.scan(root) ?? scanProject(root));
       const freshness = await inspectSemanticIndexFreshness(
@@ -226,16 +235,20 @@ export async function executeSemanticQuery(
       ? { ...index, chunks: filterBySearchPath(index.chunks, filters) }
       : index;
 
+  const queryProvider = options.indexCache
+    ? options.indexCache.wrapEmbeddingProvider(effectiveConfig.model, provider)
+    : provider;
+
   const rawMatches: (HybridSemanticMatch | RerankedMatch)[] =
     parsed.mode === "vector"
-      ? (await querySemanticIndex(filteredIndex, parsed.text, provider, effectiveConfig)).map(
+      ? (await querySemanticIndex(filteredIndex, parsed.text, queryProvider, effectiveConfig)).map(
           (m) => ({
             ...m,
             vectorScore: m.score,
             matchMode: "vector" as const,
           }),
         )
-      : await queryHybridSemanticIndex(filteredIndex, parsed.text, provider, effectiveConfig);
+      : await queryHybridSemanticIndex(filteredIndex, parsed.text, queryProvider, effectiveConfig);
 
   let ranked: (RerankedMatch & { vectorScore?: number; lexicalScore?: number })[] = rawMatches.map(
     (match) => ({ ...match }),
