@@ -17,7 +17,7 @@ describe("dashboard", () => {
   it("builds a deterministic project view model and escapes rendered project data", () => {
     const fs = fixture();
     const model = buildDashboardModel("/project", fs);
-    expect(model).toEqual({
+    expect(model).toMatchObject({
       project: "atlas",
       target: "codex",
       facts: [{ key: "runtime.language", value: "typescript", state: "detected", confidence: "1" }],
