@@ -6,9 +6,9 @@ AI Workflow releases are reproducible, evidence-backed, and published only from 
 
 1. A contributor opens a pull request with the changes, the version bump in `package.json`, and the dated `CHANGELOG.md` entry, and requests review.
 2. A maintainer reviews and merges the pull request into `main`.
-3. The `Auto-tag releases` workflow notices that the merged version has no `v<version>` tag yet, creates the tag on the merge commit, and the `Release` workflow takes over: it validates the tagged source and publishes with npm trusted publishing and provenance.
+3. The unified `Release` workflow (`.github/workflows/release.yml`) checks whether the merged version has a `v<version>` tag yet. If not, its `tag` job creates the tag on the merge commit and hands off directly to the `publish` job in the same top-level workflow, validating the tagged source and publishing with npm OIDC trusted publishing and provenance (no `NPM_TOKEN` secret required).
 
-No manual tagging and no environment approvals: merging an reviewed pull request with a version bump is the entire release action. Since 0.11.0 the Auto-tag workflow invokes the Release workflow directly (reusable-workflow call) — tags created through the API with the default `GITHUB_TOKEN` do not trigger other workflows — and the `npm` environment's deployment policy trusts both `v*.*.*` tags and `main` for that call chain. Merges that do not bump the version are ignored by the auto-tag workflow.
+No manual tagging and no environment approvals: merging a reviewed pull request with a version bump is the entire release action. Keeping both `tag` and `publish` inside the single top-level `release.yml` workflow solves two GitHub Actions / npm constraints simultaneously: (1) tags created through the API with `GITHUB_TOKEN` do not trigger separate workflows, and (2) npm OIDC Trusted Publishing authenticates against the **top-level caller workflow filename** (`release.yml`), avoiding reusable-workflow (`workflow_call`) identity mismatches. The GitHub `npm` environment's deployment policy trusts both `v*.*.*` tags and `main`. Merges that do not bump the version exit cleanly after the `tag` job and skip `publish` and `github-release`.
 
 ## Preconditions
 
@@ -32,15 +32,13 @@ Install the exact candidate tarball in a new temporary project and exercise at l
 
 ## Publication
 
-After human review of the pull request, the auto-tag workflow creates the version tag on the merge commit (the manual equivalent, if ever needed, is `git tag v<version> && git push origin v<version>`). The release workflow validates the exact tagged source and publishes with npm trusted publishing and provenance:
+After human review of the pull request, `.github/workflows/release.yml` creates the version tag on the merge commit (the manual equivalent, if ever needed, is `git tag v<version> && git push origin v<version>`) and publishes via npm OIDC Trusted Publishing with provenance:
 
 ```bash
-git tag -s v0.1.0 -m "AI Workflow v0.1.0"
-git push origin v0.1.0
+git tag -s v1.0.1 -m "AI Workflow v1.0.1"
+git push origin v1.0.1
 ```
 
-For the first publication only, create a short-lived granular npm token scoped to `@multileaf/ai-workflow` with package read/write access and add it as the `NPM_TOKEN` secret in the protected GitHub `npm` environment. The token is exposed only to the publish step, which still generates provenance from the GitHub-hosted runner. Do not store the token in project files, shell history, workflow output, or documentation.
-
-After `0.1.0` exists, configure organization `MultiLeaf`, repository `aiw`, workflow `release.yml`, and environment `npm` as a trusted publisher in the package settings. Publish a subsequent release through OIDC and verify its provenance on npm before deleting the GitHub bootstrap secret and revoking the granular token. A saved publisher configuration alone is insufficient evidence because npm validates it only during publication.
+Configure organization `MultiLeaf`, repository `aiw`, workflow `release.yml`, and environment `npm` as the Trusted Publisher in the `@multileaf/ai-workflow` package settings on `npmjs.com`. Because `.github/workflows/release.yml` omits `registry-url` from `actions/setup-node` and does not pass `NODE_AUTH_TOKEN` / `NPM_TOKEN`, `npm@11.5.1` negotiates a short-lived OIDC token directly with npm and attaches a signed provenance statement. Once the next release publishes via OIDC, delete any legacy `NPM_TOKEN` secret from the GitHub `npm` environment and revoke the old granular token on npmjs.com.
 
 The workflow uses Node 24 and npm 11.5.1 or newer, strictly validates Semantic Versioning, checks that the tag is `v<package-version>`, requires the approved license, and verifies ancestry from `origin/main`. After publishing, a `github-release` job creates the GitHub Release for the tag from the matching `CHANGELOG.md` section, so the signed Git tag, GitHub release, and npm package always agree on the immutable version. Publish each tag only once; never reuse, move, or overwrite a published version.

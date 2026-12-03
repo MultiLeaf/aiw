@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
@@ -42,8 +43,9 @@ describe("release package", () => {
     }
   }, 20_000);
 
-  it("publishes tagged releases through a least-privilege provenance workflow", async () => {
+  it("publishes releases through a unified top-level OIDC trusted publishing workflow", async () => {
     const workflow = await readFile(resolve(".github/workflows/release.yml"), "utf8");
+    expect(workflow).toContain("      - main");
     expect(workflow).toContain('      - "v*.*.*"');
     expect(workflow).toContain("contents: read");
     expect(workflow).toContain("id-token: write");
@@ -57,24 +59,22 @@ describe("release package", () => {
     expect(workflow).toContain("npm ci");
     expect(workflow).toContain("npm run release:check");
     expect(workflow).toContain('npm run release:publish-check -- --tag="$TAG"');
-    expect(workflow).toContain("workflow_call:");
-    expect(workflow).toContain("TAG: ${{ inputs.tag || github.ref_name }}");
-    expect(workflow).toContain("ref: ${{ inputs.tag || github.ref }}");
     expect(workflow).toContain("npm publish --access public --provenance");
-    expect(workflow).toContain("NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}");
+    expect(workflow).not.toContain("NODE_AUTH_TOKEN");
+    expect(workflow).not.toContain("NPM_TOKEN");
+    expect(workflow).not.toContain("registry-url:");
     expect(workflow).toContain("github-release:");
     expect(workflow).toContain("needs: publish");
     expect(workflow).toContain("gh release create");
   });
 
-  it("auto-tag invokes the release workflow directly (GITHUB_TOKEN events do not trigger workflows)", async () => {
-    const autoTag = await readFile(resolve(".github/workflows/auto-tag.yml"), "utf8");
-    expect(autoTag).toContain("uses: ./.github/workflows/release.yml");
-    expect(autoTag).toContain("tag: ${{ needs.tag.outputs.tag }}");
-    expect(autoTag).toContain("secrets: inherit");
-    expect(autoTag).toContain("id-token: write");
-    expect(autoTag).toContain('created=false" >> "$GITHUB_OUTPUT"');
-    expect(autoTag).toContain('created=true" >> "$GITHUB_OUTPUT"');
-    expect(autoTag).toContain("needs.tag.outputs.created == 'true'");
+  it("keeps auto-tagging inside release.yml so OIDC always authenticates as release.yml", async () => {
+    expect(existsSync(resolve(".github/workflows/auto-tag.yml"))).toBe(false);
+    const workflow = await readFile(resolve(".github/workflows/release.yml"), "utf8");
+    expect(workflow).toContain("tag:");
+    expect(workflow).toContain('created=false" >> "$GITHUB_OUTPUT"');
+    expect(workflow).toContain('created=true" >> "$GITHUB_OUTPUT"');
+    expect(workflow).toContain("needs.tag.outputs.created == 'true'");
+    expect(workflow).toContain("needs.publish.outputs.tag");
   });
 });
