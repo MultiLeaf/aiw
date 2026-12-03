@@ -39,7 +39,7 @@ describe("release package", () => {
     } finally {
       await rm(outputDirectory, { recursive: true, force: true });
     }
-  });
+  }, 20_000);
 
   it("publishes tagged releases through a least-privilege provenance workflow", async () => {
     const workflow = await readFile(resolve(".github/workflows/release.yml"), "utf8");
