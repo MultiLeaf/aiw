@@ -31,6 +31,7 @@ import { assessRisk, collectWorkingTreeChanges, hasCoveringTest } from "../risk-
 import { parseTraceabilityGraph } from "../traceability.js";
 import type { CommandResult, FileSystem, HumanApprovalStage } from "../types.js";
 import { parseUsageSidecar, USAGE_SIDECAR_PATH } from "../usage-sidecar.js";
+import { listWorkflowSessions, resolveWorkflowFiles } from "../workflow-scope.js";
 import { stateMismatch } from "./shared.js";
 import type { LightEvidence, ObserveDecisionEntry } from "./types.js";
 
@@ -75,6 +76,12 @@ export function nextLocalTicket(fs: FileSystem, aiw: string): string {
   };
   const sessionPath = join(aiw, "workflow.yml");
   if (fs.exists(sessionPath)) consider(fs.read(sessionPath));
+  for (const entry of listWorkflowSessions(aiw, fs)) {
+    if (entry.session.ticket) {
+      const m = /^LOCAL-(\d+)$/.exec(entry.session.ticket);
+      if (m) max = Math.max(max, Number(m[1]));
+    }
+  }
   const checkpoints = join(aiw, "checkpoints");
   if (fs.exists(checkpoints) && fs.list)
     for (const name of fs.list(checkpoints) ?? [])
@@ -85,7 +92,7 @@ export function nextLocalTicket(fs: FileSystem, aiw: string): string {
 
 /** FRIC-005: workflow id of the recorded session, if any. */
 export function activeWorkflowId(fs: FileSystem, aiw: string): string | undefined {
-  const sessionPath = join(aiw, "workflow.yml");
+  const { sessionPath } = resolveWorkflowFiles(aiw, fs);
   if (!fs.exists(sessionPath)) return undefined;
   try {
     return parseWorkflowSession(fs.read(sessionPath)).workflowId;
@@ -164,14 +171,15 @@ export function beginWorkflowSession(
     skipReason?: string;
   },
 ): CommandResult {
-  const sessionPath = join(aiw, "workflow.yml");
-  const ledgerPath = join(aiw, "approvals.yml");
+  const { sessionPath, ledgerPath, scope, scoped, scopeDir } = resolveWorkflowFiles(aiw, fs, {
+    forCreate: true,
+  });
   if (fs.exists(sessionPath)) {
     const previous = parseWorkflowSession(fs.read(sessionPath));
     if (previous.status === "active")
       throw new BlockingError(
         describeBlockingReason("workflow_still_active", {
-          detail: `Workflow ${previous.workflowId} is still active. Complete it before starting another.`,
+          detail: `Workflow ${previous.workflowId} is still active${scoped && scope ? ` on branch ${scope.branch}` : ""}. Complete it before starting another.`,
         }),
       );
     if (!fs.exists(ledgerPath))
@@ -206,6 +214,7 @@ export function beginWorkflowSession(
     ...(options.lane === "light" && options.laneReason
       ? { lane: "light" as const, laneReason: options.laneReason }
       : {}),
+    ...(scoped && scope ? { branch: scope.branch, scopeKey: scope.scopeKey } : {}),
   };
   let ledger = createApprovalLedger(workflowId, {
     ...(options.lane === "light" && options.laneReason
@@ -263,6 +272,7 @@ export function beginWorkflowSession(
       };
     }
   }
+  if (scopeDir) fs.mkdir(scopeDir);
   fs.write(ledgerPath, serializeApprovalLedger(ledger));
   fs.write(sessionPath, serializeWorkflowSession(session));
   return {
@@ -286,8 +296,7 @@ export function readWorkflowState(
   fs: FileSystem,
   requireActive = true,
 ): { session: WorkflowSession; ledger: ApprovalLedger } {
-  const sessionPath = join(aiw, "workflow.yml");
-  const ledgerPath = join(aiw, "approvals.yml");
+  const { sessionPath, ledgerPath } = resolveWorkflowFiles(aiw, fs);
   if (!fs.exists(sessionPath) || !fs.exists(ledgerPath))
     throw new Error("No SDD workflow is active. Start one with `aiw workflow start`.");
   const session = parseWorkflowSession(fs.read(sessionPath));

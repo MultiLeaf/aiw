@@ -13,6 +13,7 @@
 
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
+import { resolveWorkflowFiles } from "./workflow-scope.js";
 import type { CommandResult, FileSystem } from "./types.js";
 import { semanticCoveringEvidence } from "./semantic.js";
 
@@ -330,7 +331,9 @@ export async function runRiskAssess(
   }
 
   const riskDue = assessment.tier === "high";
-  const activeWorkflow = fs.exists(join(root, ".aiw", "workflow.yml"));
+  const activeWorkflow = fs.exists(
+    resolveWorkflowFiles(join(root, ".aiw"), fs, { root }).sessionPath,
+  );
   const nextCommand = riskDue && !activeWorkflow ? "aiw workflow start" : undefined;
   const nextAction =
     riskDue && activeWorkflow

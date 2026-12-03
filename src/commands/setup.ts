@@ -1,6 +1,7 @@
 import { join, relative, resolve, sep } from "node:path";
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
+import { resolveWorkflowFiles } from "../workflow-scope.js";
 import {
   detectTarget,
   isTarget,
@@ -260,7 +261,7 @@ function handleStatus({ aiw, fs }: CommandContext): CommandResult {
   try {
     const manifest = fs.read(join(aiw, "manifest.yml"));
     parseManifest(manifest);
-    const workflowPath = join(aiw, "workflow.yml");
+    const { sessionPath: workflowPath } = resolveWorkflowFiles(aiw, fs);
     if (!fs.exists(workflowPath)) return { exitCode: 0, output: manifest };
     const { session, ledger } = readWorkflowState(aiw, fs, false);
     const stages = processStages(ledger);
@@ -322,14 +323,17 @@ async function handleDoctor({ args, root, aiw, fs }: CommandContext): Promise<Co
     return { exitCode: 1, error: error instanceof Error ? error.message : String(error) };
   }
   // AIW-001 (REQ-001): diagnose stage-list drift in the active workflow.
-  if (fs.exists(join(aiw, "workflow.yml"))) {
-    const session = parseWorkflowSession(fs.read(join(aiw, "workflow.yml")));
-    if (session.status === "active" && fs.exists(join(aiw, "approvals.yml"))) {
+  const { sessionPath: doctorSessionPath, ledgerPath: doctorLedgerPath } = resolveWorkflowFiles(
+    aiw,
+    fs,
+    { root },
+  );
+  if (fs.exists(doctorSessionPath)) {
+    const session = parseWorkflowSession(fs.read(doctorSessionPath));
+    if (session.status === "active" && fs.exists(doctorLedgerPath)) {
       let drift: StageListDrift[];
       try {
-        drift = detectStageListDrift(
-          parseApprovalLedgerLenient(fs.read(join(aiw, "approvals.yml"))),
-        );
+        drift = detectStageListDrift(parseApprovalLedgerLenient(fs.read(doctorLedgerPath)));
       } catch (error) {
         return {
           exitCode: 1,
@@ -357,7 +361,7 @@ async function handleDoctor({ args, root, aiw, fs }: CommandContext): Promise<Co
               exitCode: 1,
               error: `aiw doctor --fix cannot skip required stage(s): ${blockedRequired.join(", ")}. Run them with the normal stage commands; only optional prerequisites can be repaired with a recorded skip.`,
             };
-          let ledger = parseApprovalLedgerLenient(fs.read(join(aiw, "approvals.yml")));
+          let ledger = parseApprovalLedgerLenient(fs.read(doctorLedgerPath));
           const repaired: string[] = [];
           for (const entry of drift)
             for (const prerequisite of entry.unresolvedPrerequisites) {
@@ -370,7 +374,7 @@ async function handleDoctor({ args, root, aiw, fs }: CommandContext): Promise<Co
               );
               repaired.push(prerequisite);
             }
-          fs.write(join(aiw, "approvals.yml"), serializeApprovalLedger(ledger));
+          fs.write(doctorLedgerPath, serializeApprovalLedger(ledger));
           const remaining = detectStageListDrift(ledger);
           if (remaining.length > 0)
             return {

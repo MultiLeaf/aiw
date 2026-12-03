@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { resolveStageArtifact } from "../artifact-paths.js";
+import { resolveWorkflowFiles } from "../workflow-scope.js";
 import { BlockingError, describeBlockingReason } from "../blocking-reasons.js";
 import {
   collectContextBench,
@@ -206,7 +207,7 @@ function handleContext({ args, root, aiw, fs }: CommandContext): CommandResult {
     const output = args.includes("--task") ? retrieveTaskContext(store) : composeContext(store);
     const stageArg = args.find((argument) => argument.startsWith("--stage="))?.slice(8);
     const digestLines: string[] = [];
-    if (fs.exists(join(aiw, "workflow.yml"))) {
+    if (fs.exists(resolveWorkflowFiles(aiw, fs).sessionPath)) {
       for (const stage of processStages(readWorkflowState(aiw, fs, false).ledger)) {
         const artifactPath = approvalArtifactPath(fs, aiw, stage);
         const freshness = digestFreshness(aiw, fs, stage, artifactPath ?? undefined);
@@ -324,7 +325,7 @@ function handleTaskUsage({ args, aiw, fs }: CommandContext): CommandResult {
       error:
         "No usage sidecar recorded yet. Correlate runs with `aiw usage-sidecar record --workflow=<id-or-ticket>` or run `aiw scan`.",
     };
-  const sessionPath = join(aiw, "workflow.yml");
+  const { sessionPath } = resolveWorkflowFiles(aiw, fs);
   const workflow =
     parsed.workflow ??
     (fs.exists(sessionPath)

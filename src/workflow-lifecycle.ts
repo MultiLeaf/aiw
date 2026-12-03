@@ -1,6 +1,7 @@
 import { join, relative, sep } from "node:path";
 import { resolveStageArtifact } from "./artifact-paths.js";
 import { debugLog } from "./debug.js";
+import { listWorkflowSessions, resolveWorkflowFiles } from "./workflow-scope.js";
 import {
   effectiveLane,
   parseApprovalLedger,
@@ -73,7 +74,7 @@ function readLatestTimestamp(fs: FileSystem, checkpointDir: string, entries: str
 }
 
 export function detectActiveWorkflowId(fs: FileSystem, aiw: string): string | undefined {
-  const sessionPath = join(aiw, "workflow.yml");
+  const { sessionPath } = resolveWorkflowFiles(aiw, fs);
   if (!fs.exists(sessionPath)) return undefined;
   try {
     const session = parseWorkflowSession(fs.read(sessionPath));
@@ -91,6 +92,12 @@ export function planCheckpointPrune(
 ): CheckpointPrunePlan {
   const checkpointDir = join(aiw, "checkpoints");
   const activeId = detectActiveWorkflowId(fs, aiw);
+  const allActiveIds = new Set<string>(
+    listWorkflowSessions(aiw, fs)
+      .filter((entry) => entry.session.status === "active")
+      .map((entry) => entry.session.workflowId),
+  );
+  if (activeId) allActiveIds.add(activeId);
   if (!fs.exists(checkpointDir)) {
     return {
       ...(activeId ? { activeWorkflowId: activeId } : {}),
@@ -121,7 +128,7 @@ export function planCheckpointPrune(
       protectedEntries.push(entry);
       continue;
     }
-    if (activeId && workflowId === activeId) {
+    if (allActiveIds.has(workflowId)) {
       protectedEntries.push(entry);
       continue;
     }
@@ -399,8 +406,7 @@ export function resolveNextStep(fs: FileSystem, root: string, aiw: string): Next
       reason: "AI Workflow is not installed in this repository yet.",
     };
   }
-  const sessionPath = join(aiw, "workflow.yml");
-  const ledgerPath = join(aiw, "approvals.yml");
+  const { sessionPath, ledgerPath } = resolveWorkflowFiles(aiw, fs, { root });
   if (!fs.exists(sessionPath) || !fs.exists(ledgerPath)) {
     return {
       state: "no-active-workflow",

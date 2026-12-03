@@ -1,6 +1,7 @@
 import { join, relative, sep } from "node:path";
 import { stdin } from "node:process";
 import { debugLog } from "../debug.js";
+import { resolveWorkflowFiles } from "../workflow-scope.js";
 import { harvestApprovalObservations, monitorSession } from "../eval/monitor.js";
 import { createEmptyStore, parseProposalStore, serializeProposalStore } from "../eval/proposals.js";
 import {
@@ -180,7 +181,7 @@ export async function handleHeartbeat({
   }
   if (outcome.decision === "session-start") {
     try {
-      const ledgerPath = join(effectiveAiw, "approvals.yml");
+      const { ledgerPath } = resolveWorkflowFiles(effectiveAiw, fs);
       if (fs.exists(ledgerPath)) {
         const artifacts = harvestApprovalObservations(fs.read(ledgerPath));
         if (artifacts.length > 0) {
