@@ -27,9 +27,11 @@ import {
 } from "../semantic.js";
 import {
   buildLexicalChunksFromFiles,
+  filterBySearchPath,
   queryHybridSemanticIndex,
   queryLexicalChunks,
   type HybridSemanticMatch,
+  type SearchFilterOptions,
 } from "../semantic-search.js";
 import type { CommandContext } from "./types.js";
 
@@ -106,6 +108,10 @@ export async function executeSemanticQuery(
   const indexPath = join(aiw, SEMANTIC_INDEX_PATH);
   const hadExistingIndex = fs.exists(indexPath);
   const advisories: string[] = [];
+  const filters: SearchFilterOptions = {
+    ...(parsed.pathFilter ? { pathFilter: parsed.pathFilter } : {}),
+    ...(parsed.excludeTests ? { excludeTests: true } : {}),
+  };
 
   const runLexicalFallback = async (degraded: boolean): Promise<SemanticQueryExecutionResult> => {
     const scanFiles = await (services.scanner?.scan(root) ?? scanProject(root));
@@ -113,9 +119,10 @@ export async function executeSemanticQuery(
       scanFiles.files,
       async (file) => readIndexableFile(fs, root, file),
       effectiveConfig,
+      filters,
     );
     if (chunks.length === 0 && hadExistingIndex) {
-      chunks = parseSemanticIndex(fs.read(indexPath)).chunks;
+      chunks = filterBySearchPath(parseSemanticIndex(fs.read(indexPath)).chunks, filters);
     }
     const lexicalMatches = queryLexicalChunks(chunks, parsed.text, effectiveConfig.topK);
     return {
@@ -214,14 +221,21 @@ export async function executeSemanticQuery(
     }
   }
 
+  const filteredIndex: SemanticIndex =
+    filters.pathFilter || filters.excludeTests
+      ? { ...index, chunks: filterBySearchPath(index.chunks, filters) }
+      : index;
+
   const rawMatches: (HybridSemanticMatch | RerankedMatch)[] =
     parsed.mode === "vector"
-      ? (await querySemanticIndex(index, parsed.text, provider, effectiveConfig)).map((m) => ({
-          ...m,
-          vectorScore: m.score,
-          matchMode: "vector" as const,
-        }))
-      : await queryHybridSemanticIndex(index, parsed.text, provider, effectiveConfig);
+      ? (await querySemanticIndex(filteredIndex, parsed.text, provider, effectiveConfig)).map(
+          (m) => ({
+            ...m,
+            vectorScore: m.score,
+            matchMode: "vector" as const,
+          }),
+        )
+      : await queryHybridSemanticIndex(filteredIndex, parsed.text, provider, effectiveConfig);
 
   let ranked: (RerankedMatch & { vectorScore?: number; lexicalScore?: number })[] = rawMatches.map(
     (match) => ({ ...match }),

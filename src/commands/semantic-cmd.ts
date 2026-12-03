@@ -26,7 +26,7 @@ export { executeSemanticQuery, type SemanticQueryExecutionResult } from "./seman
 export async function handleSemantic(ctx: CommandContext): Promise<CommandResult> {
   const { args, root, aiw, fs, services } = ctx;
   const usage =
-    "Usage: aiw semantic index [--full] | aiw semantic query <query> [--text=<query>] [--mode=hybrid|vector|lexical] [--top-k=N] [--rerank] [--refresh] [--json] | aiw semantic judge-context --paths=a.ts,b.ts [--budget=N] | aiw semantic status";
+    "Usage: aiw semantic index [--full] | aiw semantic query <query> [--text=<query>] [--mode=hybrid|vector|lexical] [--top-k=N] [--path=prefix|glob] [--exclude-tests] [--rerank] [--refresh] [--json] | aiw semantic judge-context --paths=a.ts,b.ts [--budget=N] | aiw semantic status";
   const action = args[1];
   const semanticConfig = loadSemanticConfig(fs, aiw);
   if (action === "index") {
@@ -62,7 +62,9 @@ export async function handleSemantic(ctx: CommandContext): Promise<CommandResult
     let built = "index: not built (run aiw scan or aiw semantic index)";
     if (fs.exists(indexPath)) {
       const index = parseSemanticIndex(fs.read(indexPath));
-      const lines = [`indexed chunks: ${index.chunks.length}`];
+      const lines = [
+        `indexed chunks: ${index.chunks.length} (schema v${index.schema}${index.schema === 2 ? ", Float32 base64" : ", legacy JSON"})`,
+      ];
       try {
         const scanFiles = await (services.scanner?.scan(root) ?? scanProject(root));
         const freshness = await inspectSemanticIndexFreshness(
@@ -181,7 +183,11 @@ export async function handleSemantic(ctx: CommandContext): Promise<CommandResult
                   ? [`rerank ${match.rerankScore.toFixed(3)}`]
                   : []),
               ].join(", ");
-              return `- ${match.file} (${details})\n  ${match.excerpt}`;
+              const range =
+                match.startLine !== undefined && match.endLine !== undefined
+                  ? `:${match.startLine}-${match.endLine}`
+                  : "";
+              return `- ${match.file}${range} (${details})\n  ${match.excerpt}`;
             })
             .join("\n");
     const trailer = result.advisories.join("\n");
