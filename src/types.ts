@@ -49,7 +49,13 @@ export const PROCESSES = {
 } as const;
 export type WorkflowProcess = keyof typeof PROCESSES;
 export const PROCESS_IDS = Object.keys(PROCESSES) as WorkflowProcess[];
-export type CommandResult = { exitCode: number; output?: string; error?: string };
+export type CommandResult = {
+  exitCode: number;
+  output?: string;
+  error?: string;
+  /** Soft deprecation notice emitted on stderr by the CLI binary without polluting stdout/JSON/YAML. */
+  deprecation?: string;
+};
 export type PathType = "missing" | "file" | "directory" | "symlink" | "other";
 export type FileSystem = {
   exists(path: string): boolean;

@@ -71,7 +71,7 @@
 ## Phase 3 (`v0.26.0`) — Concurrency, CLI Consolidation & Renewed Dashboard
 
 - [x] **V26-001** Support concurrent multi-workflow state keyed by Git branch / worktree alongside `orchestrate --isolate`.
-- [ ] **V26-002** Consolidate fragmented CLI top-level commands into grouped namespaces (`aiw usage`, `aiw context`, `aiw package`, `aiw policy`) with soft deprecation notices on legacy aliases, and retire unused island modules and passive markdown hooks.
+- [x] **V26-002** Consolidate fragmented CLI top-level commands into grouped namespaces (`aiw usage`, `aiw context`, `aiw package`, `aiw policy`) with soft deprecation notices on legacy aliases, and retire unused island modules and passive markdown hooks.
 - [ ] **V26-003** Renew `aiw ui` (`src/dashboard.ts`) using real domain parsers (`parseManifest`, `parseProfile`, `buildWorkflowSummary`, `summarizeUsageSidecar`, `summarizeTelemetryEvents`, `inspectHarnessHooks`, `inspectMcpConfig`).
 
 ## Phase 4 (`v1.0.0`) — Stability, Matrix & Ecosystem

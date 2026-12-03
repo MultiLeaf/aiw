@@ -404,10 +404,25 @@ function handlePolicyCheck({ args, root, aiw, fs, services }: CommandContext): C
   };
 }
 
-function handlePolicy({ args, root, aiw, fs }: CommandContext): CommandResult {
+function handlePolicy(ctx: CommandContext): CommandResult {
+  const { args, root, aiw, fs } = ctx;
   if (!fs.exists(join(aiw, "manifest.yml"))) return installationRequired();
-  if (args[1] !== "approve")
-    return { exitCode: 1, error: "Usage: aiw policy approve --paths=<pattern>[,<pattern>...]" };
+  const action = args[1];
+  if (action === "init") {
+    return handleOrganizationPolicy({
+      ...ctx,
+      args: ["organization-policy", ...args.slice(2)],
+    });
+  }
+  if (action === "check") {
+    return handlePolicyCheck({ ...ctx, args: ["policy-check", ...args.slice(2)] });
+  }
+  if (action !== "approve")
+    return {
+      exitCode: 1,
+      error:
+        "Usage: aiw policy <init|check|approve> [--file=path] [--package=path] [--paths=<pattern>]",
+    };
   const pathsArg = args.find((arg) => arg.startsWith("--paths="))?.slice(8);
   if (!pathsArg)
     return { exitCode: 1, error: "Usage: aiw policy approve --paths=<pattern>[,<pattern>...]" };
@@ -583,8 +598,29 @@ function handleVerifyPackage({ args, root, fs }: CommandContext): CommandResult 
   return { exitCode: 0, output: `Package provenance verified: ${checksumPackage(content)}` };
 }
 
+async function handlePackage(ctx: CommandContext): Promise<CommandResult> {
+  const action = ctx.args[1];
+  if (action === "validate") {
+    return handleValidate({ ...ctx, args: ["validate", ...ctx.args.slice(2)] });
+  }
+  if (action === "resolve") {
+    return handleResolve({ ...ctx, args: ["resolve", ...ctx.args.slice(2)] });
+  }
+  if (action === "audit") {
+    return handleAuditPackage({ ...ctx, args: ["audit-package", ...ctx.args.slice(2)] });
+  }
+  if (action === "verify") {
+    return handleVerifyPackage({ ...ctx, args: ["verify-package", ...ctx.args.slice(2)] });
+  }
+  return {
+    exitCode: 1,
+    error: "Usage: aiw package <validate|resolve|audit|verify> [options]",
+  };
+}
+
 export const packagesPolicyCommands: Record<string, CommandHandler> = {
   skills: handleSkills,
+  package: handlePackage,
   validate: handleValidate,
   resolve: handleResolve,
   "audit-package": handleAuditPackage,

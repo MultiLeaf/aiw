@@ -109,10 +109,7 @@ const CATALOG: Capability[] = [
     rationale:
       "Reproducible releases benefit from explicit SemVer, changelog, audit, and post-publish verification discipline.",
     permissions: [],
-    resources: local([
-      { type: "skills", id: "release-management" },
-      { type: "hooks", id: "pre-release" },
-    ]),
+    resources: local([{ type: "skills", id: "release-management" }]),
     matches: (profile) =>
       hasProjectSignals(profile)
         ? { evidence: projectEvidence(profile), confidence: 0.82 }
@@ -250,8 +247,6 @@ const CATALOG: Capability[] = [
       { type: "skills", id: "tdd-development" },
       { type: "rules", id: "tdd-policy" },
       { type: "agents", id: "test-engineer" },
-      { type: "hooks", id: "pre-implementation" },
-      { type: "hooks", id: "post-implementation" },
       { type: "templates", id: "test-plan" },
     ]),
     requires: ["verification"],
