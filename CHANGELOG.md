@@ -4,6 +4,28 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-02
+
+### Added
+
+- **Semantic Index `schema: 2`, line ranges, chunk overlap & path filters (`V25-001`, #51)**:
+  - Upgraded `.aiw/semantic/index.json` to `schema: 2` storing unit-normalized Float32 vectors encoded in Base64 (`vectorB64`) for smaller disk footprint and fast dot-product scoring, while retaining full read compatibility with `schema: 1`.
+  - Added `chunkTextWithLines` with 1-based inclusive `startLine`/`endLine` metadata and 4-line boundary overlap (capped at 25% of `chunkChars`), propagated across lexical, vector, hybrid, CLI (`file:start-end`), JSON, and MCP outputs.
+  - Added `--path=<prefix-or-glob>` and `--exclude-tests` filters to `aiw semantic query` and `aiw_semantic_query`.
+- **MCP v2 in-memory caching, read-only tools & native MCP resources (`V25-002`, #52)**:
+  - Added `src/mcp-cache.ts` (`createSemanticIndexCache`) providing in-memory parsed `SemanticIndex` caching invalidated by file `mtimeMs`/`size` plus a bounded LRU query-vector cache enabled automatically in `runMcpStdioServer`.
+  - Added 4 read-only MCP tools: `aiw_read_slice` (project-confined 1-based line slicing rejecting path traversal, absolute paths, and symlink escapes), `aiw_stage_digest`, `aiw_gate_check` (`--observe`), and `aiw_standards`.
+  - Advertised `capabilities.resources` in MCP `initialize` and added `resources/list` and `resources/read` handlers for `aiw://profile`, `aiw://workflow`, and `aiw://standards`.
+- **Target-native file-scoped rule frontmatter & consolidated rule packs (`V25-003`, #53)**:
+  - Added `src/rule-frontmatter.ts` (`parseRuleDocument`, `renderRuleForTarget`, `renderResourceContentForTarget`) emitting native file-scoped frontmatter for Cursor (`.cursor/rules/*.mdc` with `description`, `globs`, `alwaysApply`), Claude Code (`.claude/rules/*.md` with `paths:` for scoped rules), and Antigravity (`.agents/rules/*.md` with `trigger: glob`/`always_on` and `globs`), while keeping neutral/Codex/Gemini/Copilot rules clean markdown.
+  - Wired target-native rule rendering through `aiw sync` and `aiw update` so ownership checksums stay drift-free across targets.
+  - Consolidated micro-rules (`<200` B) into cohesive rule packs (`core-workflow-standards`, `security-and-dependencies`), updated `src/recommendations.ts` to recommend consolidated packs, and preserved legacy rule IDs as backward-compatible aliases.
+
+### Fixed
+
+- Increased the `tsc` compilation test timeout in `src/release.test.ts` to prevent flaky CI timeouts on contended runners (#51).
+- Guarded `normalizeVectorFloat32` against empty/missing vectors from stubbed embedding providers (#51).
+
 ## [0.24.0] - 2026-12-02
 
 ### Added
