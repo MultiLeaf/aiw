@@ -77,5 +77,5 @@
 ## Phase 4 (`v1.0.0`) — Stability, Matrix & Ecosystem
 
 - [x] **V100-001** Raise `engines.node` to `>=20.19.0` and run CI across a Node 20 / 22 / 24 matrix.
-- [ ] **V100-002** Freeze `.aiw/*.yml` schemas, `BlockingError` reason codes, and public exports (`plugin-sdk`, `orchestration`, `mcp` tools), and remove deprecated CLI aliases.
+- [x] **V100-002** Freeze `.aiw/*.yml` schemas, `BlockingError` reason codes, and public exports (`plugin-sdk`, `orchestration`, `mcp` tools), and remove deprecated CLI aliases.
 - [ ] **V100-003** Separate optional stack packs (NestJS, Prisma, Vite, Python, Go) into a curated remote registry.

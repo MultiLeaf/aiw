@@ -125,7 +125,7 @@ describe("V24-003 enriched local telemetry, unified usage sidecar, and modulariz
     try {
       await run(["install", "--target=codex"], cwd);
       const rec = await run(
-        ["token-usage", "--stage=planning", "--budget=4000", "--used=1250"],
+        ["usage", "tokens", "--stage=planning", "--budget=4000", "--used=1250"],
         cwd,
       );
       expect(rec.exitCode).toBe(0);
@@ -137,7 +137,7 @@ describe("V24-003 enriched local telemetry, unified usage sidecar, and modulariz
       expect(sidecar[0].tiers["fresh-input"]).toBe(1250);
 
       // Viewing `aiw token-usage` surfaces both legacy usage.yml and unified sidecar ledger.
-      const report = await run(["token-usage"], cwd);
+      const report = await run(["usage", "tokens"], cwd);
       expect(report.exitCode).toBe(0);
       expect(report.output).toContain("Unified usage sidecar");
       expect(report.output).toContain("fresh-input: 1,250 tokens");

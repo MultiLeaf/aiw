@@ -33,11 +33,14 @@ describe("AI Workflow CLI — packages, policy, and context", () => {
     const content = "schema: 1\ntrusted: package\n";
     await writeFile(packagePath, content);
     const verified = await run(
-      ["verify-package", "--package=package.yaml", `--checksum=${checksumPackage(content)}`],
+      ["package", "verify", "--package=package.yaml", `--checksum=${checksumPackage(content)}`],
       cwd,
     );
     expect(verified.exitCode).toBe(0);
-    const rejected = await run(["verify-package", "--package=package.yaml", "--checksum=bad"], cwd);
+    const rejected = await run(
+      ["package", "verify", "--package=package.yaml", "--checksum=bad"],
+      cwd,
+    );
     expect(rejected.exitCode).toBe(1);
     expect(rejected.error).toContain("checksum mismatch");
   });
@@ -69,14 +72,14 @@ describe("AI Workflow CLI — packages, policy, and context", () => {
     const cwd = await project();
     await run(["install", "--target", "codex"], cwd);
     await run(["context", "--layer=project", "--content=Original context"], cwd);
-    expect((await run(["context-summary", "--summary=Original summary"], cwd)).output).toBe(
+    expect((await run(["context", "summary", "--summary=Original summary"], cwd)).output).toBe(
       "Original summary",
     );
-    expect((await run(["context-summary", "--summary=Ignored while fresh"], cwd)).output).toBe(
+    expect((await run(["context", "summary", "--summary=Ignored while fresh"], cwd)).output).toBe(
       "Original summary",
     );
     await run(["context", "--layer=project", "--content=Changed context"], cwd);
-    expect((await run(["context-summary", "--summary=Updated summary"], cwd)).output).toBe(
+    expect((await run(["context", "summary", "--summary=Updated summary"], cwd)).output).toBe(
       "Updated summary",
     );
   });
@@ -84,13 +87,15 @@ describe("AI Workflow CLI — packages, policy, and context", () => {
   it("records and reports per-stage token usage", async () => {
     const cwd = await project();
     await run(["install"], cwd);
-    const recorded = await run(["token-usage", "--stage=scan", "--budget=100", "--used=75"], cwd);
+    const recorded = await run(
+      ["usage", "tokens", "--stage=scan", "--budget=100", "--used=75"],
+      cwd,
+    );
     expect(recorded).toMatchObject({ exitCode: 0, output: "Token usage recorded: scan (75/100)" });
-    expect(recorded.deprecation).toContain("aiw usage tokens");
-    const report = await run(["token-usage"], cwd);
+    const report = await run(["usage", "tokens"], cwd);
     expect(report.output).toContain("scan|100|75");
     expect(
-      (await run(["token-usage", "--stage=scan", "--budget=10", "--used=11"], cwd)).error,
+      (await run(["usage", "tokens", "--stage=scan", "--budget=10", "--used=11"], cwd)).error,
     ).toContain("Token budget exceeded");
   });
 
@@ -124,11 +129,11 @@ describe("AI Workflow CLI — packages, policy, and context", () => {
     await run(["install"], cwd);
     await run(["context", "--layer=project", "--content=Shared line\nProject line"], cwd);
     await run(["context", "--layer=task", "--content=Shared line"], cwd);
-    const result = await run(["context-quality"], cwd);
+    const result = await run(["context", "quality"], cwd);
     expect(result.exitCode).toBe(0);
     expect(result.output).toContain("non_empty_layers: 2");
     expect(result.output).toContain("duplicate_lines: 1");
-    expect(result.output).toBe((await run(["context-quality"], cwd)).output);
+    expect(result.output).toBe((await run(["context", "quality"], cwd)).output);
   });
 
   it("reports adapter capabilities through the CLI", async () => {
@@ -274,7 +279,7 @@ describe("AI Workflow CLI — packages, policy, and context", () => {
       join(cwd, "organization.yml"),
       "schema: 1\nname: Example Org\napproved_sources: [git:git+https://example.test/package.git]\ndenied_permissions: [network:external]\n",
     );
-    await run(["organization-policy", "--file=organization.yml"], cwd);
+    await run(["policy", "init", "--file=organization.yml"], cwd);
     let loads = 0;
 
     const result = await run(
@@ -302,7 +307,7 @@ describe("AI Workflow CLI — packages, policy, and context", () => {
     const contract = (permissions: string): string =>
       `schema: 1\nid: example/audited\nversion: 1.0.0\nprovider: local\nsource: .\ndependencies: []\npermissions: [${permissions}]\nprovenance:\n  source: .\nresources:\n  skills:\n    - { id: example, version: 1.0.0, path: skill.md }\n  rules: []\n  agents: []\n  hooks: []\n  templates: []\n`;
     await writeFile(packagePath, contract("filesystem:read, process:execute"));
-    const audit = await run(["audit-package", "--package=package.yaml"], cwd);
+    const audit = await run(["package", "audit", "--package=package.yaml"], cwd);
     expect(audit.output).toContain("filesystem:read (low)");
     expect(audit.output).toContain("process:execute (critical)");
     const lockPath = join(cwd, ".aiw/lock.yml");
@@ -322,7 +327,7 @@ describe("AI Workflow CLI — packages, policy, and context", () => {
       policyPath,
       "schema: 1\nname: Example Org\napproved_sources: [vercel-skills:approved/*, local:./approved/*]\ndenied_permissions: [process:execute]\n",
     );
-    expect((await run(["organization-policy", "--file=organization.yml"], cwd)).output).toContain(
+    expect((await run(["policy", "init", "--file=organization.yml"], cwd)).output).toContain(
       "Example Org",
     );
     const persisted = await readFile(join(cwd, ".aiw/organization.yml"), "utf8");
@@ -331,7 +336,7 @@ describe("AI Workflow CLI — packages, policy, and context", () => {
       'schema: 1\nname: "   "\napproved_sources: [local:*]\ndenied_permissions: []\n',
     );
     const invalidReplacement = await run(
-      ["organization-policy", "--file=organization.yml", "--replace"],
+      ["policy", "init", "--file=organization.yml", "--replace"],
       cwd,
     );
     expect(invalidReplacement.error).toContain("name is required");
@@ -373,7 +378,7 @@ describe("AI Workflow CLI — packages, policy, and context", () => {
     );
     expect(blockedGit.error).toContain("not approved by Example Org");
     expect(loads).toBe(0);
-    expect((await run(["organization-policy", "--file=organization.yml"], cwd)).error).toContain(
+    expect((await run(["policy", "init", "--file=organization.yml"], cwd)).error).toContain(
       "--replace",
     );
     await expect(readFile(join(cwd, ".aiw/organization.yml"), "utf8")).resolves.toBe(persisted);
@@ -402,7 +407,7 @@ describe("AI Workflow CLI — packages, policy, and context", () => {
       join(cwd, "organization.yml"),
       "schema: 1\nname: Example Org\napproved_sources: [private-registry:https://registry.example.test/aiw]\ndenied_permissions: []\n",
     );
-    expect((await run(["organization-policy", "--file=organization.yml"], cwd)).exitCode).toBe(0);
+    expect((await run(["policy", "init", "--file=organization.yml"], cwd)).exitCode).toBe(0);
 
     let receivedToken = "";
     const privateSearch = await run(
@@ -614,19 +619,21 @@ resources:
       "schema: 1\nid: team/base\nversion: 1.0.0\nprovider: local\nsource: ./resources\ndependencies: []\npermissions: []\nprovenance:\n  source: ./resources\nresources:\n  skills:\n    - { id: base, version: 1.0.0, path: skills/base.md }\n  rules: []\n  agents: []\n  hooks: []\n  templates: []\n",
     );
 
-    expect((await run(["policy-check", "--package=package.yaml"], cwd, services)).exitCode).toBe(0);
+    expect((await run(["policy", "check", "--package=package.yaml"], cwd, services)).exitCode).toBe(
+      0,
+    );
     await writeFile(
       join(cwd, ".aiw/lock.yml"),
       `schema: 1\npackages:\n  - id: unknown/package\n    version: 1.0.0\n    provider: git\n    source: https://unapproved.example.test/package.git\n    integrity: sha256-${"c".repeat(64)}\n`,
     );
-    const unapprovedLock = await run(["policy-check", "--package=package.yaml"], cwd, services);
+    const unapprovedLock = await run(["policy", "check", "--package=package.yaml"], cwd, services);
     expect(unapprovedLock.exitCode).toBe(1);
     expect(unapprovedLock.error).toContain("not approved");
     await writeFile(
       join(cwd, ".aiw/lock.yml"),
       `schema: 1\npackages:\n  - id: unknown/package\n    version: 1.0.0\n    provider: local\n    source: ./resources\n    integrity: sha256-${"d".repeat(64)}\n    permissions: [process:execute]\n`,
     );
-    const deniedLock = await run(["policy-check", "--package=package.yaml"], cwd, services);
+    const deniedLock = await run(["policy", "check", "--package=package.yaml"], cwd, services);
     expect(deniedLock.exitCode).toBe(1);
     expect(deniedLock.error).toContain("denied by Engineering");
     await writeFile(join(cwd, ".aiw/lock.yml"), "schema: 1\npackages:\n");
@@ -637,7 +644,7 @@ resources:
         "permissions: [process:execute]",
       ),
     );
-    const denied = await run(["policy-check", "--package=package.yaml"], cwd, services);
+    const denied = await run(["policy", "check", "--package=package.yaml"], cwd, services);
     expect(denied.exitCode).toBe(1);
     expect(denied.error).toContain("denied by Engineering");
   });

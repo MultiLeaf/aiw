@@ -338,7 +338,7 @@ describe("AI Workflow CLI — SDD workflow and gates", () => {
     await run(["install"], cwd);
     await run(
       [
-        "usage-sidecar",
+        "usage",
         "record",
         "--command=scan",
         "--fresh-input=1000",

@@ -38,6 +38,14 @@
     "./orchestration": {
       "types": "./dist/orchestration.d.ts",
       "default": "./dist/orchestration.js"
+    },
+    "./mcp": {
+      "types": "./dist/mcp.d.ts",
+      "default": "./dist/mcp.js"
+    },
+    "./contracts": {
+      "types": "./dist/contracts.d.ts",
+      "default": "./dist/contracts.js"
     }
   },
   "scripts": {

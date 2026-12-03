@@ -56,7 +56,7 @@ describe("policy-check path rules (workflow abbfcf16)", () => {
   it("passes allow paths and reports the summary", async () => {
     const cwd = await project();
     await change(cwd, { "src/main.ts": "ok\n" }, true);
-    const result = await run(["policy-check", "--package=package.yaml"], cwd, {
+    const result = await run(["policy", "check", "--package=package.yaml"], cwd, {
       policyTracking: { isTracked: (): boolean => true },
     });
     expect(result.exitCode).toBe(0);
@@ -67,7 +67,7 @@ describe("policy-check path rules (workflow abbfcf16)", () => {
   it("blocks deny paths with an actionable message that approvals cannot satisfy", async () => {
     const cwd = await project();
     await change(cwd, { "experimental/new-thing.ts": "x\n" }, true);
-    const result = await run(["policy-check", "--package=package.yaml"], cwd, {
+    const result = await run(["policy", "check", "--package=package.yaml"], cwd, {
       policyTracking: { isTracked: (): boolean => true },
     });
     expect(result.exitCode).toBe(1);
@@ -78,7 +78,7 @@ describe("policy-check path rules (workflow abbfcf16)", () => {
 
     // Even a recorded approval cannot satisfy deny.
     await run(["policy", "approve", "--paths=experimental/*"], cwd);
-    const still = await run(["policy-check", "--package=package.yaml"], cwd, {
+    const still = await run(["policy", "check", "--package=package.yaml"], cwd, {
       policyTracking: { isTracked: (): boolean => true },
     });
     expect(still.exitCode).toBe(1);
@@ -90,7 +90,7 @@ describe("policy-check path rules (workflow abbfcf16)", () => {
     await change(cwd, { "src/auth/login.ts": "auth\n", "src/billing/pay.ts": "pay\n" }, true);
     const services = { policyTracking: { isTracked: (): boolean => true } };
 
-    const blocked = await run(["policy-check", "--package=package.yaml"], cwd, services);
+    const blocked = await run(["policy", "check", "--package=package.yaml"], cwd, services);
     expect(blocked.exitCode).toBe(1);
     expect(blocked.error).toContain("requiring recorded human approval");
     expect(blocked.error).toContain("src/auth/login.ts (always-require-human");
@@ -101,20 +101,20 @@ describe("policy-check path rules (workflow abbfcf16)", () => {
     const approveAuth = await run(["policy", "approve", "--paths=src/auth/*"], cwd);
     expect(approveAuth.exitCode).toBe(0);
     expect(approveAuth.output).toContain("Human approval recorded");
-    const partial = await run(["policy-check", "--package=package.yaml"], cwd, services);
+    const partial = await run(["policy", "check", "--package=package.yaml"], cwd, services);
     expect(partial.exitCode).toBe(1);
     expect(partial.error).toContain("src/billing/pay.ts");
     expect(partial.error).not.toContain("src/auth/login.ts");
 
     // Approving the rest passes.
     await run(["policy", "approve", "--paths=src/billing/*"], cwd);
-    const passed = await run(["policy-check", "--package=package.yaml"], cwd, services);
+    const passed = await run(["policy", "check", "--package=package.yaml"], cwd, services);
     expect(passed.exitCode).toBe(0);
     expect(passed.output).toContain("paths: 2 changed");
 
     // A new change invalidates the fingerprint: approval no longer applies.
     await change(cwd, { "src/auth/session.ts": "s\n" }, true);
-    const invalidated = await run(["policy-check", "--package=package.yaml"], cwd, services);
+    const invalidated = await run(["policy", "check", "--package=package.yaml"], cwd, services);
     expect(invalidated.exitCode).toBe(1);
     expect(invalidated.error).toContain("src/auth/session.ts");
   });
@@ -126,7 +126,7 @@ describe("policy-check path rules (workflow abbfcf16)", () => {
 
     // Unapproved path: the advisory cannot make the check pass.
     const blockedAdvisory = await run(
-      ["policy-check", "--package=package.yaml", "--advisory=allow"],
+      ["policy", "check", "--package=package.yaml", "--advisory=allow"],
       cwd,
       services,
     );
@@ -136,7 +136,7 @@ describe("policy-check path rules (workflow abbfcf16)", () => {
     // With the approval recorded, the advisory reports the delta allow would make.
     await run(["policy", "approve", "--paths=src/billing/*"], cwd);
     const advisory = await run(
-      ["policy-check", "--package=package.yaml", "--advisory=allow"],
+      ["policy", "check", "--package=package.yaml", "--advisory=allow"],
       cwd,
       services,
     );
@@ -147,14 +147,14 @@ describe("policy-check path rules (workflow abbfcf16)", () => {
 
     // An advisory deny cannot raise above require-approval and never touches deny paths.
     const denyAdvisory = await run(
-      ["policy-check", "--package=package.yaml", "--advisory=deny"],
+      ["policy", "check", "--package=package.yaml", "--advisory=deny"],
       cwd,
       services,
     );
     expect(denyAdvisory.exitCode).toBe(0);
     expect(denyAdvisory.output).not.toContain("→ deny");
     // Invalid advisory values are rejected.
-    const bad = await run(["policy-check", "--package=package.yaml", "--advisory=maybe"], cwd, {
+    const bad = await run(["policy", "check", "--package=package.yaml", "--advisory=maybe"], cwd, {
       policyTracking: { isTracked: (): boolean => true },
     });
     expect(bad.exitCode).toBe(1);
@@ -167,7 +167,7 @@ describe("policy-check path rules (workflow abbfcf16)", () => {
       join(cwd, ".aiw/organization.yml"),
       "schema: 1\nname: Engineering\napproved_sources: [local:./resources]\ndenied_permissions: [process:execute]\n",
     );
-    const flat = await run(["policy-check", "--package=package.yaml"], cwd, {
+    const flat = await run(["policy", "check", "--package=package.yaml"], cwd, {
       policyTracking: { isTracked: (): boolean => true },
     });
     expect(flat.exitCode).toBe(0);
@@ -197,7 +197,7 @@ rules:
     const services = { policyTracking: { isTracked: (): boolean => true } };
 
     // The declared skills/base.md path requires approval in a non-git repo.
-    const blocked = await run(["policy-check", "--package=package.yaml"], cwd, services);
+    const blocked = await run(["policy", "check", "--package=package.yaml"], cwd, services);
     expect(blocked.exitCode).toBe(1);
     expect(blocked.error).toContain("skills/base.md");
     expect(blocked.error).toContain("requiring recorded human approval");

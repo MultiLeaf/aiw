@@ -237,7 +237,7 @@ describe("AI Workflow CLI — intelligence, recommend, and sync", () => {
     expect(result.output).toMatch(/~[\d,]+ tokens/);
     const usage = await readFile(join(cwd, ".aiw", "usage.yml"), "utf8");
     expect(usage).toMatch(/scan\.interpreter\|\d+\|\d+\|gpt-oss:20b/);
-    const summary = await run(["token-usage"], cwd);
+    const summary = await run(["usage", "tokens"], cwd);
     expect(summary.output).toContain("Token usage by model:");
     expect(summary.output).toContain("- gpt-oss:20b:");
     expect(summary.output).toContain("scan.interpreter");

@@ -37,10 +37,10 @@ const COMMAND_HANDLERS: Record<string, CommandHandler> = {
 export const REGISTERED_COMMANDS: readonly string[] = Object.keys(COMMAND_HANDLERS).sort();
 
 /**
- * Legacy top-level commands kept as soft-deprecated aliases until v1.0.0.
- * Maps each legacy command to its canonical grouped replacement (or retirement note).
+ * Legacy v0.x top-level commands removed in v1.0.0 (V100-002).
+ * Invoking any of these fails clearly with exitCode 1 and prints the canonical replacement.
  */
-export const DEPRECATED_COMMAND_ALIASES: Readonly<Record<string, string>> = {
+export const REMOVED_V0_ALIASES: Readonly<Record<string, string>> = {
   "token-usage": "aiw usage tokens",
   "task-usage": "aiw usage tasks",
   "cost-report": "aiw usage cost",
@@ -52,17 +52,17 @@ export const DEPRECATED_COMMAND_ALIASES: Readonly<Record<string, string>> = {
   "verify-package": "aiw package verify",
   "organization-policy": "aiw policy init",
   "policy-check": "aiw policy check",
-  parity: "scheduled for removal in v1.0.0 (unused island module)",
-  routing: "scheduled for removal in v1.0.0 (unused island module)",
+  parity: "removed in v1.0.0 (unused island module)",
+  routing: "removed in v1.0.0 (unused island module)",
 };
 
-export function formatDeprecationNotice(command: string): string | undefined {
-  if (!Object.hasOwn(DEPRECATED_COMMAND_ALIASES, command)) return undefined;
-  const replacement = DEPRECATED_COMMAND_ALIASES[command];
+export function formatRemovedAliasError(command: string): string | undefined {
+  if (!Object.hasOwn(REMOVED_V0_ALIASES, command)) return undefined;
+  const replacement = REMOVED_V0_ALIASES[command];
   if (replacement.startsWith("aiw ")) {
-    return `Deprecation notice: \`aiw ${command}\` is deprecated and will be removed in v1.0.0. Use \`${replacement}\` instead.`;
+    return `Command \`aiw ${command}\` was removed in v1.0.0. Use \`${replacement}\` instead.`;
   }
-  return `Deprecation notice: \`aiw ${command}\` is deprecated (${replacement}).`;
+  return `Command \`aiw ${command}\` was ${replacement}.`;
 }
 
 function readPackageVersion(): string {
@@ -112,9 +112,6 @@ export const HELP_OUTPUT = [
   "  aiw ui [--port=number] | mcp [serve|config|install|status] [--target=target] [--dry-run]",
   "  aiw telemetry <status|show|summary|purge|enable|disable> | plugin <create|validate>",
   "  aiw heartbeat [--session=id] [--transcript=path] [--json] | hooks <install|status> [--target=harness]",
-  "",
-  "Deprecated aliases (removal in v1.0.0):",
-  "  audit-package, verify-package, organization-policy, policy-check, context-bench, context-summary, context-quality, token-usage, task-usage, cost-report, usage-sidecar, parity, routing",
 ].join("\n");
 
 export async function runCommand(
@@ -130,11 +127,15 @@ export async function runCommand(
     if (command === "--version" || command === "-v") {
       return { exitCode: 0, output: readPackageVersion() };
     }
+    const removedError = formatRemovedAliasError(command);
+    if (removedError) {
+      return { exitCode: 1, error: removedError };
+    }
     const handler = Object.hasOwn(COMMAND_HANDLERS, command)
       ? COMMAND_HANDLERS[command]
       : undefined;
     if (handler) {
-      const result = await handler({
+      return await handler({
         args,
         root,
         aiw,
@@ -142,8 +143,6 @@ export async function runCommand(
         services,
         runSubcommand: (subArgs) => runCommand(subArgs, root, fs, services),
       });
-      const deprecation = formatDeprecationNotice(command);
-      return deprecation && !result.deprecation ? { ...result, deprecation } : result;
     }
     return { exitCode: 0, output: HELP_OUTPUT };
   } catch (error) {
