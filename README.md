@@ -20,7 +20,7 @@ AI-assisted development often relies on implicit prompts, duplicated configurati
 
 ## Installation
 
-The published package supports Node.js 18 or newer. Full development checks require Node.js 20.19 or newer for the current lint and test toolchain; CI and release validation run on Node.js 24. Node.js 18 remains the declared runtime floor but is not currently in the release validation matrix.
+The published package requires Node.js 20.19.0 or newer. CI validates the complete lint, typecheck, test, friction-benchmark, and policy pipeline across Node.js 20, 22, and 24; tagged releases publish with npm provenance on Node.js 24.
 
 ```bash
 npx @multileaf/ai-workflow install --target codex
