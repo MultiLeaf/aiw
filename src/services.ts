@@ -35,6 +35,8 @@ export interface WorkflowDependencies {
   packageSources?: PackageSourceLoader;
   selfValidation?: CommandExecutor;
   privateRegistries?: PrivateRegistryClient;
+  /** Overrides fetch for `aiw registry --remote` (injected in tests). */
+  curatedRegistryFetch?: typeof fetch;
   environment?: Readonly<Record<string, string | undefined>>;
   policyTracking?: PolicyTracking;
   telemetry?: TelemetryClient;

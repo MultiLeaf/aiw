@@ -5,6 +5,7 @@ export type RecommendedResource = { type: ResourceType; id: string };
 export type CapabilityRecommendation = {
   id: string;
   provider: string;
+  pack?: string;
   confidence: number;
   rationale: string;
   evidence: string[];
@@ -291,6 +292,7 @@ const CATALOG: Capability[] = [
   {
     id: "nestjs-backend",
     provider: "multileaf",
+    pack: "multileaf/pack-nestjs",
     rationale:
       "NestJS is detected in this project; its module, dependency-injection, and test conventions can guide backend work.",
     permissions: [],
@@ -308,6 +310,7 @@ const CATALOG: Capability[] = [
   {
     id: "prisma-data-access",
     provider: "multileaf",
+    pack: "multileaf/pack-prisma",
     rationale:
       "Prisma is detected; schema and data-access changes need migration-aware guidance aligned to the owning workspace.",
     permissions: [],
@@ -380,6 +383,7 @@ const CATALOG: Capability[] = [
   {
     id: "vite-frontend",
     provider: "multileaf",
+    pack: "multileaf/pack-vite",
     rationale:
       "Vite is detected; frontend build, test, and module guidance should follow the owning app's framework and scripts.",
     permissions: [],
@@ -398,6 +402,7 @@ const CATALOG: Capability[] = [
   {
     id: "python-development",
     provider: "multileaf",
+    pack: "multileaf/pack-python",
     rationale:
       "Python is detected; add typed Python development practices, pytest-first verification, and specialist guidance.",
     permissions: [],
@@ -414,6 +419,7 @@ const CATALOG: Capability[] = [
   {
     id: "go-development",
     provider: "multileaf",
+    pack: "multileaf/pack-go",
     rationale:
       "Go is detected; add idiomatic error handling, race-tested verification, and Go specialist guidance.",
     permissions: [],
@@ -545,7 +551,7 @@ export function serializeRecommendations(
   return `schema: 1\nrecommendations:\n${items
     .map(
       (item) =>
-        `  - id: ${item.id}\n    provider: ${item.provider}\n    confidence: ${item.confidence}${
+        `  - id: ${item.id}\n    provider: ${item.provider}${item.pack ? `\n    pack: ${item.pack}` : ""}\n    confidence: ${item.confidence}${
           rankingById.has(item.id)
             ? `\n    decision_relevance: ${rankingById.get(item.id)?.relevance}${
                 rankingById.get(item.id)?.confidence !== undefined

@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "registryUrl": "https://raw.githubusercontent.com/MultiLeaf/aiw/main/registry/index.json",
+  "packages": [
+    {
+      "id": "multileaf/aiw-self-hosting",
+      "version": "0.1.0",
+      "description": "Core skills and policies for developing with AI Workflow.",
+      "provider": "local",
+      "source": "./resources",
+      "permissions": []
+    },
+    {
+      "id": "multileaf/pack-nestjs",
+      "version": "1.0.0",
+      "stack": "nestjs",
+      "description": "Optional NestJS backend workflow pack (module, DI, and testing specialist guidance).",
+      "provider": "git",
+      "source": "https://github.com/MultiLeaf/aiw.git",
+      "packPath": "registry/packs/nestjs/package.yaml",
+      "remoteUrl": "https://raw.githubusercontent.com/MultiLeaf/aiw/main/registry/packs/nestjs/package.yaml",
+      "checksum": "e7985e27fd605c276749225d776c227857ccfbba01116983797de44c795bd382",
+      "permissions": ["network:external"],
+      "provides": {
+        "skills": ["nestjs-development"],
+        "agents": ["nestjs-engineer"]
+      }
+    },
+    {
+      "id": "multileaf/pack-prisma",
+      "version": "1.0.0",
+      "stack": "prisma",
+      "description": "Optional Prisma data-access workflow pack (schema, migrations, and data-access policy).",
+      "provider": "git",
+      "source": "https://github.com/MultiLeaf/aiw.git",
+      "packPath": "registry/packs/prisma/package.yaml",
+      "remoteUrl": "https://raw.githubusercontent.com/MultiLeaf/aiw/main/registry/packs/prisma/package.yaml",
+      "checksum": "c77e9820a389d43f8090fc0fa61b5c771c6caf69a83de438b3ebee3a1433256b",
+      "permissions": ["network:external"],
+      "provides": {
+        "skills": ["prisma-data-access"],
+        "rules": ["data-access-policy"],
+        "agents": ["prisma-engineer"]
+      }
+    },
+    {
+      "id": "multileaf/pack-vite",
+      "version": "1.0.0",
+      "stack": "vite",
+      "description": "Optional Vite frontend workflow pack (build, test, and module bundling guidance).",
+      "provider": "git",
+      "source": "https://github.com/MultiLeaf/aiw.git",
+      "packPath": "registry/packs/vite/package.yaml",
+      "remoteUrl": "https://raw.githubusercontent.com/MultiLeaf/aiw/main/registry/packs/vite/package.yaml",
+      "checksum": "7421e4527d1cbebd3e05900d3b289c9699469112ef2d43faef8b8b5682b350ae",
+      "permissions": ["network:external"],
+      "provides": {
+        "skills": ["vite-frontend"]
+      }
+    },
+    {
+      "id": "multileaf/pack-python",
+      "version": "1.0.0",
+      "stack": "python",
+      "description": "Optional Python workflow pack (typed Python development and pytest-first verification).",
+      "provider": "git",
+      "source": "https://github.com/MultiLeaf/aiw.git",
+      "packPath": "registry/packs/python/package.yaml",
+      "remoteUrl": "https://raw.githubusercontent.com/MultiLeaf/aiw/main/registry/packs/python/package.yaml",
+      "checksum": "72de22f9c160518c263c7f4b2e3ae18528ae0e46a22b23a4b29d35d73a74f6e3",
+      "permissions": ["network:external"],
+      "provides": {
+        "skills": ["python-development"],
+        "agents": ["python-engineer"]
+      }
+    },
+    {
+      "id": "multileaf/pack-go",
+      "version": "1.0.0",
+      "stack": "go",
+      "description": "Optional Go workflow pack (idiomatic error handling, race-tested verification, and Go specialist).",
+      "provider": "git",
+      "source": "https://github.com/MultiLeaf/aiw.git",
+      "packPath": "registry/packs/go/package.yaml",
+      "remoteUrl": "https://raw.githubusercontent.com/MultiLeaf/aiw/main/registry/packs/go/package.yaml",
+      "checksum": "79f3dce6ddea718a4cc8261f8dd1e754f7d5e403aa6add4e87302ce4af39871c",
+      "permissions": ["network:external"],
+      "provides": {
+        "skills": ["go-development"],
+        "agents": ["go-engineer"]
+      }
+    },
+    {
+      "id": "vercel/react-best-practices",
+      "version": "latest",
+      "description": "React and Next.js performance guidance from Vercel.",
+      "provider": "vercel-skills",
+      "source": "vercel-labs/agent-skills@vercel-react-best-practices",
+      "permissions": ["network:external"]
+    }
+  ]
+}

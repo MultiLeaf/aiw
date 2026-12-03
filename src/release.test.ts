@@ -16,6 +16,7 @@ describe("release package", () => {
     expect(manifest.files).toEqual([
       "dist",
       "resources",
+      "registry",
       "docs",
       "README.md",
       "CHANGELOG.md",

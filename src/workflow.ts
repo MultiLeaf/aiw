@@ -95,7 +95,7 @@ export const HELP_OUTPUT = [
   "  aiw standards <extract|list|confirm|reject>",
   "",
   "Packages, skills & policy:",
-  "  aiw registry [--search=query] [--private=name] | registry configure --file=path [--replace]",
+  "  aiw registry [--search=query] [--stacks] [--remote[=url]] [--private=name] | registry configure --file=path [--replace]",
   "  aiw skills <search|inspect|install|check|update> [options]",
   "  aiw package <validate|resolve|audit|verify> [--package=path] [--checksum=sha256]",
   "  aiw validate [--package=path] | resolve --package=path | update [--dry-run] [--add=type/id,...]",

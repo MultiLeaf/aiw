@@ -2,7 +2,7 @@ import { join } from "path";
 import type { FileSystem } from "./types.js";
 import type { Target } from "./types.js";
 import { parseOwnership, createOwnedFile, type OwnedFile } from "./ownership.js";
-import { loadBundledResources } from "./bundled-resources.js";
+import { loadAllStackPackResources, loadBundledResources } from "./bundled-resources.js";
 import { checksumPackage } from "./package-integrity.js";
 import { resourcesForCapabilities } from "./recommendations.js";
 
@@ -37,8 +37,16 @@ export function computeUpdatePlan(input: UpdatePlanInput): UpdatePlan {
   const { fs, root, aiw, target, add } = input;
   const ownershipPath = join(aiw, "ownership.yml");
   const owned: OwnedFile[] = fs.exists(ownershipPath) ? parseOwnership(fs.read(ownershipPath)) : [];
-  const bundle =
+  const coreCatalog =
     input.bundle ?? new Map(loadBundledResources(target).map((r) => [`${r.type}/${r.id}`, r]));
+  const bundle =
+    input.bundle ??
+    new Map(
+      [...loadBundledResources(target), ...loadAllStackPackResources(target)].map((r) => [
+        `${r.type}/${r.id}`,
+        r,
+      ]),
+    );
   const personalize =
     input.personalize ?? ((_t: string, _i: string, content: string): string => content);
 
@@ -97,7 +105,7 @@ export function computeUpdatePlan(input: UpdatePlanInput): UpdatePlan {
   for (const key of catalogResourceIds) {
     const [type, id] = key.split("/");
     if (installedKeys.has(key)) continue;
-    newIds.push(key);
+    if (coreCatalog.has(key)) newIds.push(key);
     if (addKeys.includes(key))
       install.push({ type, id, content: personalize(type, id, bundle.get(key)!.content) });
   }

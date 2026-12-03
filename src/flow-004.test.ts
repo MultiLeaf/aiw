@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadBundledResources } from "./bundled-resources.js";
+import { loadBundledResources, loadStackPackResources } from "./bundled-resources.js";
 import { nodeFileSystem } from "./files.js";
 import { CLAUDE_HOOK_COMMAND, inspectHarnessHooks } from "./hook-installer.js";
 import type { ProjectProfile } from "./profile.js";
@@ -31,23 +31,20 @@ describe("FLOW-004 bundled skills/agents/templates and doctor hook validation", 
     const templateIds = resources.filter((r) => r.type === "templates").map((r) => r.id);
 
     expect(skillIds).toEqual(
-      expect.arrayContaining([
-        "product-requirements",
-        "bugfix-diagnosis",
-        "release-management",
-        "python-development",
-        "go-development",
-      ]),
+      expect.arrayContaining(["product-requirements", "bugfix-diagnosis", "release-management"]),
     );
-    expect(agentIds).toEqual(
-      expect.arrayContaining([
-        "bugfix-investigator",
-        "python-engineer",
-        "go-engineer",
-        "frontend-engineer",
-      ]),
-    );
+    expect(agentIds).toEqual(expect.arrayContaining(["bugfix-investigator", "frontend-engineer"]));
     expect(templateIds).toContain("diagnosis");
+
+    // Python and Go specialist packs live in the curated stack-pack registry (V100-003).
+    const pyResources = loadStackPackResources("python", target);
+    const goResources = loadStackPackResources("go", target);
+    expect(pyResources.map((r) => `${r.type}/${r.id}`)).toEqual(
+      expect.arrayContaining(["skills/python-development", "agents/python-engineer"]),
+    );
+    expect(goResources.map((r) => `${r.type}/${r.id}`)).toEqual(
+      expect.arrayContaining(["skills/go-development", "agents/go-engineer"]),
+    );
   });
 
   it("recommends new workflow capabilities universally and stack specialists when detected", () => {

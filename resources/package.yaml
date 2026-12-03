@@ -29,9 +29,6 @@ resources:
     - { id: adapter-development, version: 0.1.0, path: skills/adapter-development.md }
     - { id: skill-authoring, version: 0.1.0, path: skills/skill-authoring.md }
     - { id: resource-evaluator, version: 0.1.0, path: skills/resource-evaluator.md }
-    - { id: nestjs-development, version: 0.1.0, path: skills/nestjs-development.md }
-    - { id: prisma-data-access, version: 0.1.0, path: skills/prisma-data-access.md }
-    - { id: vite-frontend, version: 0.1.0, path: skills/vite-frontend.md }
     - { id: ticket, version: 0.1.0, path: skills/ticket.md }
     - { id: research, version: 0.1.0, path: skills/research.md }
     - { id: review-judge-a, version: 0.1.0, path: skills/review-judge-a.md }
@@ -41,8 +38,6 @@ resources:
     - { id: product-requirements, version: 0.1.0, path: skills/product-requirements.md }
     - { id: bugfix-diagnosis, version: 0.1.0, path: skills/bugfix-diagnosis.md }
     - { id: release-management, version: 0.1.0, path: skills/release-management.md }
-    - { id: python-development, version: 0.1.0, path: skills/python-development.md }
-    - { id: go-development, version: 0.1.0, path: skills/go-development.md }
   rules:
     - { id: core-workflow-standards, version: 0.1.0, path: rules/core-workflow-standards.md }
     - { id: security-and-dependencies, version: 0.1.0, path: rules/security-and-dependencies.md }
@@ -56,7 +51,6 @@ resources:
     - { id: documentation-policy, version: 0.1.0, path: rules/documentation-policy.md }
     - { id: self-validation, version: 0.1.0, path: rules/self-validation.md }
     - { id: completion-validation, version: 0.1.0, path: rules/completion-validation.md }
-    - { id: data-access-policy, version: 0.1.0, path: rules/data-access-policy.md }
   agents:
     - { id: requirements-analyst, version: 0.1.0, path: agents/requirements-analyst.md }
     - { id: technical-architect, version: 0.1.0, path: agents/technical-architect.md }
@@ -66,11 +60,7 @@ resources:
     - { id: security-reviewer, version: 0.1.0, path: agents/security-reviewer.md }
     - { id: adapter-engineer, version: 0.1.0, path: agents/adapter-engineer.md }
     - { id: documentation-writer, version: 0.1.0, path: agents/documentation-writer.md }
-    - { id: nestjs-engineer, version: 0.1.0, path: agents/nestjs-engineer.md }
-    - { id: prisma-engineer, version: 0.1.0, path: agents/prisma-engineer.md }
     - { id: bugfix-investigator, version: 0.1.0, path: agents/bugfix-investigator.md }
-    - { id: python-engineer, version: 0.1.0, path: agents/python-engineer.md }
-    - { id: go-engineer, version: 0.1.0, path: agents/go-engineer.md }
     - { id: frontend-engineer, version: 0.1.0, path: agents/frontend-engineer.md }
   hooks: []
   templates:
@@ -105,9 +95,6 @@ provides:
       adapter-development,
       skill-authoring,
       resource-evaluator,
-      nestjs-development,
-      prisma-data-access,
-      vite-frontend,
       ticket,
       research,
       review-judge-a,
@@ -117,8 +104,6 @@ provides:
       product-requirements,
       bugfix-diagnosis,
       release-management,
-      python-development,
-      go-development,
     ]
   rules:
     [
@@ -134,7 +119,6 @@ provides:
       documentation-policy,
       self-validation,
       completion-validation,
-      data-access-policy,
     ]
   agents:
     [
@@ -146,11 +130,7 @@ provides:
       security-reviewer,
       adapter-engineer,
       documentation-writer,
-      nestjs-engineer,
-      prisma-engineer,
       bugfix-investigator,
-      python-engineer,
-      go-engineer,
       frontend-engineer,
     ]
   hooks: []

@@ -20,6 +20,7 @@
   "files": [
     "dist",
     "resources",
+    "registry",
     "docs",
     "README.md",
     "CHANGELOG.md",
