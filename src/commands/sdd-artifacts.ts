@@ -32,6 +32,7 @@ import { serializeSelfValidationEvidence, validateTicketId } from "../self-valid
 import { suggestSemanticContext } from "../semantic.js";
 import { buildTraceabilityGraph, serializeTraceabilityGraph } from "../traceability.js";
 import type { CommandResult, HumanApprovalStage } from "../types.js";
+import { resolveWorkflowFiles } from "../workflow-scope.js";
 import { nodeCommandExecutor } from "../vercel-skills.js";
 import { formatConfidence, formatNoul, installationRequired } from "./shared.js";
 import type { CommandContext, CommandHandler } from "./types.js";
@@ -226,7 +227,7 @@ function handleDigest({ args, aiw, fs }: CommandContext): CommandResult {
   const stageArg = args.find((argument) => argument.startsWith("--stage="))?.slice(8);
   const stages = stageArg
     ? [stageArg as HumanApprovalStage]
-    : fs.exists(join(aiw, "workflow.yml"))
+    : fs.exists(resolveWorkflowFiles(aiw, fs).sessionPath)
       ? processStages(readWorkflowState(aiw, fs, false).ledger)
       : [...APPROVAL_STAGES];
   const lines: string[] = [];
@@ -482,7 +483,7 @@ async function handleGate({
     qualityGate: hasQualityGate ? "passed" : "not-applicable",
     updatedAt: new Date().toISOString(),
   });
-  fs.write(join(aiw, "approvals.yml"), serializeApprovalLedger(updated));
+  fs.write(resolveWorkflowFiles(aiw, fs).ledgerPath, serializeApprovalLedger(updated));
   return {
     exitCode: 0,
     output: `${hasQualityGate ? `Quality gate passed for ${stage}.` : `Evidence recorded for ${stage}; no automated quality gate applies.`} Human approval is still required: run aiw approve ${stage}.${resolveStageArtifact(fs, aiw, workflowStage, activeWorkflowId(fs, aiw)).legacyFallback ? ` Advisory: ${stage} artifact read from the legacy fixed path; new writes go to the workflow-scoped path.` : ""}${advisories.length ? ` ${advisories.join(" ")}` : ""}`,

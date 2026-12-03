@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { run } from "./cli.js";
 import { extractDigest, parseDigest, serializeDigest } from "./digest.js";
+import { nodeFileSystem } from "./files.js";
+import { resolveWorkflowFiles } from "./workflow-scope.js";
 
 async function gitProject(): Promise<string> {
   const cwd = await mkdtemp(join(tmpdir(), "aiw-opp013-"));
@@ -115,7 +117,8 @@ describe("OPP-013 digest layer (e2e)", () => {
     await writeFile(join(cwd, ".aiw/generated/specs/digest-4/specification.md"), SPEC);
     await run(["gate", "specification"], cwd);
     await run(["approve", "specification"], cwd);
-    const ledger = await readFile(join(cwd, ".aiw", "approvals.yml"), "utf8");
+    const { ledgerPath } = resolveWorkflowFiles(join(cwd, ".aiw"), nodeFileSystem, { root: cwd });
+    const ledger = await readFile(ledgerPath, "utf8");
     expect(ledger).toContain("specification");
     const stored = await readFile(join(cwd, ".aiw", "digests", "specification.yml"), "utf8");
     expect(stored).toContain("sha256-");

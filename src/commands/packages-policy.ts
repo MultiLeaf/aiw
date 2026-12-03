@@ -3,6 +3,7 @@ import { isTarget } from "../adapter.js";
 import { APPROVAL_STAGES, authorizeRetry, serializeApprovalLedger } from "../human-approval.js";
 import { parseLock, resolvePackage, serializeLock } from "../lockfile.js";
 import { parseManifest } from "../manifest.js";
+import { resolveWorkflowFiles } from "../workflow-scope.js";
 import {
   POLICY_DECISIONS,
   parseOrganizationPolicy,
@@ -173,7 +174,7 @@ function handleResolve({ args, root, aiw, fs, services }: CommandContext): Comma
         error: `Stage ${workflowStage} is not escalated; nothing to resolve.`,
       };
     const resolved = authorizeRetry(resolveLedger, workflowStage, new Date().toISOString());
-    fs.write(join(aiw, "approvals.yml"), serializeApprovalLedger(resolved));
+    fs.write(resolveWorkflowFiles(aiw, fs).ledgerPath, serializeApprovalLedger(resolved));
     return {
       exitCode: 0,
       output: `Human retry authorization recorded for ${workflowStage}: escalation cleared and the rejection count reset. Revise the artifact, then run aiw gate ${workflowStage}.`,

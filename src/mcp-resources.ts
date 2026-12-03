@@ -4,6 +4,7 @@ import { digestFreshness, formatDigestLine, type ArtifactDigest } from "./digest
 import { APPROVAL_STAGES, processStages, type HumanApprovalStage } from "./human-approval.js";
 import { parseStandardsIndex, type StandardStatus } from "./standards.js";
 import type { CommandResult, FileSystem } from "./types.js";
+import { resolveWorkflowFiles } from "./workflow-scope.js";
 
 export interface McpResourceDefinition {
   uri: string;
@@ -51,7 +52,7 @@ export function readStageDigests(
   let stages: HumanApprovalStage[];
   if (requestedStage) {
     stages = [requestedStage];
-  } else if (fs.exists(join(aiw, "workflow.yml"))) {
+  } else if (fs.exists(resolveWorkflowFiles(aiw, fs).sessionPath)) {
     const state = readWorkflowState(aiw, fs, false);
     workflowId = state.session.workflowId;
     stages = processStages(state.ledger);

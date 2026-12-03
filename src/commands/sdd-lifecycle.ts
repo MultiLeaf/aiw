@@ -36,6 +36,7 @@ import {
   planCheckpointPrune,
   resolveNextStep,
 } from "../workflow-lifecycle.js";
+import { listWorkflowSessions, resolveWorkflowFiles } from "../workflow-scope.js";
 import { installationRequired, parseNamedOptions } from "./shared.js";
 import type { CommandContext, CommandHandler } from "./types.js";
 import {
@@ -77,7 +78,7 @@ function handleTask({ args, root, aiw, fs }: CommandContext): CommandResult {
   const usage =
     "Usage: aiw task start --ticket=TEAM-123 [--title=text] [--id=workflow-id] [--lane=light --lane-reason=text] [--skip=s1,s2 --skip-reason=text] | aiw task start [--no-ticket] [--title=text] ... | aiw task status | aiw task escalate --reason=text | aiw task evidence --validation=text";
   const action = args[1];
-  const sessionPath = join(aiw, "workflow.yml");
+  const { sessionPath } = resolveWorkflowFiles(aiw, fs, { root });
   if (action === "start") {
     const noTicket = args.slice(2).includes("--no-ticket");
     const options = parseNamedOptions(
@@ -286,7 +287,50 @@ async function handleWorkflow({
 }: CommandContext): Promise<CommandResult> {
   if (!fs.exists(join(aiw, "manifest.yml"))) return installationRequired();
   const action = args[1];
-  const sessionPath = join(aiw, "workflow.yml");
+  const { sessionPath, ledgerPath } = resolveWorkflowFiles(aiw, fs, { root });
+  if (action === "list") {
+    const jsonOutput = args.slice(2).includes("--json");
+    const extra = args.slice(2).filter((argument) => argument !== "--json");
+    if (extra.length > 0) return { exitCode: 1, error: "Usage: aiw workflow list [--json]" };
+    const sessions = listWorkflowSessions(aiw, fs, root);
+    if (jsonOutput) {
+      return {
+        exitCode: 0,
+        output: JSON.stringify(
+          {
+            workflows: sessions.map((entry) => ({
+              workflowId: entry.session.workflowId,
+              status: entry.session.status,
+              scopeKey: entry.scopeKey,
+              ...(entry.branch ? { branch: entry.branch } : {}),
+              scoped: entry.scoped,
+              current: entry.current,
+              ...(entry.session.ticket ? { ticket: entry.session.ticket } : {}),
+              ...(entry.session.title ? { title: entry.session.title } : {}),
+              lane: effectiveLane(entry.session),
+              updatedAt: entry.session.updatedAt,
+            })),
+          },
+          null,
+          2,
+        ),
+      };
+    }
+    if (sessions.length === 0) {
+      return { exitCode: 0, output: "No workflows recorded." };
+    }
+    const lines = sessions.map((entry) => {
+      const marker = entry.current ? "* " : "  ";
+      const scopeLabel = entry.branch ?? entry.scopeKey;
+      const ticket = entry.session.ticket ? ` · ${entry.session.ticket}` : "";
+      const title = entry.session.title ? ` — ${entry.session.title}` : "";
+      return `${marker}[${scopeLabel}] ${entry.session.workflowId} (${entry.session.status}, ${effectiveLane(entry.session)})${ticket}${title}`;
+    });
+    return {
+      exitCode: 0,
+      output: `Workflows (${sessions.length}):\n${lines.join("\n")}`,
+    };
+  }
   if (action === "start") {
     const options = parseNamedOptions(
       args.slice(2).filter((argument) => argument !== "--json"),
@@ -393,7 +437,6 @@ async function handleWorkflow({
           "No SDD workflow is active; start one with `aiw workflow start` or `aiw task start --ticket=TEAM-123`. [reason: workflow_not_active] Terminal: no automatic continuation beyond starting a workflow.",
       };
     const { session } = readActiveWorkflow(aiw, fs);
-    const ledgerPath = join(aiw, "approvals.yml");
     const sessionArchive = join(aiw, "checkpoints", `workflow-${session.workflowId}-session.yml`);
     const ledgerArchive = join(aiw, "checkpoints", `workflow-${session.workflowId}-approvals.yml`);
     fs.mkdir(join(aiw, "checkpoints"));
@@ -528,7 +571,7 @@ async function handleWorkflow({
   }
   return {
     exitCode: 1,
-    error: "Usage: aiw workflow <start|status|summary|prune|complete|abandon> [options]",
+    error: "Usage: aiw workflow <start|status|summary|list|prune|complete|abandon> [options]",
   };
 }
 
@@ -540,6 +583,7 @@ function handleApprovalDecision(
   if (!stage || !APPROVAL_STAGES.includes(stage as HumanApprovalStage))
     return { exitCode: 1, error: `Usage: aiw ${command} <workflow-stage> [options]` };
   const rest = args.slice(2).filter((argument) => argument !== "--json");
+  const { ledgerPath } = resolveWorkflowFiles(aiw, fs);
   const { session, ledger } = readActiveWorkflow(aiw, fs);
   if (effectiveLane(session) === "light")
     throw new BlockingError(
@@ -560,7 +604,7 @@ function handleApprovalDecision(
       humanAccepted: true,
       updatedAt: new Date().toISOString(),
     });
-    fs.write(join(aiw, "approvals.yml"), serializeApprovalLedger(updated));
+    fs.write(ledgerPath, serializeApprovalLedger(updated));
     return { exitCode: 0, output: `Human-approved skip recorded for ${workflowStage}.` };
   }
   const artifact = approvalArtifactPath(fs, aiw, workflowStage);
@@ -580,7 +624,7 @@ function handleApprovalDecision(
         workflowStage,
         new Date().toISOString(),
       );
-      fs.write(join(aiw, "approvals.yml"), serializeApprovalLedger(invalidated));
+      fs.write(ledgerPath, serializeApprovalLedger(invalidated));
       const existing = ledger.stages[workflowStage];
       if (existing)
         throw new BlockingError(
@@ -602,7 +646,7 @@ function handleApprovalDecision(
       artifactHash,
       updatedAt: new Date().toISOString(),
     });
-    fs.write(join(aiw, "approvals.yml"), serializeApprovalLedger(updated));
+    fs.write(ledgerPath, serializeApprovalLedger(updated));
     fs.mkdir(join(aiw, "digests"));
     fs.write(
       digestPath(aiw, workflowStage),
@@ -617,7 +661,7 @@ function handleApprovalDecision(
   if (!options?.reason)
     return { exitCode: 1, error: "Usage: aiw reject <stage> --reason=human-feedback" };
   const updated = rejectStage(ledger, workflowStage, options.reason, new Date().toISOString());
-  fs.write(join(aiw, "approvals.yml"), serializeApprovalLedger(updated));
+  fs.write(ledgerPath, serializeApprovalLedger(updated));
   const updatedRecord = updated.stages[workflowStage];
   const budget = rejectionBudgetFor(ledger);
   const escalation = updatedRecord?.escalated

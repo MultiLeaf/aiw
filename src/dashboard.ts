@@ -2,6 +2,7 @@ import { createServer, type Server } from "node:http";
 import { isAbsolute, join, relative, sep } from "node:path";
 import type { FileSystem, Target } from "./types.js";
 import { TARGETS } from "./types.js";
+import { resolveWorkflowFiles } from "./workflow-scope.js";
 
 export type DashboardFact = { key: string; value: string; state: string; confidence: string };
 export type DashboardRecommendation = { id: string; provider: string; selected: boolean };
@@ -38,8 +39,9 @@ export function buildDashboardModel(root: string, fs: FileSystem): DashboardMode
   const manifest = read(join(aiw, "manifest.yml"));
   const profile = read(join(aiw, "profile.yml"));
   const recommendations = read(join(aiw, "recommendations.yml"));
-  const workflowId = fs.exists(join(aiw, "workflow.yml"))
-    ? /^workflowId: ([0-9a-f-]+)/m.exec(read(join(aiw, "workflow.yml")))?.[1]
+  const resolvedWorkflowPath = resolveWorkflowFiles(aiw, fs, { root }).sessionPath;
+  const workflowId = fs.exists(resolvedWorkflowPath)
+    ? /^workflowId: ([0-9a-f-]+)/m.exec(read(resolvedWorkflowPath))?.[1]
     : undefined;
   const scopedTraceability = workflowId
     ? read(join(aiw, "generated/artifacts", workflowId, "traceability.yml"))

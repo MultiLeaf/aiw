@@ -58,6 +58,10 @@ export type WorkflowSession = {
   laneEscalationReason?: string;
   /** Set when the workflow is archived via `aiw workflow abandon`. */
   abandonedReason?: string;
+  /** Git branch or explicit scope label for concurrent multi-workflow isolation (V26-001). */
+  branch?: string;
+  /** Sanitized scope directory key under `.aiw/workflows/<scopeKey>/` (V26-001). */
+  scopeKey?: string;
 };
 
 /** The lane that currently governs stage commands: escalation moves light → full. */
@@ -123,6 +127,8 @@ const SESSION_KEYS = new Set([
   "laneEscalatedAt",
   "laneEscalationReason",
   "abandonedReason",
+  "branch",
+  "scopeKey",
 ]);
 
 export function createApprovalLedger(
@@ -201,6 +207,12 @@ export function parseWorkflowSession(content: string): WorkflowSession {
   const abandonedReason = value.abandonedReason;
   if (abandonedReason !== undefined && typeof abandonedReason !== "string")
     throw new Error("Workflow session abandonment reason must be a string.");
+  const branch = value.branch;
+  if (branch !== undefined && typeof branch !== "string")
+    throw new Error("Workflow session branch must be a string.");
+  const scopeKey = value.scopeKey;
+  if (scopeKey !== undefined && typeof scopeKey !== "string")
+    throw new Error("Workflow session scopeKey must be a string.");
   const session: WorkflowSession = {
     schema: 1,
     workflowId: value.workflowId,
@@ -214,6 +226,8 @@ export function parseWorkflowSession(content: string): WorkflowSession {
     ...(laneEscalatedAt === undefined ? {} : { laneEscalatedAt }),
     ...(laneEscalationReason === undefined ? {} : { laneEscalationReason }),
     ...(abandonedReason === undefined ? {} : { abandonedReason }),
+    ...(branch === undefined ? {} : { branch }),
+    ...(scopeKey === undefined ? {} : { scopeKey }),
   };
   validateWorkflowSession(session);
   return session;
