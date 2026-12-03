@@ -3,7 +3,30 @@ import { createInterface } from "node:readline";
 import { normalizeTarget } from "./adapter.js";
 import { executeSemanticQuery } from "./commands/intelligence.js";
 import type { WorkflowServices } from "./commands/types.js";
+import { APPROVAL_STAGES, type HumanApprovalStage } from "./human-approval.js";
+import {
+  createSemanticIndexCache,
+  readProjectSlice,
+  type SemanticIndexCache,
+  type SemanticIndexCacheStats,
+} from "./mcp-cache.js";
+import {
+  MCP_RESOURCES,
+  readMcpResource,
+  readProjectStandards,
+  readStageDigests,
+  type McpResourceDefinition,
+} from "./mcp-resources.js";
+import type { StandardStatus } from "./standards.js";
 import type { CommandResult, FileSystem } from "./types.js";
+
+export {
+  createSemanticIndexCache,
+  MCP_RESOURCES,
+  type McpResourceDefinition,
+  type SemanticIndexCache,
+  type SemanticIndexCacheStats,
+};
 
 export const MCP_PROTOCOL_VERSION = "2024-11-05";
 export const MCP_SERVER_NAME = "ai-workflow";
@@ -45,6 +68,8 @@ export interface McpServerContext {
   services: WorkflowServices;
   version: string;
   runSubcommand: (args: string[]) => Promise<CommandResult>;
+  /** Optional in-memory cache for semantic index and query embeddings across requests. */
+  cache?: SemanticIndexCache;
 }
 
 export const MCP_TOOLS: readonly McpToolDefinition[] = [
@@ -140,6 +165,93 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: "aiw_read_slice",
+    description:
+      "Read a bounded 1-based inclusive line slice of a project-relative file (pairs with `startLine`/`endLine` returned by `aiw_semantic_query` to minimize token usage). Confined strictly to the repository root.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        file: {
+          type: "string",
+          description: "Project-relative file path (for example `src/mcp.ts`).",
+        },
+        startLine: {
+          type: "integer",
+          minimum: 1,
+          description: "1-based starting line number (default: 1).",
+        },
+        endLine: {
+          type: "integer",
+          minimum: 1,
+          description:
+            "1-based inclusive ending line number (default: startLine + 119; capped at 400 lines per call).",
+        },
+      },
+      required: ["file"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "aiw_stage_digest",
+    description:
+      "Read compact, fingerprint-bound digests of approved workflow stage artifacts instead of re-reading full markdown documents.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        stage: {
+          type: "string",
+          enum: [...APPROVAL_STAGES],
+          description:
+            "Optional workflow stage name. Omit to list all available digests for the active workflow.",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "aiw_gate_check",
+    description:
+      "Run a read-only (`--observe`) quality gate check for a workflow stage to inspect missing sections, evidence, or ADR links without mutating workflow state.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        stage: {
+          type: "string",
+          enum: [...APPROVAL_STAGES],
+          description: "Workflow stage to inspect with the quality gate.",
+        },
+        triage: {
+          type: "boolean",
+          description:
+            "If true and a decision model is enabled, include advisory pre-triage output (default: false).",
+        },
+      },
+      required: ["stage"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "aiw_standards",
+    description:
+      "Read repository standards and conventions recorded under `.aiw/standards/`, filtered by confirmation status.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        status: {
+          type: "string",
+          enum: ["confirmed", "inferred", "rejected", "all"],
+          description: "Filter standards by status (default: confirmed).",
+        },
+        includeContent: {
+          type: "boolean",
+          description:
+            "If true, include full markdown content of each matching standard (default: true).",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
 ];
 
 function toolSuccess(payload: unknown, text?: string): Record<string, unknown> {
@@ -204,7 +316,10 @@ async function executeToolCall(
         ...(pathFilter !== undefined ? { pathFilter } : {}),
         ...(excludeTests ? { excludeTests: true } : {}),
       },
-      { allowLexicalFallbackWhenDisabled: true },
+      {
+        allowLexicalFallbackWhenDisabled: true,
+        ...(ctx.cache ? { indexCache: ctx.cache } : {}),
+      },
     );
     if (result.error) return toolError(result.error);
     return toolSuccess({
@@ -280,6 +395,85 @@ async function executeToolCall(
     }
   }
 
+  if (name === "aiw_read_slice") {
+    const file = typeof args.file === "string" ? args.file : "";
+    if (!file.trim()) return toolError("Parameter `file` must be a non-empty string.");
+    let startLine: number | undefined;
+    if (args.startLine !== undefined) {
+      if (typeof args.startLine !== "number" || !Number.isInteger(args.startLine)) {
+        return toolError("Parameter `startLine` must be a positive integer.");
+      }
+      startLine = args.startLine;
+    }
+    let endLine: number | undefined;
+    if (args.endLine !== undefined) {
+      if (typeof args.endLine !== "number" || !Number.isInteger(args.endLine)) {
+        return toolError("Parameter `endLine` must be a positive integer.");
+      }
+      endLine = args.endLine;
+    }
+    const result = readProjectSlice(ctx.fs, ctx.root, file, startLine, endLine);
+    if (!result.ok) return toolError(result.error);
+    const { formattedText, ...structured } = result.slice;
+    return toolSuccess(structured, formattedText);
+  }
+
+  if (name === "aiw_stage_digest") {
+    let stage: HumanApprovalStage | undefined;
+    if (args.stage !== undefined) {
+      if (
+        typeof args.stage !== "string" ||
+        !(APPROVAL_STAGES as readonly string[]).includes(args.stage)
+      ) {
+        return toolError(`Parameter \`stage\` must be one of: ${APPROVAL_STAGES.join(", ")}.`);
+      }
+      stage = args.stage as HumanApprovalStage;
+    }
+    const result = readStageDigests(ctx.aiw, ctx.fs, stage);
+    const { text, ...structured } = result;
+    return toolSuccess(structured, text);
+  }
+
+  if (name === "aiw_gate_check") {
+    const stage = typeof args.stage === "string" ? args.stage : "";
+    if (!(APPROVAL_STAGES as readonly string[]).includes(stage)) {
+      return toolError(`Parameter \`stage\` must be one of: ${APPROVAL_STAGES.join(", ")}.`);
+    }
+    const cmd = ["gate", stage, "--observe"];
+    if (args.triage === true) cmd.push("--triage");
+    const result = await ctx.runSubcommand(cmd);
+    const payload = {
+      stage,
+      passed: result.exitCode === 0,
+      exitCode: result.exitCode,
+      output: result.output ?? "",
+      ...(result.error ? { error: result.error } : {}),
+    };
+    const text = [result.output, result.error].filter(Boolean).join("\n").trim();
+    return toolSuccess(payload, text || JSON.stringify(payload, null, 2));
+  }
+
+  if (name === "aiw_standards") {
+    const rawStatus = args.status ?? "confirmed";
+    if (
+      rawStatus !== "confirmed" &&
+      rawStatus !== "inferred" &&
+      rawStatus !== "rejected" &&
+      rawStatus !== "all"
+    ) {
+      return toolError("Parameter `status` must be one of: confirmed, inferred, rejected, all.");
+    }
+    const includeContent = args.includeContent !== false;
+    const result = readProjectStandards(
+      ctx.aiw,
+      ctx.fs,
+      rawStatus as StandardStatus | "all",
+      includeContent,
+    );
+    const { text, ...structured } = result;
+    return toolSuccess(structured, text);
+  }
+
   return toolError(`Unknown tool: ${name}`);
 }
 
@@ -320,6 +514,7 @@ export async function handleMcpRequest(
         protocolVersion: clientVersion,
         capabilities: {
           tools: {},
+          resources: {},
         },
         serverInfo: {
           name: MCP_SERVER_NAME,
@@ -368,6 +563,40 @@ export async function handleMcpRequest(
     }
   }
 
+  if (method === "resources/list") {
+    return {
+      jsonrpc: "2.0",
+      id,
+      result: {
+        resources: MCP_RESOURCES,
+      },
+    };
+  }
+
+  if (method === "resources/read") {
+    const uri = typeof params.uri === "string" ? params.uri.trim() : "";
+    if (!uri) {
+      return {
+        jsonrpc: "2.0",
+        id,
+        error: { code: -32602, message: "Missing required parameter: uri" },
+      };
+    }
+    const resource = await readMcpResource(uri, ctx);
+    if (!resource) {
+      return {
+        jsonrpc: "2.0",
+        id,
+        error: { code: -32002, message: `Resource not found: ${uri}` },
+      };
+    }
+    return {
+      jsonrpc: "2.0",
+      id,
+      result: resource,
+    };
+  }
+
   if (!hasId) return undefined;
   return {
     jsonrpc: "2.0",
@@ -382,6 +611,9 @@ export async function runMcpStdioServer(
   output: NodeJS.WritableStream,
   ctx: McpServerContext,
 ): Promise<void> {
+  const effectiveCtx: McpServerContext = ctx.cache
+    ? ctx
+    : { ...ctx, cache: createSemanticIndexCache() };
   const rl = createInterface({ input, crlfDelay: Infinity });
   for await (const rawLine of rl) {
     const line = rawLine.trim();
@@ -398,7 +630,7 @@ export async function runMcpStdioServer(
       output.write(`${JSON.stringify(err)}\n`);
       continue;
     }
-    const response = await handleMcpRequest(parsed, ctx);
+    const response = await handleMcpRequest(parsed, effectiveCtx);
     if (response !== undefined) {
       output.write(`${JSON.stringify(response)}\n`);
     }
