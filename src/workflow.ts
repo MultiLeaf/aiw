@@ -12,6 +12,7 @@ import { runtimeToolsCommands } from "./commands/runtime-tools.js";
 import { sddArtifactsCommands } from "./commands/sdd-artifacts.js";
 import { sddLifecycleCommands } from "./commands/sdd-lifecycle.js";
 import { setupCommands } from "./commands/setup.js";
+import { setupWizardCommands } from "./commands/setup-wizard.js";
 import type { CommandHandler, WorkflowServices } from "./commands/types.js";
 import { WORKFLOW_DIRECTORY } from "./constants.js";
 import { withSafeProjectWrites } from "./files.js";
@@ -24,6 +25,7 @@ const COMMAND_HANDLERS: Record<string, CommandHandler> = {
   ...sddLifecycleCommands,
   ...sddArtifactsCommands,
   ...setupCommands,
+  ...setupWizardCommands,
   ...migrationCommands,
   ...intelligenceCommands,
   ...generationCommands,
@@ -76,6 +78,7 @@ export const HELP_OUTPUT = [
   "AI Workflow CLI (aiw) — use `aiw --version` (-v) to print the installed version.",
   "",
   "Setup & migration:",
+  "  aiw setup [target | --target=target] [--yes] [--dry-run] [--select=id,id] [--with-mcp|--no-mcp] [--with-hooks|--no-hooks] [--with-semantic] [--json]",
   "  aiw install [target | --target target] [--configure-models]",
   "  aiw status | doctor [--fix] | repair | uninstall [--dry-run]",
   "  aiw target <target> [--dry-run] | rollback | migrate [--dry-run|--rollback]",

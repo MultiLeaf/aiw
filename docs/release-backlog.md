@@ -79,3 +79,9 @@
 - [x] **V100-001** Raise `engines.node` to `>=20.19.0` and run CI across a Node 20 / 22 / 24 matrix.
 - [x] **V100-002** Freeze `.aiw/*.yml` schemas, `BlockingError` reason codes, and public exports (`plugin-sdk`, `orchestration`, `mcp` tools), and remove deprecated CLI aliases.
 - [x] **V100-003** Separate optional stack packs (NestJS, Prisma, Vite, Python, Go) into a curated remote registry.
+
+## Version 1.1.0 — Radical Ergonomics (Post-1.0.0)
+
+- [x] **V110-001** Add guided one-step `aiw setup` command chaining `install → scan → recommend → sync → optional MCP/hooks/semantic → doctor` in both interactive and `--yes` / `--dry-run` modes without manual fingerprint copy-paste.
+- [ ] **V110-002** Add `aiw next --run` (execute next step or prompt for human gate approval) and `aiw task start --auto` (automatic `light` vs `full` lane suggestion from repository/risk signals).
+- [ ] **V110-003** Add incremental lazy auto-refresh to MCP `aiw_semantic_query` so changed files are re-indexed automatically by content hash with graceful offline fallback.

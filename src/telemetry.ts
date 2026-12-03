@@ -125,6 +125,7 @@ export const TELEMETRY_COMMANDS: ReadonlySet<string> = new Set([
   "scan",
   "self-validate",
   "semantic",
+  "setup",
   "skills",
   "skip",
   "spec",
