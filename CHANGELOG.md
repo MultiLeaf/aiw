@@ -4,6 +4,30 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-03
+
+First stable major release of `@multileaf/ai-workflow`, freezing `.aiw/` file schemas, `BlockingError` reason codes, public package exports, and the MCP v2 tool/resource contract across Node.js 20, 22, and 24.
+
+### Added
+
+- **Node.js 20 / 22 / 24 CI matrix (`V100-001`, #59)**:
+  - Enabled a multi-version GitHub Actions CI matrix across Node.js `20`, `22`, and `24` (`fail-fast: false`) validating formatting, linting, typechecking, build, tests, friction benchmarks, policy gates, and package smoke checks on every release line.
+- **Frozen v1.0.0 public contracts & exports (`V100-002`, #60)**:
+  - Added `src/contracts.ts` (`V1_CONTRACT_VERSION`, `V1_SCHEMA_VERSIONS`, `V1_BLOCKING_REASON_CODES`, `V1_MCP_TOOLS`, `V1_MCP_RESOURCES`, `V1_PUBLIC_EXPORTS`, `verifyV1McpSurface`) and `docs/v1-contracts.md` documenting all SemVer stability guarantees.
+  - Exposed `@multileaf/ai-workflow/mcp` and `@multileaf/ai-workflow/contracts` subpath exports alongside `.`, `@multileaf/ai-workflow/plugin-sdk`, and `@multileaf/ai-workflow/orchestration`.
+- **Curated stack packs registry (`V100-003`, #61)**:
+  - Separated optional stack packs (**NestJS**, **Prisma**, **Vite**, **Python**, **Go**) from core `resources/package.yaml` into standalone `schema: 1` packages under `registry/packs/<stack>/package.yaml`, indexed by `registry/index.json` with verified SHA-256 checksums and HTTPS `remoteUrl` references.
+  - Extended `aiw registry` with `--stacks` filtering and HTTPS-validated `--remote[=url]` curated registry fetching (enforcing configured organization policies), and added `loadStackPackResources` / `loadAllStackPackResources` for seamless capability resolution in `aiw sync` and `aiw update`.
+
+### Changed
+
+- **Minimum Node.js version (`V100-001`, #59)**: Raised `engines.node` from `>=20.0.0` to `>=20.19.0` to align with ESLint 10 and modern ESM runtime requirements.
+- **Stack-agnostic core bundle (`V100-003`, #61)**: `loadBundledResources` now loads only core stack-agnostic workflow resources (`resources/package.yaml`), while stack recommendations carry explicit `pack: multileaf/pack-*` references.
+
+### Removed (Breaking Changes)
+
+- **Removed deprecated v0.x top-level CLI aliases (`V100-002`, #60)**: Removed the 13 legacy top-level commands deprecated in `v0.26.0` (`token-usage`, `task-usage`, `cost-report`, `usage-sidecar`, `context-bench`, `context-summary`, `context-quality`, `audit-package`, `verify-package`, `organization-policy`, `policy-check`, `parity`, `routing`). Invoking a removed alias now exits with code `1` and prints the exact canonical grouped command (see `docs/v1-contracts.md`).
+
 ## [0.26.0] - 2026-12-02
 
 ### Added
