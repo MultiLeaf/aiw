@@ -4,6 +4,25 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-02
+
+### Added
+
+- **Concurrent multi-workflow state keyed by Git branch & worktree (`V26-001`, #55)**:
+  - Added `src/workflow-scope.ts` (`branchToScopeKey`, `detectWorkflowScope`, `resolveWorkflowFiles`, `listWorkflowSessions`) reading `.git/HEAD` and linked Git worktree `gitdir:` pointers (used by `orchestrate --isolate`) with zero subprocess overhead.
+  - Stored per-branch sessions and approval ledgers under `.aiw/workflows/<scopeKey>/workflow.yml` and `approvals.yml` in Git repositories, while preserving backward compatibility with legacy `.aiw/workflow.yml` and non-Git workspaces.
+  - Added `aiw workflow list [--json]` to inspect all concurrent branch/worktree workflows, coordinated `LOCAL-###` ticket allocation across scopes, and protected active checkpoints from all branches in `aiw workflow prune`.
+- **Grouped CLI namespaces & soft deprecation notices (`V26-002`, #56)**:
+  - Consolidated fragmented top-level commands into four canonical namespaces: `aiw usage <record|import|report|tasks|cost|tokens>`, `aiw context [get|set|bench|summary|quality|digest]`, `aiw package <validate|resolve|audit|verify>`, and `aiw policy <init|check|approve>`.
+  - Added `DEPRECATED_COMMAND_ALIASES` and `CommandResult.deprecation` (emitted to `stderr` by the CLI binary without polluting stdout/JSON/YAML) for legacy aliases and unused island commands (`parity`, `routing`), scheduled for removal in `v1.0.0`.
+- **Renewed `aiw ui` dashboard powered by real domain parsers (`V26-003`, #57)**:
+  - Replaced manual regex parsers in `src/dashboard.ts` with real domain parsers (`parseManifest`, `parseProjectProfile`, `parseTraceabilityGraph`, `listWorkflowSessions`, `buildWorkflowSummary`, `summarizeUsageSidecar`, `summarizeTelemetryEvents`, `inspectHarnessHooks`, `inspectMcpConfig`, `parseSemanticIndex`).
+  - Added `src/dashboard-render.ts` with dedicated panels for Active & Concurrent Workflows, Usage & Tokens, Local Telemetry (latency & top blockers), and Integrations (hooks, MCP, semantic index v2).
+
+### Removed
+
+- Retired the 5 passive prose markdown hooks (`resources/hooks/*.md`) from `resources/package.yaml` and `src/recommendations.ts` so executable harness hooks (`aiw hooks install`) are the single source of truth (#56).
+
 ## [0.25.0] - 2026-12-02
 
 ### Added
