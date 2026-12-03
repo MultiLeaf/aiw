@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { join, resolve } from "node:path";
 import { resolveStageArtifact } from "../artifact-paths.js";
 import { resolveWorkflowFiles } from "../workflow-scope.js";
 import { BlockingError, describeBlockingReason } from "../blocking-reasons.js";
@@ -32,21 +32,6 @@ import {
 } from "../cost-attribution.js";
 import { digestFreshness, formatDigestLine } from "../digest.js";
 import { parseWorkflowSession, processStages } from "../human-approval.js";
-import {
-  defaultRoutingTable,
-  parseRoutingTable,
-  resolveRoute,
-  ROUTING_TABLE_PATH,
-  serializeResolvedRoute,
-  serializeRoutingTable,
-} from "../model-routing.js";
-import {
-  materializeParityTask,
-  parseParityTask,
-  runParitySuite,
-  serializeParitySuite,
-  TASK_ASSEMBLER,
-} from "../task-parity.js";
 import {
   parseTokenUsage,
   recordTokenUsage,
@@ -131,56 +116,6 @@ function handleContextBench({ args, root, aiw, fs }: CommandContext): CommandRes
     }
   }
   return { exitCode: 0, output: lines.join("\n") };
-}
-
-function handleParity({ args, root, aiw, fs }: CommandContext): CommandResult {
-  if (!fs.exists(join(aiw, "manifest.yml"))) return installationRequired();
-  const parsed = parseNamedOptions(args.slice(1), ["tasks"]);
-  if (!parsed) return { exitCode: 1, error: "Usage: aiw parity [--tasks=directory]" };
-  const tasksPath = parsed.tasks;
-  if (tasksPath && (isAbsolute(tasksPath) || tasksPath.split(/[\\/]/).includes("..")))
-    return {
-      exitCode: 1,
-      error: "Parity tasks directory must be a safe project-relative path.",
-    };
-  const tasksDirectory = tasksPath ? join(root, tasksPath) : join(aiw, "parity");
-  if (fs.pathType?.(tasksDirectory) !== "directory" || !fs.list)
-    return {
-      exitCode: 1,
-      error: `Parity tasks directory not found: ${relative(root, tasksDirectory).split(sep).join("/")}. Add YAML tasks (see docs/token-efficiency.md).`,
-    };
-  const taskFiles = (fs.list(tasksDirectory) ?? []).filter((name) => name.endsWith(".yml")).sort();
-  if (!taskFiles.length)
-    return {
-      exitCode: 1,
-      error: `No parity tasks found in ${relative(root, tasksDirectory).split(sep).join("/")}. Each task is one YAML file with schema, id, layers, critical_facts, and completion_markers.`,
-    };
-  const tasks = taskFiles.map((name) => {
-    const path = join(tasksDirectory, name);
-    try {
-      return materializeParityTask(parseParityTask(fs.read(path)), (source) => {
-        const absolute = join(root, source);
-        if (fs.pathType?.(absolute) !== "file") throw new Error("source is not a file");
-        return fs.read(absolute);
-      });
-    } catch (error) {
-      throw new Error(`${name}: ${(error as Error).message}`, { cause: error });
-    }
-  });
-  const suite = runParitySuite(tasks, TASK_ASSEMBLER);
-  const serialized = serializeParitySuite(suite);
-  if (suite.failed)
-    return {
-      exitCode: 1,
-      output: serialized.trimEnd(),
-      error: `Task parity failed for ${suite.failed} of ${suite.total} task(s): critical facts or completion markers were lost by the ${TASK_ASSEMBLER.name} assembler. Fix context assembly or move the facts to a retrieved layer; do not delete the expectations.`,
-    };
-  return {
-    exitCode: 0,
-    output:
-      serialized.trimEnd() +
-      `\nTask parity passed: every critical fact survived the ${TASK_ASSEMBLER.name} assembler.`,
-  };
 }
 
 async function handleContext(ctx: CommandContext): Promise<CommandResult> {
@@ -274,64 +209,6 @@ function handleContextSummary({ args, root, aiw, fs }: CommandContext): CommandR
   }
   fs.write(cachePath, serializeSummaryCache(createSummaryCache(context, summaryArg)));
   return { exitCode: 0, output: summaryArg };
-}
-
-function handleRouting({ args, aiw, fs }: CommandContext): CommandResult {
-  if (!fs.exists(join(aiw, "manifest.yml"))) return installationRequired();
-  const usage = "Usage: aiw routing init | show | resolve --category=name";
-  const action = args[1];
-  const routingPath = join(aiw, ROUTING_TABLE_PATH);
-  if (action === "init") {
-    if (fs.exists(routingPath))
-      return {
-        exitCode: 1,
-        error: `Routing table already exists: .aiw/${ROUTING_TABLE_PATH}. Edit it directly instead of re-initializing.`,
-      };
-    fs.write(
-      routingPath,
-      serializeRoutingTable(defaultRoutingTable()) +
-        "# Add one rule per task category (dot-separated kebab-case, e.g. scan.interpreter).\n" +
-        "# Name the evidence behind every rule — a benchmark, parity run, or ADR — before trusting it.\n" +
-        "# Routing is advisory: humans can always override the resolved model.\n",
-    );
-    return {
-      exitCode: 0,
-      output: `Routing table created: .aiw/${ROUTING_TABLE_PATH}. Add rules with named evidence, then resolve with \`aiw routing resolve --category=...\`.`,
-    };
-  }
-  if (action === "show") {
-    if (!fs.exists(routingPath))
-      return {
-        exitCode: 1,
-        error: `No routing table found. Run \`aiw routing init\` to create .aiw/${ROUTING_TABLE_PATH}.`,
-      };
-    return {
-      exitCode: 0,
-      output: serializeRoutingTable(parseRoutingTable(fs.read(routingPath))).trimEnd(),
-    };
-  }
-  if (action === "resolve") {
-    const category = args.find((arg) => arg.startsWith("--category="))?.slice(11);
-    if (!category) return { exitCode: 1, error: usage };
-    if (!fs.exists(routingPath))
-      return {
-        exitCode: 1,
-        error: `No routing table found. Run \`aiw routing init\` first.`,
-      };
-    let route;
-    try {
-      route = resolveRoute(parseRoutingTable(fs.read(routingPath)), category);
-    } catch (error) {
-      throw new Error(`Routing failed: ${(error as Error).message}`, { cause: error });
-    }
-    return {
-      exitCode: 0,
-      output:
-        serializeResolvedRoute(route) +
-        "\noverride: advisory only — a human may choose a different model at any time.",
-    };
-  }
-  return { exitCode: 1, error: usage };
 }
 
 function handleTaskUsage({ args, aiw, fs }: CommandContext): CommandResult {
@@ -665,15 +542,6 @@ function handleUsage(ctx: CommandContext): CommandResult {
 }
 
 export const contextUsageCommands: Record<string, CommandHandler> = {
-  "context-bench": handleContextBench,
-  parity: handleParity,
   context: handleContext,
-  "context-summary": handleContextSummary,
-  routing: handleRouting,
   usage: handleUsage,
-  "task-usage": handleTaskUsage,
-  "cost-report": handleCostReport,
-  "usage-sidecar": handleUsageSidecar,
-  "token-usage": handleTokenUsage,
-  "context-quality": handleContextQuality,
 };

@@ -623,12 +623,8 @@ export const packagesPolicyCommands: Record<string, CommandHandler> = {
   package: handlePackage,
   validate: handleValidate,
   resolve: handleResolve,
-  "audit-package": handleAuditPackage,
-  "organization-policy": handleOrganizationPolicy,
-  "policy-check": handlePolicyCheck,
   policy: handlePolicy,
   preset: handlePreset,
   update: handleUpdate,
   registry: handleRegistry,
-  "verify-package": handleVerifyPackage,
 };

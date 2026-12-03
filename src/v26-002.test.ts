@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { loadBundledResources } from "./bundled-resources.js";
 import { run } from "./cli.js";
 import { recommendCapabilities } from "./recommendations.js";
-import { DEPRECATED_COMMAND_ALIASES, HELP_OUTPUT } from "./workflow.js";
+import { HELP_OUTPUT, REMOVED_V0_ALIASES } from "./workflow.js";
 
 describe("V26-002 grouped CLI namespaces, soft deprecations, and passive hook retirement", () => {
   it("routes aiw usage <record|report|tasks|cost|tokens> without deprecation notices", async () => {
@@ -48,10 +48,10 @@ describe("V26-002 grouped CLI namespaces, soft deprecations, and passive hook re
       expect(tokens.output).toContain("Unified usage sidecar");
       expect(tokens.deprecation).toBeUndefined();
 
-      // Legacy aliases remain functional but attach a soft deprecation notice
+      // Legacy alias removed in v1.0.0 fails clearly with migration guidance
       const legacy = await run(["token-usage"], cwd);
-      expect(legacy.exitCode).toBe(0);
-      expect(legacy.deprecation).toContain("aiw usage tokens");
+      expect(legacy.exitCode).toBe(1);
+      expect(legacy.error).toContain("aiw usage tokens");
     } finally {
       await rm(cwd, { recursive: true, force: true });
     }
@@ -85,14 +85,14 @@ describe("V26-002 grouped CLI namespaces, soft deprecations, and passive hook re
       expect(digRes.exitCode).toBe(0);
       expect(digRes.output).toContain("No digests yet");
 
-      // Legacy island commands still work with soft deprecation notices
+      // Legacy island commands removed in v1.0.0 fail clearly with migration guidance
       const legacyQuality = await run(["context-quality"], cwd);
-      expect(legacyQuality.exitCode).toBe(0);
-      expect(legacyQuality.deprecation).toContain("aiw context quality");
+      expect(legacyQuality.exitCode).toBe(1);
+      expect(legacyQuality.error).toContain("aiw context quality");
 
       const legacyRouting = await run(["routing", "init"], cwd);
-      expect(legacyRouting.exitCode).toBe(0);
-      expect(legacyRouting.deprecation).toContain("v1.0.0");
+      expect(legacyRouting.exitCode).toBe(1);
+      expect(legacyRouting.error).toContain("v1.0.0");
     } finally {
       await rm(cwd, { recursive: true, force: true });
     }
@@ -153,11 +153,10 @@ describe("V26-002 grouped CLI namespaces, soft deprecations, and passive hook re
       expect(polCheck.output).toContain("Organization policy gate passed");
       expect(polCheck.deprecation).toBeUndefined();
 
-      // Legacy alias emits soft deprecation notice without breaking exit code/stdout
+      // Legacy alias removed in v1.0.0 fails clearly with replacement command
       const legacyCheck = await run(["policy-check", "--package=package.yaml"], cwd);
-      expect(legacyCheck.exitCode).toBe(0);
-      expect(legacyCheck.output).toContain("Organization policy gate passed");
-      expect(legacyCheck.deprecation).toContain("aiw policy check");
+      expect(legacyCheck.exitCode).toBe(1);
+      expect(legacyCheck.error).toContain("aiw policy check");
     } finally {
       await rm(cwd, { recursive: true, force: true });
     }
@@ -186,6 +185,6 @@ describe("V26-002 grouped CLI namespaces, soft deprecations, and passive hook re
     expect(HELP_OUTPUT).toContain("aiw usage <record|import|report|tasks|cost|tokens>");
     expect(HELP_OUTPUT).toContain("aiw package <validate|resolve|audit|verify>");
     expect(HELP_OUTPUT).toContain("aiw policy <init|check|approve>");
-    expect(Object.keys(DEPRECATED_COMMAND_ALIASES).length).toBeGreaterThanOrEqual(10);
+    expect(Object.keys(REMOVED_V0_ALIASES).length).toBeGreaterThanOrEqual(10);
   });
 });
