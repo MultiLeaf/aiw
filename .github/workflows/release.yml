@@ -1,35 +1,88 @@
 name: Release
 
+# Unified release workflow using npm OIDC Trusted Publishing (tokenless).
+# Keeping auto-tag and publish inside the same top-level `release.yml` workflow
+# guarantees GitHub issues the OIDC JWT for `release.yml` on both merges to `main`
+# (which create a new `v<version>` tag via API) and direct `v*.*.*` tag pushes.
+# Avoiding registry auth injection in `actions/setup-node` keeps `.npmrc` clean
+# so `npm publish --provenance` completes the OIDC token exchange directly.
+
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*.*.*"
-  workflow_call:
-    inputs:
-      tag:
-        description: "Tag to release, for example v0.11.0"
-        required: true
-        type: string
 
 permissions:
   contents: read
   id-token: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  publish:
-    environment: npm
+  tag:
+    if: github.repository == 'MultiLeaf/aiw' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    env:
-      TAG: ${{ inputs.tag || github.ref_name }}
+    permissions:
+      contents: write
+    outputs:
+      created: ${{ steps.tag.outputs.created }}
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-          ref: ${{ inputs.tag || github.ref }}
+      - name: Tag the merged version if it is not tagged yet
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(node -p 'require("./package.json").version')"
+          TAG="v${VERSION}"
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "${TAG} already exists; nothing to release."
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Creating ${TAG} at $GITHUB_SHA"
+          gh api --method POST repos/${GITHUB_REPOSITORY}/git/refs \
+            -f "ref=refs/tags/${TAG}" -f "sha=${GITHUB_SHA}"
+          echo "created=true" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: tag
+    if: |
+      !failure() && !cancelled() &&
+      github.repository == 'MultiLeaf/aiw' &&
+      (
+        (github.ref_type == 'tag' && startsWith(github.ref_name, 'v')) ||
+        (needs.tag.result == 'success' && needs.tag.outputs.created == 'true')
+      )
+    environment: npm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      tag: ${{ steps.tag-ref.outputs.tag }}
+    env:
+      TAG: ${{ needs.tag.outputs.tag || github.ref_name }}
+    steps:
+      - name: Resolve release tag
+        id: tag-ref
+        run: echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.tag.outputs.tag || github.ref }}
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
           cache: npm
       - run: npm install --global npm@11.5.1
       - run: git fetch origin main && git merge-base --is-ancestor HEAD origin/main
@@ -37,8 +90,6 @@ jobs:
       - run: npm run release:check
       - run: npm run release:publish-check -- --tag="$TAG"
       - run: npm publish --access public --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   github-release:
     needs: publish
@@ -46,12 +97,12 @@ jobs:
     permissions:
       contents: write
     env:
-      TAG: ${{ inputs.tag || github.ref_name }}
+      TAG: ${{ needs.publish.outputs.tag }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ needs.publish.outputs.tag }}
       - name: Create GitHub release from the changelog
         env:
           GH_TOKEN: ${{ github.token }}
