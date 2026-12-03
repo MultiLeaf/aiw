@@ -31,7 +31,7 @@ const CATALOG: Capability[] = [
     permissions: [],
     resources: local([
       { type: "skills", id: "brainstorming" },
-      { type: "rules", id: "language-policy" },
+      { type: "rules", id: "core-workflow-standards" },
       { type: "templates", id: "brainstorm" },
     ]),
     matches: (profile) =>
@@ -286,7 +286,7 @@ const CATALOG: Capability[] = [
     permissions: [],
     resources: local([
       { type: "agents", id: "typescript-engineer" },
-      { type: "rules", id: "quality-gates" },
+      { type: "rules", id: "core-workflow-standards" },
     ]),
     matches: (profile) =>
       profile.runtime.languages.includes("typescript")
@@ -320,7 +320,7 @@ const CATALOG: Capability[] = [
       { type: "skills", id: "prisma-data-access" },
       { type: "agents", id: "prisma-engineer" },
       { type: "rules", id: "data-access-policy" },
-      { type: "rules", id: "security-policy" },
+      { type: "rules", id: "security-and-dependencies" },
     ]),
     matches: (profile) =>
       profile.frameworks.includes("prisma")
@@ -392,7 +392,7 @@ const CATALOG: Capability[] = [
       { type: "skills", id: "vite-frontend" },
       { type: "agents", id: "frontend-engineer" },
       { type: "agents", id: "typescript-engineer" },
-      { type: "rules", id: "quality-gates" },
+      { type: "rules", id: "core-workflow-standards" },
       { type: "templates", id: "technical-design" },
     ]),
     matches: (profile) =>
@@ -409,7 +409,7 @@ const CATALOG: Capability[] = [
     resources: local([
       { type: "skills", id: "python-development" },
       { type: "agents", id: "python-engineer" },
-      { type: "rules", id: "quality-gates" },
+      { type: "rules", id: "core-workflow-standards" },
     ]),
     matches: (profile) =>
       profile.runtime.languages.includes("python")
@@ -425,7 +425,7 @@ const CATALOG: Capability[] = [
     resources: local([
       { type: "skills", id: "go-development" },
       { type: "agents", id: "go-engineer" },
-      { type: "rules", id: "quality-gates" },
+      { type: "rules", id: "core-workflow-standards" },
     ]),
     matches: (profile) =>
       profile.runtime.languages.includes("go")
@@ -440,8 +440,7 @@ const CATALOG: Capability[] = [
     permissions: [],
     resources: local([
       { type: "skills", id: "security-review" },
-      { type: "rules", id: "security-policy" },
-      { type: "rules", id: "dependency-policy" },
+      { type: "rules", id: "security-and-dependencies" },
       { type: "agents", id: "security-reviewer" },
       { type: "templates", id: "security-review" },
     ]),

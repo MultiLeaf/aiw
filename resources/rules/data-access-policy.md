@@ -1,3 +1,16 @@
+---
+description: Database schema, migration, transaction, and repository data-access guardrails.
+globs:
+  - "**/prisma/**"
+  - "**/*.prisma"
+  - "**/migrations/**"
+  - "**/repositories/**"
+  - "**/models/**"
+  - "**/*.sql"
+  - "**/db/**"
+alwaysApply: false
+---
+
 # Data Access Policy
 
 - Follow the repository's existing data-access and transaction boundaries.

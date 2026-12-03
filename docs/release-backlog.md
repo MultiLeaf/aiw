@@ -66,7 +66,7 @@
 
 - [x] **V25-001** Upgrade semantic index to `schema: 2` with Base64 `Float32Array` vectors, pre-normalized norms, `startLine`/`endLine`, chunk overlap, and `--path` / `--exclude-tests` filters.
 - [x] **V25-002** Upgrade `aiw mcp` with in-memory index caching (invalidated by file `mtimeMs`/`size`), `aiw_read_slice`, `aiw_stage_digest`, `aiw_gate_check`, `aiw_standards`, and MCP resources (`aiw://profile`, `aiw://workflow`, `aiw://standards`).
-- [ ] **V25-003** Add file-scoped `globs`/`paths` frontmatter rendering for Cursor, Claude Code, and Antigravity adapters and consolidate micro-rules (<200 B) into cohesive rule packs.
+- [x] **V25-003** Add file-scoped `globs`/`paths` frontmatter rendering for Cursor, Claude Code, and Antigravity adapters and consolidate micro-rules (<200 B) into cohesive rule packs.
 
 ## Phase 3 (`v0.26.0`) — Concurrency, CLI Consolidation & Renewed Dashboard
 

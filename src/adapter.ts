@@ -9,6 +9,14 @@ import { describeGeminiResource } from "./gemini-layout.js";
 import { describeAntigravityResource } from "./antigravity-layout.js";
 import { describeCopilotResource } from "./copilot-layout.js";
 import { describeUniversalResource } from "./universal-layout.js";
+export {
+  DEFAULT_RULE_METADATA,
+  parseRuleDocument,
+  renderResourceContentForTarget,
+  renderRuleForTarget,
+  type ParsedRuleDocument,
+  type RuleMetadata,
+} from "./rule-frontmatter.js";
 
 const TARGET_ALIASES: Readonly<Record<string, Target>> = {
   agy: "antigravity",

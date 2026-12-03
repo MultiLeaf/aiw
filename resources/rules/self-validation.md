@@ -1,3 +1,8 @@
+---
+description: Self-validation discipline requiring real CLI execution, generated file inspection, and full quality gates.
+alwaysApply: true
+---
+
 # Self-Validation Policy
 
 AI Workflow must validate every change against its own repository whenever the current capabilities support the task.

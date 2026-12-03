@@ -23,7 +23,7 @@ export type UpdatePlanInput = {
   /** Catalog contents by `type/id` (injected for tests; defaults to the bundled package). */
   bundle?: Map<string, { type: string; id: string; content: string }>;
   /** Personalizer for desired bytes (defaults to the raw catalog content). */
-  personalize?: (type: string, id: string, content: string) => string;
+  personalize?: (type: string, id: string, content: string, renderTarget?: Target) => string;
   /** Render path resolver per target (defaults to bundled path mapping). */
   renderPath?: (type: string, id: string, target: Target) => string;
 };
@@ -82,7 +82,12 @@ export function computeUpdatePlan(input: UpdatePlanInput): UpdatePlan {
       conflicts.push(file.path);
       continue;
     }
-    const desired = personalize(resource.type, resource.id, resource.content);
+    const desired = personalize(
+      resource.type,
+      resource.id,
+      resource.content,
+      (file.target as Target | undefined) ?? target,
+    );
     if (desired === bytes) unchanged += 1;
     else updated.push({ path: file.path, content: desired });
   }

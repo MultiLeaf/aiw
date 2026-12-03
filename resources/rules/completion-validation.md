@@ -1,3 +1,8 @@
+---
+description: Completion validation across unit, integration, adapter, E2E, docs, and isolated subagent checks.
+alwaysApply: true
+---
+
 # Completion Validation Policy
 
 A task is complete only when every affected layer has been validated.
