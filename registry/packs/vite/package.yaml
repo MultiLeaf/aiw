@@ -1,0 +1,29 @@
+schema: 1
+id: multileaf/pack-vite
+version: 1.0.0
+description: Optional Vite frontend workflow pack (build, test, and module bundling guidance).
+language: en
+provider: git
+source: https://github.com/MultiLeaf/aiw.git
+engines:
+  ai_workflow: ">=1.0.0"
+dependencies: []
+permissions: []
+policies: []
+provenance:
+  source: https://github.com/MultiLeaf/aiw.git#registry/packs/vite
+  checksum: sha256:pending
+targets: [codex, claude, cursor, gemini, antigravity, copilot, universal]
+resources:
+  skills:
+    - { id: vite-frontend, version: 1.0.0, path: skills/vite-frontend.md }
+  rules: []
+  agents: []
+  hooks: []
+  templates: []
+provides:
+  skills: [vite-frontend]
+  rules: []
+  agents: []
+  hooks: []
+  templates: []

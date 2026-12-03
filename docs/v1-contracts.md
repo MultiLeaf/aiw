@@ -56,3 +56,13 @@ Legacy top-level commands deprecated in `v0.26.0` are removed in `v1.0.0` and re
 | `aiw policy-check`        | `aiw policy check`                   |
 | `aiw parity`              | Removed (unused island module)       |
 | `aiw routing`             | Removed (unused island module)       |
+
+## 6. Curated Stack Packs Registry
+
+Core bundled resources (`resources/package.yaml`) are stack-agnostic in `v1.0.0`. Optional stack packs live as standalone `schema: 1` packages under `registry/packs/<stack>/package.yaml`, indexed by `registry/index.json` and discoverable via `aiw registry --stacks` or remotely over HTTPS via `aiw registry --remote`:
+
+- `multileaf/pack-nestjs` (`skills/nestjs-development`, `agents/nestjs-engineer`)
+- `multileaf/pack-prisma` (`skills/prisma-data-access`, `agents/prisma-engineer`, `rules/data-access-policy`)
+- `multileaf/pack-vite` (`skills/vite-frontend`)
+- `multileaf/pack-python` (`skills/python-development`, `agents/python-engineer`)
+- `multileaf/pack-go` (`skills/go-development`, `agents/go-engineer`)

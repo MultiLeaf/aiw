@@ -40,7 +40,13 @@ import {
   type PolicyRule,
 } from "../policy-gate.js";
 import { nodePackageSourceLoader, requiresExternalNetwork, resolveProvider } from "../providers.js";
-import { searchRegistry, serializeRegistry } from "../registry.js";
+import {
+  DEFAULT_CURATED_REGISTRY_URL,
+  fetchCuratedRemoteRegistry,
+  searchRegistry,
+  serializeRegistry,
+  validateRemoteRegistryUrl,
+} from "../registry.js";
 import {
   fetchPrivateRegistryClient,
   parsePrivateRegistries,
@@ -547,6 +553,8 @@ async function handleRegistry({
     };
   }
   const query = args.find((arg) => arg.startsWith("--search="))?.slice(9) ?? "";
+  const stacksOnly = args.includes("--stacks");
+  const remoteFlag = args.find((arg) => arg === "--remote" || arg.startsWith("--remote="));
   const privateName = args.find((arg) => arg.startsWith("--private="))?.slice(10);
   if (privateName) {
     const configurationPath = join(aiw, "registries.yml");
@@ -585,7 +593,25 @@ async function handleRegistry({
     packages.forEach((pkg) => assertKnownPermissions(pkg.permissions));
     return { exitCode: 0, output: serializeRegistry(packages) };
   }
-  return { exitCode: 0, output: serializeRegistry(searchRegistry(query)) };
+  if (remoteFlag) {
+    const remoteUrl = remoteFlag.startsWith("--remote=")
+      ? remoteFlag.slice(9)
+      : DEFAULT_CURATED_REGISTRY_URL;
+    validateRemoteRegistryUrl(remoteUrl);
+    if (fs.exists(join(aiw, "organization.yml")))
+      enforceConfiguredOrganizationPolicy(fs, aiw, {
+        provider: "git",
+        source: remoteUrl,
+        permissions: ["network:external"],
+      });
+    const index = await fetchCuratedRemoteRegistry(remoteUrl, services.curatedRegistryFetch);
+    index.packages.forEach((pkg) => assertKnownPermissions(pkg.permissions));
+    return {
+      exitCode: 0,
+      output: serializeRegistry(searchRegistry(query, { stacksOnly, packages: index.packages })),
+    };
+  }
+  return { exitCode: 0, output: serializeRegistry(searchRegistry(query, { stacksOnly })) };
 }
 
 function handleVerifyPackage({ args, root, fs }: CommandContext): CommandResult {

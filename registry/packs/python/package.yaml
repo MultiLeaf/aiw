@@ -1,0 +1,30 @@
+schema: 1
+id: multileaf/pack-python
+version: 1.0.0
+description: Optional Python workflow pack (typed Python development and pytest-first verification).
+language: en
+provider: git
+source: https://github.com/MultiLeaf/aiw.git
+engines:
+  ai_workflow: ">=1.0.0"
+dependencies: []
+permissions: []
+policies: []
+provenance:
+  source: https://github.com/MultiLeaf/aiw.git#registry/packs/python
+  checksum: sha256:pending
+targets: [codex, claude, cursor, gemini, antigravity, copilot, universal]
+resources:
+  skills:
+    - { id: python-development, version: 1.0.0, path: skills/python-development.md }
+  rules: []
+  agents:
+    - { id: python-engineer, version: 1.0.0, path: agents/python-engineer.md }
+  hooks: []
+  templates: []
+provides:
+  skills: [python-development]
+  rules: []
+  agents: [python-engineer]
+  hooks: []
+  templates: []
