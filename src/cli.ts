@@ -59,6 +59,7 @@ async function runWithTelemetry(
 }
 if (process.argv[1]?.endsWith("cli.js") || process.argv[1]?.endsWith("/aiw")) {
   const result = await run(process.argv.slice(2));
+  if (result.deprecation) console.error(result.deprecation);
   if (result.output) console.log(result.output);
   if (result.error) console.error(result.error);
   process.exitCode = result.exitCode;

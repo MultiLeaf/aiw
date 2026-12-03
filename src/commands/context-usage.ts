@@ -183,17 +183,35 @@ function handleParity({ args, root, aiw, fs }: CommandContext): CommandResult {
   };
 }
 
-function handleContext({ args, root, aiw, fs }: CommandContext): CommandResult {
-  const layer = args.find((arg) => arg.startsWith("--layer="))?.slice(8) as
+async function handleContext(ctx: CommandContext): Promise<CommandResult> {
+  const { args, root, aiw, fs } = ctx;
+  const sub = args[1];
+  if (sub === "bench") {
+    return handleContextBench({ ...ctx, args: ["context-bench", ...args.slice(2)] });
+  }
+  if (sub === "summary") {
+    return handleContextSummary({ ...ctx, args: ["context-summary", ...args.slice(2)] });
+  }
+  if (sub === "quality") {
+    return handleContextQuality({ ...ctx, args: ["context-quality", ...args.slice(2)] });
+  }
+  if (sub === "digest") {
+    if (!ctx.runSubcommand) {
+      return { exitCode: 1, error: "Subcommand dispatcher is unavailable." };
+    }
+    return ctx.runSubcommand(["digest", ...args.slice(2)]);
+  }
+  const effectiveArgs = sub === "get" || sub === "set" ? ["context", ...args.slice(2)] : args;
+  const layer = effectiveArgs.find((arg) => arg.startsWith("--layer="))?.slice(8) as
     ContextLayer | undefined;
-  const content = args.find((arg) => arg.startsWith("--content="))?.slice(10);
+  const content = effectiveArgs.find((arg) => arg.startsWith("--content="))?.slice(10);
   const store = readContextStore(root, fs);
   if (layer && CONTEXT_LAYERS.includes(layer) && content !== undefined) {
     writeContextLayer(root, fs, layer, content);
     return { exitCode: 0, output: `Context layer written: ${layer}` };
   }
   if (!layer && content === undefined) {
-    const delta = args.find((arg) => arg.startsWith("--delta-from="));
+    const delta = effectiveArgs.find((arg) => arg.startsWith("--delta-from="));
     if (delta) {
       const reusableLayers = [store.layers.project, store.layers.task].filter(Boolean).join("\n\n");
       return {
@@ -204,8 +222,10 @@ function handleContext({ args, root, aiw, fs }: CommandContext): CommandResult {
         ),
       };
     }
-    const output = args.includes("--task") ? retrieveTaskContext(store) : composeContext(store);
-    const stageArg = args.find((argument) => argument.startsWith("--stage="))?.slice(8);
+    const output = effectiveArgs.includes("--task")
+      ? retrieveTaskContext(store)
+      : composeContext(store);
+    const stageArg = effectiveArgs.find((argument) => argument.startsWith("--stage="))?.slice(8);
     const digestLines: string[] = [];
     if (fs.exists(resolveWorkflowFiles(aiw, fs).sessionPath)) {
       for (const stage of processStages(readWorkflowState(aiw, fs, false).ledger)) {
@@ -214,7 +234,7 @@ function handleContext({ args, root, aiw, fs }: CommandContext): CommandResult {
         if (freshness.state !== "missing") digestLines.push(formatDigestLine(freshness));
       }
     }
-    const budgetArg = args.find((argument) => argument.startsWith("--budget="))?.slice(9);
+    const budgetArg = effectiveArgs.find((argument) => argument.startsWith("--budget="))?.slice(9);
     if (stageArg) {
       const budget = Number(budgetArg ?? parseContextBudgets(aiw, fs)[stageArg]);
       if (Number.isFinite(budget) && budget > 0) {
@@ -238,7 +258,7 @@ function handleContext({ args, root, aiw, fs }: CommandContext): CommandResult {
   return {
     exitCode: 1,
     error:
-      "Usage: aiw context [--layer=project --content=text] | aiw context --stage=<name> [--budget=tokens]",
+      "Usage: aiw context [get|set|bench|summary|quality|digest] [--layer=project --content=text] [--stage=<name>] [--budget=tokens]",
   };
 }
 
@@ -624,12 +644,33 @@ function handleContextQuality({ root, aiw, fs }: CommandContext): CommandResult 
   return { exitCode: 0, output };
 }
 
+function handleUsage(ctx: CommandContext): CommandResult {
+  const action = ctx.args[1] ?? "report";
+  if (action === "record" || action === "report" || action === "import") {
+    return handleUsageSidecar({ ...ctx, args: ["usage-sidecar", action, ...ctx.args.slice(2)] });
+  }
+  if (action === "tasks") {
+    return handleTaskUsage({ ...ctx, args: ["task-usage", ...ctx.args.slice(2)] });
+  }
+  if (action === "cost") {
+    return handleCostReport({ ...ctx, args: ["cost-report", ...ctx.args.slice(2)] });
+  }
+  if (action === "tokens") {
+    return handleTokenUsage({ ...ctx, args: ["token-usage", ...ctx.args.slice(2)] });
+  }
+  return {
+    exitCode: 1,
+    error: "Usage: aiw usage <record|import|report|tasks|cost|tokens> [options]",
+  };
+}
+
 export const contextUsageCommands: Record<string, CommandHandler> = {
   "context-bench": handleContextBench,
   parity: handleParity,
   context: handleContext,
   "context-summary": handleContextSummary,
   routing: handleRouting,
+  usage: handleUsage,
   "task-usage": handleTaskUsage,
   "cost-report": handleCostReport,
   "usage-sidecar": handleUsageSidecar,

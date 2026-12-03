@@ -85,7 +85,8 @@ describe("AI Workflow CLI — packages, policy, and context", () => {
     const cwd = await project();
     await run(["install"], cwd);
     const recorded = await run(["token-usage", "--stage=scan", "--budget=100", "--used=75"], cwd);
-    expect(recorded).toEqual({ exitCode: 0, output: "Token usage recorded: scan (75/100)" });
+    expect(recorded).toMatchObject({ exitCode: 0, output: "Token usage recorded: scan (75/100)" });
+    expect(recorded.deprecation).toContain("aiw usage tokens");
     const report = await run(["token-usage"], cwd);
     expect(report.output).toContain("scan|100|75");
     expect(

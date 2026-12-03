@@ -36,6 +36,35 @@ const COMMAND_HANDLERS: Record<string, CommandHandler> = {
 
 export const REGISTERED_COMMANDS: readonly string[] = Object.keys(COMMAND_HANDLERS).sort();
 
+/**
+ * Legacy top-level commands kept as soft-deprecated aliases until v1.0.0.
+ * Maps each legacy command to its canonical grouped replacement (or retirement note).
+ */
+export const DEPRECATED_COMMAND_ALIASES: Readonly<Record<string, string>> = {
+  "token-usage": "aiw usage tokens",
+  "task-usage": "aiw usage tasks",
+  "cost-report": "aiw usage cost",
+  "usage-sidecar": "aiw usage <record|report|import>",
+  "context-bench": "aiw context bench",
+  "context-summary": "aiw context summary",
+  "context-quality": "aiw context quality",
+  "audit-package": "aiw package audit",
+  "verify-package": "aiw package verify",
+  "organization-policy": "aiw policy init",
+  "policy-check": "aiw policy check",
+  parity: "scheduled for removal in v1.0.0 (unused island module)",
+  routing: "scheduled for removal in v1.0.0 (unused island module)",
+};
+
+export function formatDeprecationNotice(command: string): string | undefined {
+  if (!Object.hasOwn(DEPRECATED_COMMAND_ALIASES, command)) return undefined;
+  const replacement = DEPRECATED_COMMAND_ALIASES[command];
+  if (replacement.startsWith("aiw ")) {
+    return `Deprecation notice: \`aiw ${command}\` is deprecated and will be removed in v1.0.0. Use \`${replacement}\` instead.`;
+  }
+  return `Deprecation notice: \`aiw ${command}\` is deprecated (${replacement}).`;
+}
+
 function readPackageVersion(): string {
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
     version?: string;
@@ -54,7 +83,7 @@ export const HELP_OUTPUT = [
   "",
   "SDD workflow & gates:",
   "  aiw next [--json]",
-  "  aiw workflow <start|status|summary|prune|complete|abandon> [--id=id] [--skip=s1,s2 --skip-reason=text] [--reason=text]",
+  "  aiw workflow <start|status|summary|list|prune|complete|abandon> [--id=id] [--skip=s1,s2 --skip-reason=text] [--reason=text]",
   "  aiw task <start|status|escalate|evidence> [--ticket=TEAM-123|--no-ticket] [--lane=light --lane-reason=text]",
   "  aiw brainstorm | prd | spec | adr | plan | pr | diagnosis | assess",
   "  aiw gate <stage> [--observe] [--triage] | approve <stage> | reject <stage> --reason=text | skip <stage> --reason=text",
@@ -68,22 +97,24 @@ export const HELP_OUTPUT = [
   "Packages, skills & policy:",
   "  aiw registry [--search=query] [--private=name] | registry configure --file=path [--replace]",
   "  aiw skills <search|inspect|install|check|update> [options]",
-  "  aiw validate [--package=path] | resolve --package=path | audit-package --package=path | verify-package --package=path --checksum=sha256",
-  "  aiw update [--dry-run] [--add=type/id,...] | update --package=path --target=target",
-  "  aiw organization-policy --file=path [--replace] | policy-check --package=path | policy approve --paths=...",
-  "  aiw preset --file=path [--replace]",
+  "  aiw package <validate|resolve|audit|verify> [--package=path] [--checksum=sha256]",
+  "  aiw validate [--package=path] | resolve --package=path | update [--dry-run] [--add=type/id,...]",
+  "  aiw policy <init|check|approve> [--file=path] [--package=path] [--paths=...] | preset --file=path [--replace]",
   "",
   "Evals & proposals:",
   "  aiw eval run --scenarios [--registry=dir] [--harness=id] [--filter=id] [--advisory]",
   "  aiw evaluate | proposals <list|show|approve|reject|suppress> | rules-candidates",
   "",
   "Context, usage & runtime:",
-  "  aiw context | context-summary | context-quality | context-bench | parity",
-  "  aiw routing | token-usage | task-usage | cost-report | usage-sidecar <record|report|import>",
+  "  aiw context [get|set|bench|summary|quality|digest] [--layer=name --content=text] [--stage=name]",
+  "  aiw usage <record|import|report|tasks|cost|tokens> [options]",
   "  aiw orchestrate --plan=path [--execute] [--runner=cli] [--timeout-ms=ms] [--isolate] [--cleanup] [--max-parallel=number] | orchestrate --from-plan [--out=path]",
   "  aiw ui [--port=number] | mcp [serve|config|install|status] [--target=target] [--dry-run]",
   "  aiw telemetry <status|show|summary|purge|enable|disable> | plugin <create|validate>",
   "  aiw heartbeat [--session=id] [--transcript=path] [--json] | hooks <install|status> [--target=harness]",
+  "",
+  "Deprecated aliases (removal in v1.0.0):",
+  "  audit-package, verify-package, organization-policy, policy-check, context-bench, context-summary, context-quality, token-usage, task-usage, cost-report, usage-sidecar, parity, routing",
 ].join("\n");
 
 export async function runCommand(
@@ -103,7 +134,7 @@ export async function runCommand(
       ? COMMAND_HANDLERS[command]
       : undefined;
     if (handler) {
-      return await handler({
+      const result = await handler({
         args,
         root,
         aiw,
@@ -111,6 +142,8 @@ export async function runCommand(
         services,
         runSubcommand: (subArgs) => runCommand(subArgs, root, fs, services),
       });
+      const deprecation = formatDeprecationNotice(command);
+      return deprecation && !result.deprecation ? { ...result, deprecation } : result;
     }
     return { exitCode: 0, output: HELP_OUTPUT };
   } catch (error) {
