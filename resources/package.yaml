@@ -44,6 +44,8 @@ resources:
     - { id: python-development, version: 0.1.0, path: skills/python-development.md }
     - { id: go-development, version: 0.1.0, path: skills/go-development.md }
   rules:
+    - { id: core-workflow-standards, version: 0.1.0, path: rules/core-workflow-standards.md }
+    - { id: security-and-dependencies, version: 0.1.0, path: rules/security-and-dependencies.md }
     - { id: language-policy, version: 0.1.0, path: rules/language-policy.md }
     - { id: tdd-policy, version: 0.1.0, path: rules/tdd-policy.md }
     - { id: architecture-policy, version: 0.1.0, path: rules/architecture-policy.md }
@@ -125,6 +127,8 @@ provides:
     ]
   rules:
     [
+      core-workflow-standards,
+      security-and-dependencies,
       language-policy,
       tdd-policy,
       architecture-policy,

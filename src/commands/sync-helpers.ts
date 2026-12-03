@@ -1,5 +1,10 @@
 import { join, relative, sep } from "node:path";
-import { describeResource, renderAiInitPath, renderResourcePath } from "../adapter.js";
+import {
+  describeResource,
+  renderAiInitPath,
+  renderResourceContentForTarget,
+  renderResourcePath,
+} from "../adapter.js";
 import { BlockingError, describeBlockingReason } from "../blocking-reasons.js";
 import { loadBundledResources } from "../bundled-resources.js";
 import { assertSafeProjectPath } from "../files.js";
@@ -59,13 +64,22 @@ export async function runBundledUpdate(
   const profile = /^status:\s*scanned$/m.test(fs.exists(profilePath) ? fs.read(profilePath) : "")
     ? parseProjectProfile(fs.read(profilePath))
     : await (services.profiler?.profile(root) ?? profileProject(root));
-  const personalize = (type: string, id: string, content: string): string =>
-    personalizeBundledResource(
-      type as "skills" | "rules" | "agents" | "hooks" | "templates",
+  const personalize = (
+    type: string,
+    id: string,
+    content: string,
+    renderTarget?: string,
+  ): string => {
+    const resourceType = type as "skills" | "rules" | "agents" | "hooks" | "templates";
+    const personalized = personalizeBundledResource(resourceType, id, content, profile);
+    if (!renderTarget) return personalized;
+    return renderResourceContentForTarget(
+      renderTarget as typeof target,
+      resourceType,
       id,
-      content,
-      profile,
+      personalized,
     );
+  };
   let plan;
   try {
     plan = computeUpdatePlan({ fs, root, aiw, target, add, personalize });
@@ -108,9 +122,15 @@ export async function runBundledUpdate(
     const type = resource.type as "skills" | "rules" | "agents" | "hooks" | "templates";
     const neutralPath = renderResourcePath("universal", type, resource.id);
     const targetPath = renderResourcePath(target, type, resource.id);
-    fs.write(join(root, neutralPath), resource.content);
+    const neutralContent = renderResourceContentForTarget(
+      "universal",
+      type,
+      resource.id,
+      resource.content,
+    );
+    fs.write(join(root, neutralPath), neutralContent);
     nextOwned.push(
-      createOwnedFile(neutralPath, resource.content, {
+      createOwnedFile(neutralPath, neutralContent, {
         kind: "neutral-resource",
         target: "universal",
         resourceType: type,
@@ -118,9 +138,15 @@ export async function runBundledUpdate(
       }),
     );
     if (targetPath !== neutralPath) {
-      fs.write(join(root, targetPath), resource.content);
+      const targetContent = renderResourceContentForTarget(
+        target,
+        type,
+        resource.id,
+        resource.content,
+      );
+      fs.write(join(root, targetPath), targetContent);
       nextOwned.push(
-        createOwnedFile(targetPath, resource.content, {
+        createOwnedFile(targetPath, targetContent, {
           kind: "target-resource",
           target,
           resourceType: type,
@@ -186,19 +212,22 @@ export function syncSelectedResources(
   ): void => {
     const neutralPath = join(root, renderResourcePath("universal", type, id));
     const targetPath = join(root, renderResourcePath(target, type, id));
-    addOwned(neutralPath, content, {
+    const neutralContent = renderResourceContentForTarget("universal", type, id, content);
+    addOwned(neutralPath, neutralContent, {
       kind: "neutral-resource",
       target: "universal",
       resourceType: type,
       resourceId: id,
     });
-    if (targetPath !== neutralPath)
-      addOwned(targetPath, content, {
+    if (targetPath !== neutralPath) {
+      const targetContent = renderResourceContentForTarget(target, type, id, content);
+      addOwned(targetPath, targetContent, {
         kind: "target-resource",
         target,
         resourceType: type,
         resourceId: id,
       });
+    }
   };
 
   const semanticRetrieval = semanticRetrievalAvailable(fs, aiw);
@@ -363,6 +392,8 @@ export function personalizeBundledResource(
   const contextual =
     (type === "rules" &&
       [
+        "core-workflow-standards",
+        "security-and-dependencies",
         "quality-gates",
         "tdd-policy",
         "dependency-policy",
