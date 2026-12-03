@@ -80,6 +80,15 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
           maximum: 50,
           description: "Maximum number of matches to return.",
         },
+        path: {
+          type: "string",
+          description:
+            "Optional project-relative path prefix or glob filter (e.g. `src/` or `src/**/*.ts`).",
+        },
+        excludeTests: {
+          type: "boolean",
+          description: "If true, exclude test/spec files from matches (default: false).",
+        },
       },
       required: ["query"],
       additionalProperties: false,
@@ -174,6 +183,9 @@ async function executeToolCall(
       }
       topK = Math.min(args.topK, 50);
     }
+    const pathFilter =
+      typeof args.path === "string" && args.path.trim().length > 0 ? args.path.trim() : undefined;
+    const excludeTests = args.excludeTests === true;
     const result = await executeSemanticQuery(
       {
         args: ["semantic", "query"],
@@ -189,6 +201,8 @@ async function executeToolCall(
         rerank,
         json: true,
         ...(topK !== undefined ? { topK } : {}),
+        ...(pathFilter !== undefined ? { pathFilter } : {}),
+        ...(excludeTests ? { excludeTests: true } : {}),
       },
       { allowLexicalFallbackWhenDisabled: true },
     );

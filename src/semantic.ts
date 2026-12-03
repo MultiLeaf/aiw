@@ -19,9 +19,15 @@ export type SemanticConfig = {
 export const DEFAULT_SEMANTIC_AVAILABILITY_TIMEOUT_MS = 5_000;
 export const DEFAULT_SEMANTIC_EMBED_TIMEOUT_MS = 30_000;
 
-export type SemanticIndexChunk = { file: string; text: string; vector: number[] };
+export type SemanticIndexChunk = {
+  file: string;
+  text: string;
+  vector: number[];
+  startLine?: number;
+  endLine?: number;
+};
 export type SemanticIndex = {
-  schema: 1;
+  schema: 1 | 2;
   model: string;
   chunkChars?: number;
   fileHashes?: Record<string, string>;
@@ -39,7 +45,13 @@ export type BuildSemanticIndexOptions = {
   existingIndex?: SemanticIndex;
   onStats?: (stats: SemanticIndexBuildStats) => void;
 };
-export type SemanticMatch = { file: string; score: number; excerpt: string };
+export type SemanticMatch = {
+  file: string;
+  score: number;
+  excerpt: string;
+  startLine?: number;
+  endLine?: number;
+};
 export type RerankedMatch = SemanticMatch & { rerankScore?: number };
 export type RerankOutcome = { matches: RerankedMatch[]; changedPositions: number };
 
@@ -277,6 +289,62 @@ export function createOllamaEmbeddingProvider(
   };
 }
 
+export type TextChunkWithLines = {
+  text: string;
+  startLine: number;
+  endLine: number;
+};
+
+export const DEFAULT_CHUNK_OVERLAP_LINES = 4;
+
+/**
+ * Split content into chunks bounded by `chunkChars`, tracking 1-based inclusive
+ * `startLine`/`endLine` and carrying up to `overlapLines` across boundaries so
+ * split functions/sections retain semantic context.
+ */
+export function chunkTextWithLines(
+  content: string,
+  chunkChars: number,
+  overlapLines = DEFAULT_CHUNK_OVERLAP_LINES,
+): TextChunkWithLines[] {
+  const lines = content.split("\n");
+  const chunks: TextChunkWithLines[] = [];
+  let startIdx = 0;
+  while (startIdx < lines.length) {
+    let endIdx = startIdx;
+    let length = 0;
+    while (endIdx < lines.length) {
+      const nextLen = lines[endIdx].length + 1;
+      if (length + nextLen > chunkChars && endIdx > startIdx) break;
+      length += nextLen;
+      endIdx += 1;
+    }
+    const slice = lines.slice(startIdx, endIdx);
+    const text = slice.join("\n");
+    if (text.trim().length > 0) {
+      chunks.push({
+        text,
+        startLine: startIdx + 1,
+        endLine: endIdx,
+      });
+    }
+    if (endIdx >= lines.length) break;
+    // Carry overlap lines without exceeding 25% of chunkChars and always advancing >= 1 line.
+    const maxOverlapChars = Math.floor(chunkChars * 0.25);
+    let overlapCount = 0;
+    let overlapChars = 0;
+    const maxOverlap = Math.min(overlapLines, endIdx - startIdx - 1);
+    while (overlapCount < maxOverlap) {
+      const candidateLine = lines[endIdx - 1 - overlapCount];
+      if (overlapChars + candidateLine.length + 1 > maxOverlapChars) break;
+      overlapChars += candidateLine.length + 1;
+      overlapCount += 1;
+    }
+    startIdx = endIdx - overlapCount;
+  }
+  return chunks;
+}
+
 export function chunkText(content: string, chunkChars: number): string[] {
   const lines = content.split("\n");
   const chunks: string[] = [];
@@ -293,6 +361,32 @@ export function chunkText(content: string, chunkChars: number): string[] {
   }
   if (current.length > 0 && current.join("").trim().length > 0) chunks.push(current.join("\n"));
   return chunks;
+}
+
+/** Normalize a vector to unit L2 length and quantize to Float32 precision. */
+export function normalizeVectorFloat32(vector: readonly number[] | undefined): number[] {
+  if (!vector || vector.length === 0) return [];
+  let normSq = 0;
+  for (let i = 0; i < vector.length; i += 1) normSq += vector[i] * vector[i];
+  const f32 = new Float32Array(vector.length);
+  if (normSq > 0) {
+    const invNorm = 1 / Math.sqrt(normSq);
+    for (let i = 0; i < vector.length; i += 1) f32[i] = vector[i] * invNorm;
+  }
+  return Array.from(f32);
+}
+
+export function encodeFloat32Base64(vector: readonly number[]): string {
+  const f32 = Float32Array.from(vector);
+  return Buffer.from(f32.buffer, f32.byteOffset, f32.byteLength).toString("base64");
+}
+
+export function decodeFloat32Base64(encoded: string): number[] {
+  const buf = Buffer.from(encoded, "base64");
+  if (buf.byteLength % 4 !== 0) throw new Error("Invalid Float32 base64 vector length");
+  const aligned = new Uint8Array(buf.byteLength);
+  aligned.set(buf);
+  return Array.from(new Float32Array(aligned.buffer));
 }
 
 export function cosineSimilarity(a: number[], b: number[]): number {
@@ -322,6 +416,7 @@ export async function buildSemanticIndex(
   const existing = options.existingIndex;
   const canReuse =
     existing !== undefined &&
+    existing.schema === 2 &&
     existing.model === config.model &&
     (existing.chunkChars === undefined || existing.chunkChars === config.chunkChars) &&
     existing.fileHashes !== undefined;
@@ -335,7 +430,7 @@ export async function buildSemanticIndex(
   }
 
   const reusedChunks: SemanticIndexChunk[] = [];
-  const pendingEntries: { file: string; text: string }[] = [];
+  const pendingEntries: { file: string; text: string; startLine: number; endLine: number }[] = [];
   const fileHashes: Record<string, string> = {};
   let reusedFiles = 0;
   let embeddedFiles = 0;
@@ -352,8 +447,15 @@ export async function buildSemanticIndex(
       reusedFiles += 1;
       continue;
     }
-    const chunks = chunkText(content, config.chunkChars);
-    for (const chunk of chunks) pendingEntries.push({ file, text: chunk });
+    const chunks = chunkTextWithLines(content, config.chunkChars);
+    for (const chunk of chunks) {
+      pendingEntries.push({
+        file,
+        text: chunk.text,
+        startLine: chunk.startLine,
+        endLine: chunk.endLine,
+      });
+    }
     if (chunks.length > 0) embeddedFiles += 1;
   }
 
@@ -362,8 +464,11 @@ export async function buildSemanticIndex(
       ? await provider.embed(pendingEntries.map((entry) => entry.text))
       : [];
   const embeddedChunks: SemanticIndexChunk[] = pendingEntries.map((entry, index) => ({
-    ...entry,
-    vector: vectors[index],
+    file: entry.file,
+    text: entry.text,
+    startLine: entry.startLine,
+    endLine: entry.endLine,
+    vector: normalizeVectorFloat32(vectors[index]),
   }));
   const allChunks = [...reusedChunks, ...embeddedChunks];
   options.onStats?.({
@@ -375,7 +480,7 @@ export async function buildSemanticIndex(
     embeddedFiles,
   });
   return {
-    schema: 1,
+    schema: 2,
     model: config.model,
     chunkChars: config.chunkChars,
     fileHashes,
@@ -384,12 +489,35 @@ export async function buildSemanticIndex(
 }
 
 export function serializeSemanticIndex(index: SemanticIndex): string {
-  return JSON.stringify(index);
+  if (index.schema === 1) return JSON.stringify(index);
+  return JSON.stringify({
+    schema: 2,
+    model: index.model,
+    ...(index.chunkChars !== undefined ? { chunkChars: index.chunkChars } : {}),
+    ...(index.fileHashes !== undefined ? { fileHashes: index.fileHashes } : {}),
+    chunks: index.chunks.map((chunk) => ({
+      file: chunk.file,
+      text: chunk.text,
+      ...(chunk.startLine !== undefined ? { startLine: chunk.startLine } : {}),
+      ...(chunk.endLine !== undefined ? { endLine: chunk.endLine } : {}),
+      vectorB64: encodeFloat32Base64(chunk.vector),
+    })),
+  });
 }
 
 export function parseSemanticIndex(text: string): SemanticIndex {
-  const parsed = JSON.parse(text) as SemanticIndex;
-  if (parsed.schema !== 1 || typeof parsed.model !== "string" || !Array.isArray(parsed.chunks))
+  const parsed = JSON.parse(text) as {
+    schema?: unknown;
+    model?: unknown;
+    chunkChars?: unknown;
+    fileHashes?: unknown;
+    chunks?: unknown;
+  };
+  if (
+    (parsed.schema !== 1 && parsed.schema !== 2) ||
+    typeof parsed.model !== "string" ||
+    !Array.isArray(parsed.chunks)
+  )
     throw new Error("Invalid semantic index");
   if (
     parsed.chunkChars !== undefined &&
@@ -401,19 +529,54 @@ export function parseSemanticIndex(text: string): SemanticIndex {
     (typeof parsed.fileHashes !== "object" ||
       parsed.fileHashes === null ||
       Array.isArray(parsed.fileHashes) ||
-      Object.values(parsed.fileHashes).some((value) => typeof value !== "string"))
+      Object.values(parsed.fileHashes as Record<string, unknown>).some(
+        (value) => typeof value !== "string",
+      ))
   )
     throw new Error("Invalid semantic index fileHashes");
-  for (const chunk of parsed.chunks) {
-    if (
-      typeof chunk.file !== "string" ||
-      typeof chunk.text !== "string" ||
-      !Array.isArray(chunk.vector) ||
-      chunk.vector.some((value) => typeof value !== "number")
-    )
+
+  const chunks: SemanticIndexChunk[] = [];
+  for (const raw of parsed.chunks) {
+    if (!raw || typeof raw !== "object") throw new Error("Invalid semantic index chunk");
+    const chunk = raw as Record<string, unknown>;
+    if (typeof chunk.file !== "string" || typeof chunk.text !== "string")
       throw new Error("Invalid semantic index chunk");
+    let vector: number[];
+    if (parsed.schema === 2 && typeof chunk.vectorB64 === "string") {
+      vector = decodeFloat32Base64(chunk.vectorB64);
+    } else if (
+      Array.isArray(chunk.vector) &&
+      chunk.vector.every((value) => typeof value === "number")
+    ) {
+      vector = chunk.vector as number[];
+    } else {
+      throw new Error("Invalid semantic index chunk");
+    }
+    const startLine =
+      typeof chunk.startLine === "number" && Number.isInteger(chunk.startLine)
+        ? chunk.startLine
+        : undefined;
+    const endLine =
+      typeof chunk.endLine === "number" && Number.isInteger(chunk.endLine)
+        ? chunk.endLine
+        : undefined;
+    chunks.push({
+      file: chunk.file,
+      text: chunk.text,
+      ...(startLine !== undefined ? { startLine } : {}),
+      ...(endLine !== undefined ? { endLine } : {}),
+      vector,
+    });
   }
-  return parsed;
+  return {
+    schema: parsed.schema,
+    model: parsed.model,
+    ...(parsed.chunkChars !== undefined ? { chunkChars: parsed.chunkChars as number } : {}),
+    ...(parsed.fileHashes !== undefined
+      ? { fileHashes: parsed.fileHashes as Record<string, string> }
+      : {}),
+    chunks,
+  };
 }
 
 export async function querySemanticIndex(
@@ -427,13 +590,27 @@ export async function querySemanticIndex(
       `Semantic index was built with ${index.model} but the active semantic model is ${config.model}`,
     );
   if (index.chunks.length === 0) return [];
-  const [vector] = await provider.embed([query]);
+  const [rawVector] = await provider.embed([query]);
+  const useFastDot = index.schema === 2;
+  const queryVec = useFastDot ? normalizeVectorFloat32(rawVector) : rawVector;
   return index.chunks
-    .map((chunk) => ({
-      file: chunk.file,
-      score: cosineSimilarity(vector, chunk.vector),
-      excerpt: chunk.text.split("\n").slice(0, 3).join("\n").slice(0, 200),
-    }))
+    .map((chunk) => {
+      let score = 0;
+      if (useFastDot) {
+        for (let i = 0; i < queryVec.length && i < chunk.vector.length; i += 1) {
+          score += queryVec[i] * chunk.vector[i];
+        }
+      } else {
+        score = cosineSimilarity(queryVec, chunk.vector);
+      }
+      return {
+        file: chunk.file,
+        ...(chunk.startLine !== undefined ? { startLine: chunk.startLine } : {}),
+        ...(chunk.endLine !== undefined ? { endLine: chunk.endLine } : {}),
+        score,
+        excerpt: chunk.text.split("\n").slice(0, 3).join("\n").slice(0, 200),
+      };
+    })
     .sort((a, b) => b.score - a.score)
     .slice(0, config.topK);
 }
@@ -577,22 +754,26 @@ export interface SemanticQueryArgs {
   mode: SemanticQueryMode;
   json: boolean;
   topK?: number;
+  pathFilter?: string;
+  excludeTests?: boolean;
 }
 
 /**
  * Parse arguments after `aiw semantic query`:
  * supports positional query terms (`aiw semantic query auth session`),
  * named `--text=<query>`, `--mode=hybrid|vector|lexical`, `--top-k=<N>`,
- * `--rerank`, `--refresh`, and `--json`.
+ * `--path=<prefix-or-glob>`, `--exclude-tests`, `--rerank`, `--refresh`, and `--json`.
  */
 export function parseSemanticQueryArgs(rawArgs: string[]): SemanticQueryArgs | undefined {
   let textFromFlag: string | undefined;
   let rerank = false;
   let refresh = false;
   let json = false;
+  let excludeTests = false;
   let mode: SemanticQueryMode = "hybrid";
   let modeSeen = false;
   let topK: number | undefined;
+  let pathFilter: string | undefined;
   const positional: string[] = [];
   for (const arg of rawArgs) {
     if (arg === "--rerank") {
@@ -605,6 +786,17 @@ export function parseSemanticQueryArgs(rawArgs: string[]): SemanticQueryArgs | u
     }
     if (arg === "--json") {
       json = true;
+      continue;
+    }
+    if (arg === "--exclude-tests") {
+      excludeTests = true;
+      continue;
+    }
+    if (arg.startsWith("--path=")) {
+      if (pathFilter !== undefined) return undefined;
+      const value = arg.slice("--path=".length).trim();
+      if (!value) return undefined;
+      pathFilter = value;
       continue;
     }
     if (arg.startsWith("--mode=")) {
@@ -642,6 +834,8 @@ export function parseSemanticQueryArgs(rawArgs: string[]): SemanticQueryArgs | u
     mode,
     json,
     ...(topK !== undefined ? { topK } : {}),
+    ...(pathFilter !== undefined ? { pathFilter } : {}),
+    ...(excludeTests ? { excludeTests } : {}),
   };
 }
 
