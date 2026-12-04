@@ -4,6 +4,42 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-04
+
+Modular domain architecture, lean harness-first documentation, rich telemetry & token analytics in `aiw ui`, reproducible embedding & decision model benchmarks, CLI-first MCP defaults, and role-based agents compiled per harness adapter.
+
+### Added
+
+- **Modular documentation guides & lean README (`V140-001`, #80)**:
+  - Slimmed `README.md` (483 → 62 lines) around the harness-first daily workflow and quickstart, splitting deep guides into `docs/quickstart.md`, `docs/sdd-workflow.md`, and `docs/local-ui-and-mcp.md`.
+  - Refreshed technical docs to match `v1.3+` commands and the modular `src/` layout, fixed 18 broken relative links in `docs/backlog.md`, and expanded `src/sdd/command-evidence.test.ts` across the new guides.
+- **Rich local telemetry & multi-tier usage analytics in `aiw ui` (`V140-002`, #81)**:
+  - Extracted `src/ui/dashboard-analytics.ts` (zero inline JavaScript, strict `default-src 'none'` CSP) with a 4-card telemetry KPI strip, split success/failure command volume bars (`avgMs`/`maxMs`), friction hotspots, top blocking reasons, target breakdown (`byTarget`), collapsible recent events table, `GET /api/telemetry`, and CSRF-protected `POST /telemetry/toggle` + `POST /telemetry/purge`.
+  - Upgraded the Usage & Tokens panel with a 4-tier stacked billing breakdown (`cache-read`, `fresh-input`, `cache-write`, `output`) and proportional breakdowns by model, harness/provider, and workflow/command (`byCommand`, `byWorkflow`).
+- **Reproducible embedding & decision model benchmarks (`V140-003`, #82)**:
+  - Added `src/models/model-benchmark.ts`, `aiw semantic bench [--live] [--top-k=N] [--json]`, `aiw decision bench [--live] [--json]`, and `npm run bench:models`.
+  - Captured real `measured` token usage from Ollama `/api/embed` (`prompt_eval_count`), OpenAI `/v1/embeddings` (`usage.prompt_tokens`), and `/v1/chat/completions` (`usage`), comparing `full-read`, `lexical-bm25`, and `hybrid-rrf` retrieval plus incremental re-index savings and SDD decision frontier-token impact.
+  - Added `aiw context bench --with-mcp` and `measureMcpToolOverhead()` to quantify MCP standing schema token cost vs CLI-first (`0` standing tokens/turn).
+- **Role-based agent compiler & active SDD stage integration (`V140-004`, #83)**:
+  - Added `src/adapters/agent-compiler.ts` wired into `renderResourceContentForTarget` so all 10 bundled neutral role agents (`resources/agents/*.md`) compile into native harness formats across all 7 targets (Claude Code subagents with `tools`, `disallowedTools` for `read-only` roles, and `model`; GitHub Copilot custom agents; Gemini CLI `kind: local` agents; portable Role Contracts for Codex, Cursor, and Antigravity).
+  - Added `src/sdd/stage-roles.ts` mapping all 12 SDD stages to primary/supporting role agents, surfaced in `aiw next`, `aiw workflow summary`, `aiw ui`, `ai-init`, and inferred automatically per `TASK-###` in `aiw orchestrate --from-plan` (`role:` field, backward-compatible with 4-line schema-1 plans).
+
+### Changed
+
+- **Modular domain architecture & test separation (#75, #76, #77, #78, #79)**:
+  - Reorganized `src/` into explicit layers (`src/core/`, domain directories `adapters/`, `context/`, `eval/`, `intelligence/`, `models/`, `observability/`, `orchestration/`, `packages/`, `sdd/`, and delivery layers `commands/`, `mcp/`, `ui/`) with architectural boundary enforcement in `src/architecture.test.ts` and thin v1.x SemVer compatibility shims (`src/mcp.ts`, `src/orchestration.ts`, `src/plugin-sdk.ts`).
+  - Separated unit tests (`src/**/*.test.ts`, `npm run test:unit`) from integration suites (`tests/integration/<area>/*.integration.test.ts`, `npm run test:integration`) and split oversized >700 LOC modules into focused files.
+- **CLI-first default in `aiw setup` & token process optimizations (`V140-003`, #82)**:
+  - `aiw setup` now defaults to CLI-first (`0` standing tokens/turn); MCP is opt-in via `--with-mcp` or `[y/N]` interactively, and concise `MCP_TOOLS` descriptions reduce standing MCP schema overhead by ~24.7% (~1,209 → ~911 est. tokens/turn) while keeping v1.x schemas frozen.
+  - Bounded oversized `buildEvidenceTriageRequest` payloads (12,000 chars preserving head + tail), deduplicated shared context in recommendation/rerank decision prompts, parsed `semantic/index.json` once in `semantic judge-context`, capped `.aiw/heartbeats.yml` to 50 recent sessions + 3 newest checkpoints per session with active-workflow recovery pointers, and displayed estimated token savings in `aiw digest`.
+
+### Fixed
+
+- **Telemetry capture accuracy (`V140-002`, #81)**:
+  - Captured allowlisted `reason_code` values from `--json` blocking responses as well as `[reason: ...]` error text.
+  - Tracked `unrecordedOutcome` separately when `--outcomes=exclude` is configured instead of inflating `success` / `successRate`.
+  - Skipped recording a self-event on `aiw telemetry purge` so the local buffer cleanly empties to `0`.
+
 ## [1.3.0] - 2026-12-03
 
 Teams & interactive UX release: interactive local `aiw ui` dashboard with CSRF-protected gate approvals, artifact inspection, and live sync diff review, plus turnkey `aiw ci init` GitHub Actions scaffolding.
