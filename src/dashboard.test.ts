@@ -190,4 +190,161 @@ describe("dashboard", () => {
       "aiw install",
     );
   });
+
+  it("enforces session CSRF tokens, same-origin checks, and strict CSP on interactive endpoints", async () => {
+    const fs = memoryFileSystem({
+      "/project/.aiw/manifest.yml": "schema: 1\nproject:\n  name: demo\ntarget:\n  active: codex\n",
+    });
+    const execute = vi.fn(async () => ({ exitCode: 0, output: "ok" }));
+    const dashboard = await startDashboard("/project", fs, execute);
+    try {
+      expect(dashboard.csrfToken).toMatch(/^[a-f0-9]{64}$/);
+
+      const page = await fetch(dashboard.url);
+      expect(page.status).toBe(200);
+      expect(page.headers.get("content-security-policy")).toContain("default-src 'none'");
+      expect(page.headers.get("content-security-policy")).not.toContain("script-src");
+      const html = await page.text();
+      expect(html).toContain('action="/sync/preview"');
+      expect(html).toContain(`name="csrf" value="${dashboard.csrfToken}"`);
+
+      const missingCsrf = await fetch(`${dashboard.url}/workflow/approve`, {
+        method: "POST",
+        headers: {
+          Origin: dashboard.url,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: "stage=specification",
+        redirect: "manual",
+      });
+      expect(missingCsrf.status).toBe(400);
+
+      const wrongCsrf = await fetch(`${dashboard.url}/workflow/approve`, {
+        method: "POST",
+        headers: {
+          Origin: dashboard.url,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ csrf: "0".repeat(64), stage: "specification" }),
+        redirect: "manual",
+      });
+      expect(wrongCsrf.status).toBe(403);
+      expect(await wrongCsrf.text()).toContain("session token is invalid");
+
+      const crossOrigin = await fetch(`${dashboard.url}/sync/preview`, {
+        method: "POST",
+        headers: {
+          Origin: "https://evil.example",
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ csrf: dashboard.csrfToken }),
+        redirect: "manual",
+      });
+      expect(crossOrigin.status).toBe(400);
+
+      const invalidStage = await fetch(`${dashboard.url}/workflow/gate`, {
+        method: "POST",
+        headers: {
+          Origin: dashboard.url,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ csrf: dashboard.csrfToken, stage: "not-a-stage" }),
+        redirect: "manual",
+      });
+      expect(invalidStage.status).toBe(400);
+
+      const emptyReason = await fetch(`${dashboard.url}/workflow/reject`, {
+        method: "POST",
+        headers: {
+          Origin: dashboard.url,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({
+          csrf: dashboard.csrfToken,
+          stage: "specification",
+          reason: "   ",
+        }),
+        redirect: "manual",
+      });
+      expect(emptyReason.status).toBe(400);
+
+      const multilineReason = await fetch(`${dashboard.url}/workflow/reject`, {
+        method: "POST",
+        headers: {
+          Origin: dashboard.url,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({
+          csrf: dashboard.csrfToken,
+          stage: "specification",
+          reason: "line1\nline2",
+        }),
+        redirect: "manual",
+      });
+      expect(multilineReason.status).toBe(400);
+
+      expect(execute).not.toHaveBeenCalled();
+    } finally {
+      await dashboard.close();
+    }
+  });
+
+  it("escapes artifact previews and sync conflict paths safely in HTML", () => {
+    const html = renderDashboard(
+      {
+        project: "safe-ui",
+        target: "codex",
+        facts: [],
+        recommendations: [],
+        traceability: [],
+        workflow: {
+          workflowId: "wf-1",
+          status: "active",
+          process: "feature",
+          lane: "full",
+          escalatedFromLight: false,
+          resolvedStages: 0,
+          totalStages: 1,
+          historicalCheckpoints: 0,
+          nextAction: "Approve specification",
+          stages: [
+            {
+              stage: "specification",
+              status: "pending-human",
+              qualityGate: "passed",
+              artifactPath: ".aiw/generated/specs/wf-1/specification.md",
+              artifactState: "present",
+            },
+          ],
+          artifacts: {
+            specification: {
+              path: ".aiw/generated/specs/wf-1/specification.md",
+              preview: "<img src=x onerror=alert(1)>",
+              truncated: false,
+              bytes: 27,
+            },
+          },
+        },
+      },
+      "",
+      {
+        csrfToken: "a".repeat(64),
+        syncPreview: {
+          target: "codex",
+          fingerprint: `sha256-${"b".repeat(64)}`,
+          selected: ["tdd-development"],
+          changes: [],
+          preservedCount: 1,
+          conflicts: ["<script>alert(2)</script>"],
+          externalPending: [],
+          generatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      },
+    );
+    expect(html).not.toContain("<img src=x onerror=alert(1)>");
+    expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;");
+    expect(html).not.toContain("<script>alert(2)</script>");
+    expect(html).toContain("&lt;script&gt;alert(2)&lt;/script&gt;");
+    expect(html).not.toContain("Apply sync plan");
+  });
 });

@@ -230,4 +230,42 @@ describe("decision-model recommendation ranking", () => {
     expect(output).toContain(`decision_confidence: 0.6`);
     expect(output.match(/decision_relevance/g)).toHaveLength(1);
   });
+
+  it("recommends adversarial-review, pr-readiness, and documentation-maintenance capabilities", () => {
+    const ciProfile: ProjectProfile = {
+      runtime: { languages: ["typescript"] },
+      frameworks: [],
+      packageManager: "npm",
+      quality: {},
+      testing: { name: "vitest", command: "vitest run" },
+      ci: ["github-actions"],
+      workspaces: [],
+      facts: [],
+    };
+    const recs = recommendCapabilities(ciProfile);
+    const byId = new Map(recs.map((item) => [item.id, item]));
+
+    expect(byId.get("adversarial-review")?.resources.map((r) => `${r.type}/${r.id}`)).toEqual([
+      "skills/review-judge-a",
+      "skills/review-judge-b",
+      "skills/review-refuter",
+    ]);
+    expect(byId.get("pr-readiness")?.resources.map((r) => `${r.type}/${r.id}`)).toEqual([
+      "skills/pr-submission",
+      "templates/pr-readiness",
+    ]);
+    expect(
+      byId.get("documentation-maintenance")?.resources.map((r) => `${r.type}/${r.id}`),
+    ).toEqual([
+      "skills/documentation-maintenance",
+      "rules/documentation-policy",
+      "agents/documentation-writer",
+    ]);
+    expect(byId.get("code-review")?.resources.map((r) => `${r.type}/${r.id}`)).toContain(
+      "templates/code-review",
+    );
+    expect(byId.get("verification")?.resources.map((r) => `${r.type}/${r.id}`)).toContain(
+      "templates/implementation-evidence",
+    );
+  });
 });
