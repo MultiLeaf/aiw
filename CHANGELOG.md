@@ -4,6 +4,25 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-03
+
+Remote stack pack ecosystem, native GitHub issue & PR bridge, and refreshed `v1.1+` onboarding documentation.
+
+### Added
+
+- **Remote & local stack pack manager (`V120-001`, #68)**:
+  - Added `src/pack-manager.ts` and `aiw pack <list|install|update|remove> [stack|pack-id] [--remote[=url]] [--allow=network:external] [--json]`.
+  - Downloads curated stack packs over HTTPS with strict origin/path confinement, organization policy enforcement, SHA-256 manifest verification, local caching under `.aiw/packs/<slug>/`, and snapshot integrity pinning in `.aiw/lock.yml`.
+  - Added `loadInstalledProjectPacks` wired into `aiw sync` and `aiw update --add=...` so newly published remote stack packs (not bundled in the npm tarball) render across all 7 targets immediately.
+- **Native GitHub issue & PR bridge (`V120-002`, #69)**:
+  - Added `src/github-bridge.ts` (injectable `GitHubBridgeClient` defaulting to `gh` CLI via `execFileSync` with zero shell interpolation) and `composeWorkflowPrSummary`.
+  - Added `aiw task start --issue=<N>` importing issue title, labels, URL, state, and body into ticket `GH-<N>`, saving a local snapshot at `.aiw/generated/artifacts/<workflowId>/github-issue-<N>.md`, and feeding title + labels into `--auto` lane classification.
+  - Added `aiw pr --open [--base=branch] [--draft] [--dry-run] [--title=...]` to create or update the GitHub PR with risk assessment, traceability counts, SDD stage table, verification evidence, and `Closes #<N>`.
+
+### Changed
+
+- **Refreshed `README.md` (`V120-003`, #70)**: Updated quickstart and workflow docs to lead with one-step `aiw setup`, `aiw task start --auto` / `--issue=<N>`, `aiw next --run`, `aiw pr --open`, MCP v2 auto-refresh, curated stack packs, and canonical v1 grouped CLI namespaces (removing stale v0.x examples).
+
 ## [1.1.0] - 2026-12-03
 
 Radical ergonomics release for the `1.x` line: single-step guided onboarding, executable `aiw next --run` with automatic lane classification, and lazy incremental semantic auto-refresh in MCP.

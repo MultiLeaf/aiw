@@ -1,6 +1,6 @@
 {
   "name": "@multileaf/ai-workflow",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Portable spec-driven development workflow for AI coding agents",
   "license": "MIT",
   "repository": {
