@@ -2,11 +2,11 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadBundledResources, loadStackPackResources } from "./bundled-resources.js";
+import { loadBundledResources, loadStackPackResources } from "./packages/bundled-resources.js";
 import { nodeFileSystem } from "./files.js";
 import { CLAUDE_HOOK_COMMAND, inspectHarnessHooks } from "./adapters/hook-installer.js";
-import type { ProjectProfile } from "./profile.js";
-import { recommendCapabilities } from "./recommendations.js";
+import type { ProjectProfile } from "./intelligence/profile.js";
+import { recommendCapabilities } from "./intelligence/recommendations.js";
 import { TARGETS } from "./types.js";
 import { runCommand } from "./workflow.js";
 

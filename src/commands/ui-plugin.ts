@@ -3,7 +3,7 @@ import {
   createPluginScaffold,
   validatePluginDirectory,
   writePluginScaffold,
-} from "../plugin-sdk.js";
+} from "../packages/plugin-sdk.js";
 import type { CommandResult } from "../types.js";
 import { installationRequired, parseNamedOptions } from "./shared.js";
 import type { CommandContext } from "./types.js";

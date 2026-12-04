@@ -5,8 +5,8 @@ import {
   serializeTaskUsage,
   summarizeTaskUsage,
 } from "./cost-attribution.js";
-import { parseTraceabilityGraph, serializeTraceabilityGraph } from "../traceability.js";
-import type { TraceabilityGraph } from "../traceability.js";
+import { parseTraceabilityGraph, serializeTraceabilityGraph } from "../sdd/traceability.js";
+import type { TraceabilityGraph } from "../sdd/traceability.js";
 import type { UsageSidecarEntry } from "./usage-sidecar.js";
 
 const entry = (over: Partial<UsageSidecarEntry>): UsageSidecarEntry => ({

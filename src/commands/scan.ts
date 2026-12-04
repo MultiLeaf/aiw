@@ -1,7 +1,7 @@
 import { join } from "node:path";
-import { applyOverrides } from "../confirmation.js";
+import { applyOverrides } from "../intelligence/confirmation.js";
 import { debugLog } from "../debug.js";
-import { mergeFacts } from "../intelligence.js";
+import { mergeFacts } from "../intelligence/intelligence.js";
 import {
   buildInterpreterQuery,
   createInterpretationRequest,
@@ -10,9 +10,9 @@ import {
   loadAiProviderConfig,
   selectInterpreterKeyFiles,
   type AiProviderUsage,
-} from "../interpreter.js";
-import { profileProject } from "../profile.js";
-import { scanProject } from "../scanner.js";
+} from "../models/interpreter.js";
+import { profileProject } from "../intelligence/profile.js";
+import { scanProject } from "../intelligence/scanner.js";
 import {
   buildSemanticIndex,
   createOllamaEmbeddingProvider,
@@ -23,7 +23,7 @@ import {
   serializeSemanticIndex,
   type SemanticIndex,
   type SemanticIndexBuildStats,
-} from "../semantic.js";
+} from "../models/semantic.js";
 import { readFactOverrides } from "../settings.js";
 import {
   parseTokenUsage,

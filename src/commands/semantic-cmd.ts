@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { debugLog } from "../debug.js";
-import { scanProject } from "../scanner.js";
+import { scanProject } from "../intelligence/scanner.js";
 import {
   buildCoveringTestQuery,
   createOllamaEmbeddingProvider,
@@ -11,7 +11,7 @@ import {
   querySemanticIndex,
   renderJudgeContext,
   SEMANTIC_INDEX_PATH,
-} from "../semantic.js";
+} from "../models/semantic.js";
 import type { CommandResult } from "../types.js";
 import {
   buildAndSaveSemanticIndex,

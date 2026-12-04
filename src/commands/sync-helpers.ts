@@ -6,11 +6,11 @@ import {
   renderResourcePath,
 } from "../adapters/adapter.js";
 import { BlockingError, describeBlockingReason } from "../blocking-reasons.js";
-import { loadAllStackPackResources, loadBundledResources } from "../bundled-resources.js";
-import { loadInstalledProjectPacks } from "../pack-manager.js";
+import { loadAllStackPackResources, loadBundledResources } from "../packages/bundled-resources.js";
+import { loadInstalledProjectPacks } from "../packages/pack-manager.js";
 import { assertSafeProjectPath } from "../files.js";
-import { generateProjectResources } from "../generator.js";
-import { stageFingerprint } from "../human-approval.js";
+import { generateProjectResources } from "../intelligence/generator.js";
+import { stageFingerprint } from "../sdd/human-approval.js";
 import { parseManifest } from "../manifest.js";
 import {
   createOwnedFile,
@@ -18,15 +18,19 @@ import {
   serializeOwnership,
   type OwnershipMetadata,
 } from "../ownership.js";
-import { parseProjectProfile, profileProject, type ProjectProfile } from "../profile.js";
+import {
+  parseProjectProfile,
+  profileProject,
+  type ProjectProfile,
+} from "../intelligence/profile.js";
 import {
   recommendCapabilities,
   resourcesForCapabilities,
   serializeRecommendations,
-} from "../recommendations.js";
-import { semanticRetrievalAvailable } from "../semantic.js";
+} from "../intelligence/recommendations.js";
+import { semanticRetrievalAvailable } from "../models/semantic.js";
 import type { CommandResult, FileSystem } from "../types.js";
-import { computeUpdatePlan } from "../update.js";
+import { computeUpdatePlan } from "../intelligence/update.js";
 import { applyProjectFileChanges } from "./shared.js";
 import type { ProjectFileChange, WorkflowServices } from "./types.js";
 

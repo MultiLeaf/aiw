@@ -1,13 +1,13 @@
 import { join } from "node:path";
 import { stringify } from "yaml";
-import { archiveWorkflowArtifacts } from "../artifact-paths.js";
+import { archiveWorkflowArtifacts } from "../sdd/artifact-paths.js";
 import { BlockingError, describeBlockingReason } from "../blocking-reasons.js";
 import {
   buildLaneScopeWatchRequest,
   createOllamaDecisionProvider,
   loadDecisionConfig,
-} from "../decision.js";
-import { digestPath, extractDigest, serializeDigest } from "../digest.js";
+} from "../models/decision.js";
+import { digestPath, extractDigest, serializeDigest } from "../sdd/digest.js";
 import {
   APPROVAL_STAGES,
   PROCESS_IDS,
@@ -24,14 +24,14 @@ import {
   skipOptionalStage,
   stageFingerprint,
   validateTaskTicket,
-} from "../human-approval.js";
+} from "../sdd/human-approval.js";
 import {
   formatImportedIssueMarkdown,
   issueTicketId,
   nodeGitHubBridge,
   parseIssueNumber,
-} from "../github-bridge.js";
-import { collectWorkingTreeChanges } from "../risk-assess.js";
+} from "../intelligence/github-bridge.js";
+import { collectWorkingTreeChanges } from "../sdd/risk-assess.js";
 import type { CommandResult, HumanApprovalStage } from "../types.js";
 import {
   applyCheckpointPrune,
@@ -41,8 +41,8 @@ import {
   formatWorkflowSummary,
   planCheckpointPrune,
   resolveNextStep,
-} from "../workflow-lifecycle.js";
-import { listWorkflowSessions, resolveWorkflowFiles } from "../workflow-scope.js";
+} from "../sdd/workflow-lifecycle.js";
+import { listWorkflowSessions, resolveWorkflowFiles } from "../sdd/workflow-scope.js";
 import { classifyAutoLane, runNextStep } from "./next-runner.js";
 import { installationRequired, parseNamedOptions } from "./shared.js";
 import type { CommandContext, CommandHandler } from "./types.js";

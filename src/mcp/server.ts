@@ -3,7 +3,7 @@ import { createInterface } from "node:readline";
 import { normalizeTarget } from "../adapters/adapter.js";
 import { executeSemanticQuery } from "../commands/intelligence.js";
 import type { WorkflowServices } from "../commands/types.js";
-import { APPROVAL_STAGES, type HumanApprovalStage } from "../human-approval.js";
+import { APPROVAL_STAGES, type HumanApprovalStage } from "../sdd/human-approval.js";
 import {
   createSemanticIndexCache,
   readProjectSlice,
@@ -17,7 +17,7 @@ import {
   readStageDigests,
   type McpResourceDefinition,
 } from "./resources.js";
-import type { StandardStatus } from "../standards.js";
+import type { StandardStatus } from "../intelligence/standards.js";
 import type { CommandResult, FileSystem } from "../types.js";
 
 export {

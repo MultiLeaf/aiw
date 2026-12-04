@@ -1,5 +1,5 @@
 import { join, resolve } from "node:path";
-import { resolveStageArtifact } from "../artifact-paths.js";
+import { resolveStageArtifact } from "../sdd/artifact-paths.js";
 import { BlockingError, describeBlockingReason } from "../blocking-reasons.js";
 import { assertSafeProjectPath } from "../files.js";
 import {
@@ -20,7 +20,7 @@ import {
   serializeOrchestrationResults,
   validateOrchestrationParallelism,
   type OrchestrationAgent,
-} from "../orchestration.js";
+} from "../orchestration/engine.js";
 import type { CommandResult } from "../types.js";
 import { installationRequired, parseNamedOptions, safeProjectFile } from "./shared.js";
 import type { CommandContext } from "./types.js";

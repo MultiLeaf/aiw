@@ -1,5 +1,5 @@
 import { parseDocument } from "yaml";
-import type { ResourceType } from "../package-contract.js";
+import type { ResourceType } from "../packages/package-contract.js";
 import type { Target } from "../types.js";
 
 export interface RuleMetadata {

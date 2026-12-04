@@ -2,7 +2,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { resolveStageArtifact } from "../artifact-paths.js";
+import { resolveStageArtifact } from "../sdd/artifact-paths.js";
 import { workflowNextAction } from "../commands/workflow-state.js";
 import { escapeHtml, renderDashboard, type DashboardRenderOptions } from "./dashboard-render.js";
 import {
@@ -15,17 +15,17 @@ import {
   effectiveLane,
   parseApprovalLedger,
   parseWorkflowSession,
-} from "../human-approval.js";
+} from "../sdd/human-approval.js";
 import { parseManifest } from "../manifest.js";
 import { inspectMcpConfig, MCP_TARGETS, type McpInstallStatus } from "../mcp/server.js";
-import { parseProjectProfile } from "../profile.js";
-import { loadSemanticConfig, parseSemanticIndex, SEMANTIC_INDEX_PATH } from "../semantic.js";
+import { parseProjectProfile } from "../intelligence/profile.js";
+import { loadSemanticConfig, parseSemanticIndex, SEMANTIC_INDEX_PATH } from "../models/semantic.js";
 import {
   readTelemetryBuffer,
   summarizeTelemetryEvents,
   type TelemetrySummary,
 } from "../observability/telemetry.js";
-import { parseTraceabilityGraph } from "../traceability.js";
+import { parseTraceabilityGraph } from "../sdd/traceability.js";
 import type { FileSystem, HumanApprovalStage, Target } from "../types.js";
 import { TARGETS } from "../types.js";
 import {
@@ -35,8 +35,8 @@ import {
   USAGE_TIERS,
   type UsageSidecarSummary,
 } from "../observability/usage-sidecar.js";
-import { buildWorkflowSummary, type WorkflowSummaryModel } from "../workflow-lifecycle.js";
-import { listWorkflowSessions, resolveWorkflowFiles } from "../workflow-scope.js";
+import { buildWorkflowSummary, type WorkflowSummaryModel } from "../sdd/workflow-lifecycle.js";
+import { listWorkflowSessions, resolveWorkflowFiles } from "../sdd/workflow-scope.js";
 
 export { renderDashboard };
 export type { DashboardRenderOptions };

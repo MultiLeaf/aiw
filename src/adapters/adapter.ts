@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { TARGETS, type Target, type FileSystem } from "../types.js";
 import { getAdapterCapabilities } from "./adapter-contract.js";
-import type { ResourceType } from "../package-contract.js";
+import type { ResourceType } from "../packages/package-contract.js";
 import { describeCodexResource } from "./codex-layout.js";
 import { describeClaudeResource } from "./claude-layout.js";
 import { describeCursorResource } from "./cursor-layout.js";

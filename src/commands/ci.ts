@@ -3,9 +3,9 @@ import {
   buildCiWorkflowPlan,
   DEFAULT_CI_WORKFLOW_PATH,
   parseNodeVersionsOption,
-} from "../ci-init.js";
+} from "../intelligence/ci-init.js";
 import { assertSafeProjectPath } from "../files.js";
-import { parseProjectProfile, profileProject } from "../profile.js";
+import { parseProjectProfile, profileProject } from "../intelligence/profile.js";
 import type { CommandResult } from "../types.js";
 import { installationRequired } from "./shared.js";
 import type { CommandContext, CommandHandler } from "./types.js";

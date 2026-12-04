@@ -1,6 +1,10 @@
 import { realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import { parseSemanticIndex, type EmbeddingProvider, type SemanticIndex } from "../semantic.js";
+import {
+  parseSemanticIndex,
+  type EmbeddingProvider,
+  type SemanticIndex,
+} from "../models/semantic.js";
 import type { FileSystem } from "../types.js";
 
 export interface SemanticIndexCacheStats {

@@ -2,7 +2,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 import { detectTarget } from "../adapters/adapter.js";
-import { loadBundledResources } from "../bundled-resources.js";
+import { loadBundledResources } from "../packages/bundled-resources.js";
 import { renderBrief } from "../eval/brief.js";
 import { validateGeneratedResources } from "../eval/generated.js";
 import { collectGitSummary } from "../eval/git.js";
@@ -27,8 +27,8 @@ import {
 import { collectSignals, parseEvidenceBundle, serializeEvidenceBundle } from "../eval/signals.js";
 import { PROPOSAL_KINDS, type ProposalStore } from "../eval/types.js";
 import { parseDrafts, validateDrafts } from "../eval/validate.js";
-import { generateProposalResource } from "../generator.js";
-import { parseApprovalLedger } from "../human-approval.js";
+import { generateProposalResource } from "../intelligence/generator.js";
+import { parseApprovalLedger } from "../sdd/human-approval.js";
 import {
   clusterRejections,
   formatRulesCandidates,
@@ -36,8 +36,8 @@ import {
   saveRulesCandidates,
   setCandidateStatus,
   type RejectionOccurrence,
-} from "../rules-candidates.js";
-import { scanProject } from "../scanner.js";
+} from "../intelligence/rules-candidates.js";
+import { scanProject } from "../intelligence/scanner.js";
 import type { CommandResult } from "../types.js";
 import { installationRequired, parseNamedOptions } from "./shared.js";
 import type { CommandContext, CommandHandler } from "./types.js";

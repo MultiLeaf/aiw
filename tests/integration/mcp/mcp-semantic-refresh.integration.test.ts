@@ -9,7 +9,7 @@ import {
   handleMcpRequest,
   type McpServerContext,
 } from "../../../src/mcp/server.js";
-import type { EmbeddingProvider } from "../../../src/semantic.js";
+import type { EmbeddingProvider } from "../../../src/models/semantic.js";
 import { runCommand } from "../../../src/workflow.js";
 
 function createTestContext(

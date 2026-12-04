@@ -1,19 +1,19 @@
-import type { ProjectProfile } from "./profile.js";
+import type { ProjectProfile } from "./intelligence/profile.js";
 import type { ShellRunner } from "./eval/scenarios.js";
-import type { EmbeddingProvider } from "./semantic.js";
-import type { ProjectScan } from "./scanner.js";
-import type { CapabilityRecommendation } from "./recommendations.js";
-import type { Interpreter, AiProvider } from "./interpreter.js";
-import type { CommandExecutor } from "./vercel-skills.js";
+import type { EmbeddingProvider } from "./models/semantic.js";
+import type { ProjectScan } from "./intelligence/scanner.js";
+import type { CapabilityRecommendation } from "./intelligence/recommendations.js";
+import type { Interpreter, AiProvider } from "./models/interpreter.js";
+import type { CommandExecutor } from "./packages/vercel-skills.js";
 import type { CommandResult, FileSystem } from "./types.js";
-import type { PackageSourceLoader } from "./providers.js";
-import type { PrivateRegistryClient } from "./team-configuration.js";
-import type { PolicyTracking } from "./policy-gate.js";
-import type { DecisionProvider } from "./decision.js";
+import type { PackageSourceLoader } from "./packages/providers.js";
+import type { PrivateRegistryClient } from "./packages/team-configuration.js";
+import type { PolicyTracking } from "./packages/policy-gate.js";
+import type { DecisionProvider } from "./models/decision.js";
 import type { TelemetryClient } from "./observability/telemetry.js";
 import type { DashboardHandle } from "./ui/dashboard.js";
-import type { AgentOrchestrator } from "./orchestration.js";
-import type { GitHubBridgeClient } from "./github-bridge.js";
+import type { AgentOrchestrator } from "./orchestration/engine.js";
+import type { GitHubBridgeClient } from "./intelligence/github-bridge.js";
 
 export interface ProjectScanner {
   scan(root: string): Promise<ProjectScan>;

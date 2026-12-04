@@ -7,7 +7,7 @@ import {
   CURATED_REGISTRY_INDEX,
   DEFAULT_CURATED_REGISTRY_URL,
   STACK_PACK_IDS,
-} from "../../../src/registry.js";
+} from "../../../src/packages/registry.js";
 import { runCommand } from "../../../src/workflow.js";
 
 describe("curated stack packs registry CLI integration", () => {

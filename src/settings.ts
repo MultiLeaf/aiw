@@ -1,7 +1,7 @@
 import { parseDocument, stringify } from "yaml";
 import type { FileSystem } from "./types.js";
-import type { FactOverride } from "./confirmation.js";
-import { parseOverrides } from "./confirmation.js";
+import type { FactOverride } from "./intelligence/confirmation.js";
+import { parseOverrides } from "./intelligence/confirmation.js";
 
 export const SETTINGS_PATH = "settings.yml";
 export const LEGACY_SETTINGS_PATHS = [

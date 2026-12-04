@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { nodeFileSystem } from "../../../src/files.js";
 import { parseLock } from "../../../src/lockfile.js";
-import { checksumPackage } from "../../../src/package-integrity.js";
-import { DEFAULT_CURATED_REGISTRY_URL } from "../../../src/registry.js";
+import { checksumPackage } from "../../../src/packages/package-integrity.js";
+import { DEFAULT_CURATED_REGISTRY_URL } from "../../../src/packages/registry.js";
 import { runCommand } from "../../../src/workflow.js";
 
 function createProject(): string {

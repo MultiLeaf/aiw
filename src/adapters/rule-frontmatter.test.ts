@@ -2,9 +2,9 @@ import { readdir, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseRuleDocument, renderRuleForTarget } from "./adapter.js";
-import { loadBundledResources } from "../bundled-resources.js";
-import type { ProjectProfile } from "../profile.js";
-import { recommendCapabilities } from "../recommendations.js";
+import { loadBundledResources } from "../packages/bundled-resources.js";
+import type { ProjectProfile } from "../intelligence/profile.js";
+import { recommendCapabilities } from "../intelligence/recommendations.js";
 
 describe("file-scoped rule frontmatter and consolidated rule packs", () => {
   it("renders file-scoped and global rule frontmatter natively for Cursor, Claude, Antigravity, and neutral targets", () => {

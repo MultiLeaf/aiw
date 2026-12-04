@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { normalizeTarget } from "../adapters/adapter.js";
 import { serializeAdapterCapabilities } from "../adapters/adapter-contract.js";
-import { resolveStageArtifact } from "../artifact-paths.js";
+import { resolveStageArtifact } from "../sdd/artifact-paths.js";
 import { BlockingError, describeBlockingReason } from "../blocking-reasons.js";
 import { debugLog } from "../debug.js";
 import {
@@ -10,9 +10,9 @@ import {
   createOllamaDecisionProvider,
   loadDecisionConfig,
   parseReviewFindings,
-} from "../decision.js";
-import { composeWorkflowPrSummary, nodeGitHubBridge } from "../github-bridge.js";
-import { digestFreshness, formatDigestLine } from "../digest.js";
+} from "../models/decision.js";
+import { composeWorkflowPrSummary, nodeGitHubBridge } from "../intelligence/github-bridge.js";
+import { digestFreshness, formatDigestLine } from "../sdd/digest.js";
 import {
   APPROVAL_STAGES,
   beginStageApproval,
@@ -21,20 +21,24 @@ import {
   stageDefinition,
   stageFingerprint,
   validateTaskTicket,
-} from "../human-approval.js";
+} from "../sdd/human-approval.js";
 import {
   forecastIntegration,
   parseOrchestrationPlan,
   parseOrchestrationResults,
-} from "../orchestration.js";
-import { evaluateQualityGate, triageAdvisories, type QualityGateStage } from "../quality-gates.js";
-import { runRiskAssess } from "../risk-assess.js";
-import { serializeSelfValidationEvidence, validateTicketId } from "../self-validation.js";
-import { suggestSemanticContext } from "../semantic.js";
-import { buildTraceabilityGraph, serializeTraceabilityGraph } from "../traceability.js";
+} from "../orchestration/engine.js";
+import {
+  evaluateQualityGate,
+  triageAdvisories,
+  type QualityGateStage,
+} from "../sdd/quality-gates.js";
+import { runRiskAssess } from "../sdd/risk-assess.js";
+import { serializeSelfValidationEvidence, validateTicketId } from "../sdd/self-validation.js";
+import { suggestSemanticContext } from "../models/semantic.js";
+import { buildTraceabilityGraph, serializeTraceabilityGraph } from "../sdd/traceability.js";
 import type { CommandResult, HumanApprovalStage } from "../types.js";
-import { resolveWorkflowFiles } from "../workflow-scope.js";
-import { nodeCommandExecutor } from "../vercel-skills.js";
+import { resolveWorkflowFiles } from "../sdd/workflow-scope.js";
+import { nodeCommandExecutor } from "../packages/vercel-skills.js";
 import { formatConfidence, formatNoul, installationRequired } from "./shared.js";
 import type { CommandContext, CommandHandler } from "./types.js";
 import {

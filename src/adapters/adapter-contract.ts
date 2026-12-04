@@ -1,4 +1,4 @@
-import { RESOURCE_TYPES, type ResourceType } from "../package-contract.js";
+import { RESOURCE_TYPES, type ResourceType } from "../packages/package-contract.js";
 import { TARGETS, type Target } from "../types.js";
 
 export const LIFECYCLE_EVENTS = ["install", "update", "remove", "validate"] as const;

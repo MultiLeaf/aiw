@@ -3,13 +3,17 @@ import { createInterface } from "node:readline/promises";
 import { stdin } from "node:process";
 import { describeBlockingReason, formatBlockingOutput } from "../blocking-reasons.js";
 import { assertSafeProjectPath } from "../files.js";
-import { type MigrationSnapshot, readResourceBytes, writeResourceBytes } from "../migration.js";
+import {
+  type MigrationSnapshot,
+  readResourceBytes,
+  writeResourceBytes,
+} from "../intelligence/migration.js";
 import {
   enforceOrganizationPolicy,
   parseOrganizationPolicy,
   type PackagePolicySubject,
-} from "../organization-policy.js";
-import type { RegistryPackage } from "../registry.js";
+} from "../packages/organization-policy.js";
+import type { RegistryPackage } from "../packages/registry.js";
 import type { CommandResult, FileSystem } from "../types.js";
 import type { ProjectFileChange } from "./types.js";
 

@@ -7,7 +7,7 @@ import {
   loadDecisionConfig,
   parseReviewFindings,
   resolveDecisionTransport,
-} from "../decision.js";
+} from "../models/decision.js";
 import type { CommandResult } from "../types.js";
 import { formatConfidence, formatNoul, parseNamedOptions, safeProjectFile } from "./shared.js";
 import type { CommandContext } from "./types.js";

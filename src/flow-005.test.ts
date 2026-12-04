@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { nodeFileSystem } from "./files.js";
-import { parseOrchestrationPlan } from "./orchestration.js";
+import { parseOrchestrationPlan } from "./orchestration/engine.js";
 import { runCommand } from "./workflow.js";
 
 function setupRepo(): string {

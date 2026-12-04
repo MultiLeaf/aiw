@@ -2,9 +2,9 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { DecisionProvider, DecisionResponse } from "./decision.js";
+import type { DecisionProvider, DecisionResponse } from "./models/decision.js";
 import { nodeFileSystem } from "./files.js";
-import type { EmbeddingProvider } from "./semantic.js";
+import type { EmbeddingProvider } from "./models/semantic.js";
 import { runCommand, type WorkflowServices } from "./workflow.js";
 
 function setupProject(): string {
