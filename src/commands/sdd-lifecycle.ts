@@ -37,6 +37,7 @@ import {
   resolveNextStep,
 } from "../workflow-lifecycle.js";
 import { listWorkflowSessions, resolveWorkflowFiles } from "../workflow-scope.js";
+import { classifyAutoLane, runNextStep } from "./next-runner.js";
 import { installationRequired, parseNamedOptions } from "./shared.js";
 import type { CommandContext, CommandHandler } from "./types.js";
 import {
@@ -76,16 +77,23 @@ function parseBatchSkipStages(rawSkip: string | undefined): {
 function handleTask({ args, root, aiw, fs }: CommandContext): CommandResult {
   if (!fs.exists(join(aiw, "manifest.yml"))) return installationRequired();
   const usage =
-    "Usage: aiw task start --ticket=TEAM-123 [--title=text] [--id=workflow-id] [--lane=light --lane-reason=text] [--skip=s1,s2 --skip-reason=text] | aiw task start [--no-ticket] [--title=text] ... | aiw task status | aiw task escalate --reason=text | aiw task evidence --validation=text";
+    "Usage: aiw task start --ticket=TEAM-123 [--title=text] [--id=workflow-id] [--auto | --lane=light --lane-reason=text] [--skip=s1,s2 --skip-reason=text] | aiw task start [--no-ticket] [--title=text] ... | aiw task status | aiw task escalate --reason=text | aiw task evidence --validation=text";
   const action = args[1];
   const { sessionPath } = resolveWorkflowFiles(aiw, fs, { root });
   if (action === "start") {
     const noTicket = args.slice(2).includes("--no-ticket");
+    const autoLane = args.slice(2).includes("--auto");
     const options = parseNamedOptions(
-      args.slice(2).filter((argument) => argument !== "--no-ticket"),
+      args.slice(2).filter((argument) => argument !== "--no-ticket" && argument !== "--auto"),
       ["ticket", "title", "id", "lane", "lane-reason", "process", "skip", "skip-reason"],
     );
     if (!options || (noTicket && options.ticket)) return { exitCode: 1, error: usage };
+    if (autoLane && options.lane !== undefined)
+      return {
+        exitCode: 1,
+        error:
+          "--auto cannot be combined with --lane; choose automatic or explicit lane selection.",
+      };
     const parsedSkips = parseBatchSkipStages(options.skip);
     if (parsedSkips.error) return { exitCode: 1, error: parsedSkips.error };
     // FRIC-002: no ticket given (or --no-ticket) — self-serve a local ticket.
@@ -106,8 +114,12 @@ function handleTask({ args, root, aiw, fs }: CommandContext): CommandResult {
     }
     if (options.lane !== undefined && options.lane !== "light")
       return { exitCode: 1, error: "Only --lane=light exists; omit it for the full lane." };
-    const laneReason = options["lane-reason"];
-    if (options.lane === "light") {
+    const autoDecision = autoLane ? classifyAutoLane(root, fs, options.title) : undefined;
+    const effectiveRequestedLane =
+      options.lane === "light" || autoDecision?.lane === "light" ? ("light" as const) : undefined;
+    const laneReason =
+      options["lane-reason"] ?? (autoDecision?.lane === "light" ? autoDecision.reason : undefined);
+    if (effectiveRequestedLane === "light") {
       if (!laneReason)
         return {
           exitCode: 1,
@@ -126,7 +138,7 @@ function handleTask({ args, root, aiw, fs }: CommandContext): CommandResult {
         return { exitCode: 1, error: "Workflow ID must be a UUID." };
       }
     }
-    const lane = options.lane === "light" ? ("light" as const) : undefined;
+    const lane = effectiveRequestedLane;
     const result = beginWorkflowSession(fs, aiw, {
       ...(options.id ? { id: options.id } : {}),
       ticket: resolvedTicket,
@@ -138,12 +150,16 @@ function handleTask({ args, root, aiw, fs }: CommandContext): CommandResult {
     });
     if (result.exitCode !== 0) return result;
     const advisory = laneAdvisory(root, fs, lane === "light");
+    const autoSummary = autoDecision
+      ? `Auto-lane decision: ${autoDecision.lane} (${autoDecision.reason})\n`
+      : "";
     const title = options.title ? ` titled "${options.title}"` : "";
     if (lane)
       return {
         exitCode: 0,
         output:
           `Task started for ticket ${resolvedTicket}${title} (light lane): ${result.output}\n` +
+          autoSummary +
           (advisory ? `${advisory}\n` : "") +
           "Resume test: this work is small when it is understood, risk is contained, and the work could be resumed from your request plus `git diff`.\n" +
           `Rationale recorded: ${laneReason}\n` +
@@ -153,6 +169,7 @@ function handleTask({ args, root, aiw, fs }: CommandContext): CommandResult {
       exitCode: 0,
       output:
         `Task started for ticket ${resolvedTicket}${title}: ${result.output}\n` +
+        autoSummary +
         (advisory ? `${advisory}\n` : "") +
         `Next steps: ask the user whether the requirement is clear enough to skip brainstorming (record an accepted skip with \`aiw skip brainstorming --reason="Requirement provided by ticket ${resolvedTicket}"\`), then create the specification with \`aiw spec --ticket=${resolvedTicket} --title=...\`.`,
     };
@@ -673,10 +690,21 @@ function handleApprovalDecision(
   };
 }
 
-function handleNext({ args, root, aiw, fs }: CommandContext): CommandResult {
-  const jsonOutput = args.slice(1).includes("--json");
-  const extra = args.slice(1).filter((argument) => argument !== "--json");
-  if (extra.length > 0) return { exitCode: 1, error: "Usage: aiw next [--json]" };
+async function handleNext(ctx: CommandContext): Promise<CommandResult> {
+  const { args, root, aiw, fs } = ctx;
+  const flags = args.slice(1);
+  const jsonOutput = flags.includes("--json");
+  const runFlag = flags.includes("--run");
+  const dryRunFlag = flags.includes("--dry-run");
+  const extra = flags.filter(
+    (argument) => argument !== "--json" && argument !== "--run" && argument !== "--dry-run",
+  );
+  if (extra.length > 0 || (dryRunFlag && !runFlag)) {
+    return { exitCode: 1, error: "Usage: aiw next [--run [--dry-run]] [--json]" };
+  }
+  if (runFlag) {
+    return await runNextStep(ctx, { dryRun: dryRunFlag, json: jsonOutput });
+  }
   const advice = resolveNextStep(fs, root, aiw);
   return {
     exitCode: 0,
