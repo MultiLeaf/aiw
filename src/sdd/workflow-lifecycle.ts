@@ -12,6 +12,7 @@ import {
   type WorkflowSession,
 } from "./human-approval.js";
 import type { FileSystem, HumanApprovalStage } from "../core/types.js";
+import { getStageRoleAssignment, resolveStageRoles } from "./stage-roles.js";
 
 export type CheckpointGroup = {
   workflowId: string;
@@ -244,6 +245,7 @@ export type WorkflowStageOverview = {
   qualityGate: string;
   artifactPath: string;
   artifactState: "present" | "legacy" | "missing";
+  recommendedAgents?: string[];
   rejectionCount?: number;
   escalated?: boolean;
 };
@@ -282,12 +284,14 @@ export function buildWorkflowSummary(
         : "present"
       : "missing";
     const relPath = relative(root, resolved.path).split(sep).join("/");
+    const roleAssignment = getStageRoleAssignment(stage);
     return {
       stage,
       status: record?.status ?? "not-started",
       qualityGate: record?.qualityGate ?? "not-run",
       artifactPath: relPath,
       artifactState,
+      recommendedAgents: [...roleAssignment.primary],
       ...(record?.rejectionCount ? { rejectionCount: record.rejectionCount } : {}),
       ...(record?.escalated ? { escalated: true } : {}),
     };
@@ -358,6 +362,10 @@ export type NextStepAdvice = {
   stage?: HumanApprovalStage;
   artifactPath?: string;
   artifactExists?: boolean;
+  recommendedAgents?: string[];
+  installedAgents?: string[];
+  agentAccess?: "read-only" | "write";
+  agentGuidance?: string;
   command: string;
   reason: string;
   optionalSkipCommand?: string;
@@ -472,6 +480,13 @@ export function resolveNextStep(fs: FileSystem, root: string, aiw: string): Next
   const optionalSkipCommand = stageDefinition(nextStage).optional
     ? `aiw skip ${nextStage} --reason="<why this optional stage is skipped>"`
     : undefined;
+  const roles = resolveStageRoles(fs, root, aiw, nextStage);
+  const roleFields = {
+    recommendedAgents: roles.recommended,
+    installedAgents: roles.installed,
+    agentAccess: roles.access,
+    agentGuidance: roles.guidance,
+  };
 
   if (record?.escalated) {
     return {
@@ -482,6 +497,7 @@ export function resolveNextStep(fs: FileSystem, root: string, aiw: string): Next
       stage: nextStage,
       artifactPath: relArtifact,
       artifactExists,
+      ...roleFields,
       command: `aiw resolve --stage=${nextStage}`,
       reason: `Stage ${nextStage} reached its rejection budget (${record.rejectionCount ?? 0} rejection(s)); explicit human resolution is required.`,
     };
@@ -495,6 +511,7 @@ export function resolveNextStep(fs: FileSystem, root: string, aiw: string): Next
       stage: nextStage,
       artifactPath: relArtifact,
       artifactExists,
+      ...roleFields,
       command: `aiw approve ${nextStage}`,
       reason: `Quality gate passed for ${nextStage}. Present ${relArtifact} to the human and record approval (or \`aiw reject ${nextStage} --reason="..."\`).`,
     };
@@ -508,6 +525,7 @@ export function resolveNextStep(fs: FileSystem, root: string, aiw: string): Next
       stage: nextStage,
       artifactPath: relArtifact,
       artifactExists,
+      ...roleFields,
       command: `aiw gate ${nextStage}`,
       reason: `Stage ${nextStage} is ${record.status}; revise ${relArtifact} and rerun its quality gate.`,
       ...(optionalSkipCommand ? { optionalSkipCommand } : {}),
@@ -522,6 +540,7 @@ export function resolveNextStep(fs: FileSystem, root: string, aiw: string): Next
       stage: nextStage,
       artifactPath: relArtifact,
       artifactExists: false,
+      ...roleFields,
       command: scaffoldCommandForStage(nextStage, relArtifact, session.ticket),
       reason: `Stage ${nextStage} has no artifact yet at ${relArtifact}.`,
       ...(optionalSkipCommand ? { optionalSkipCommand } : {}),
@@ -535,6 +554,7 @@ export function resolveNextStep(fs: FileSystem, root: string, aiw: string): Next
     stage: nextStage,
     artifactPath: relArtifact,
     artifactExists: true,
+    ...roleFields,
     command: `aiw gate ${nextStage}`,
     reason: `Artifact ${relArtifact} exists for ${nextStage}; run its quality gate next.`,
     ...(optionalSkipCommand ? { optionalSkipCommand } : {}),
@@ -549,6 +569,15 @@ export function formatNextStep(advice: NextStepAdvice): string {
     );
   }
   if (advice.stage) lines.push(`Stage: ${advice.stage} (${advice.state})`);
+  if (advice.recommendedAgents && advice.recommendedAgents.length > 0) {
+    const installedNote =
+      advice.installedAgents && advice.installedAgents.length > 0
+        ? ` [installed: ${advice.installedAgents.join(", ")}]`
+        : "";
+    lines.push(
+      `Role agent(s): ${advice.recommendedAgents.join(", ")} (${advice.agentAccess ?? "write"})${installedNote}`,
+    );
+  }
   lines.push(`Why: ${advice.reason}`);
   lines.push(`Next command: ${advice.command}`);
   if (advice.optionalSkipCommand) lines.push(`Optional skip: ${advice.optionalSkipCommand}`);

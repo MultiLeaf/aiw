@@ -62,6 +62,9 @@ function renderStageControls(
 
       const badges = [
         `<span class="badge">gate: ${escapeHtml(stage.qualityGate)}</span>`,
+        ...(stage.recommendedAgents?.length
+          ? [`<span class="badge">role: ${escapeHtml(stage.recommendedAgents.join(", "))}</span>`]
+          : []),
         stage.rejectionCount
           ? `<span class="badge badge-warn">rejections: ${stage.rejectionCount}</span>`
           : "",
