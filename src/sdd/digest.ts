@@ -124,6 +124,36 @@ export function digestFreshness(
   return live === digest.fingerprint ? { state: "fresh", digest } : { state: "stale", digest };
 }
 
+export type DigestSavings = {
+  artifactChars: number;
+  digestChars: number;
+  artifactEstimatedTokens: number;
+  digestEstimatedTokens: number;
+  savedTokens: number;
+  savedPercent: number;
+};
+
+/** Measure deterministic character and estimated-token reduction of a digest vs its source artifact. */
+export function computeDigestSavings(artifact: string, digestYaml: string): DigestSavings {
+  const artifactChars = artifact.length;
+  const digestChars = digestYaml.length;
+  const artifactEstimatedTokens = Math.ceil(artifactChars / 4);
+  const digestEstimatedTokens = Math.ceil(digestChars / 4);
+  const savedTokens = Math.max(0, artifactEstimatedTokens - digestEstimatedTokens);
+  const savedPercent =
+    artifactEstimatedTokens > 0
+      ? Number(((savedTokens / artifactEstimatedTokens) * 100).toFixed(1))
+      : 0;
+  return {
+    artifactChars,
+    digestChars,
+    artifactEstimatedTokens,
+    digestEstimatedTokens,
+    savedTokens,
+    savedPercent,
+  };
+}
+
 /** One human/agent-readable line summarizing a digest. */
 export function formatDigestLine(freshness: DigestFreshness): string {
   if (freshness.state === "missing") return `${"digest: none"}`;

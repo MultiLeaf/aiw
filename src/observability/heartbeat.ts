@@ -28,6 +28,14 @@ export const HEARTBEAT_SCHEMA = 1;
 export const HEARTBEAT_STATE_PATH = "heartbeats.yml";
 export const HEARTBEAT_WARN_SECONDS = 240;
 export const HEARTBEAT_TTL_SECONDS = 300;
+export const HEARTBEAT_SESSION_CAP = 50;
+export const HEARTBEAT_CHECKPOINTS_PER_SESSION_CAP = 3;
+
+export type HeartbeatRecoveryContext = {
+  workflowId?: string;
+  nextAction?: string;
+  digests?: string[];
+};
 
 export type HeartbeatDecision =
   "session-start" | "active" | "compact-before-expiry" | "cache-expired";
@@ -149,7 +157,12 @@ export function recordBeat(
   };
   const shouldCheckpoint = decision === "compact-before-expiry" || decision === "cache-expired";
   if (shouldCheckpoint) updated.actions += 1;
-  const sessions = state.sessions.filter((session) => session.id !== sessionId).concat(updated);
+  let sessions = state.sessions.filter((session) => session.id !== sessionId).concat(updated);
+  if (sessions.length > HEARTBEAT_SESSION_CAP) {
+    sessions = [...sessions]
+      .sort((a, b) => Date.parse(b.lastBeat) - Date.parse(a.lastBeat))
+      .slice(0, HEARTBEAT_SESSION_CAP);
+  }
   sessions.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return {
     state: { schema: state.schema, sessions },
@@ -168,17 +181,22 @@ export function serializeHeartbeatCheckpoint(
   checkpoint: NonNullable<HeartbeatOutcome["checkpoint"]>,
   gapSeconds: number,
   ttlSeconds: number,
+  recovery?: HeartbeatRecoveryContext,
 ): string {
-  return (
-    [
-      "schema: 1",
-      `session: ${checkpoint.session}`,
-      `decision: ${checkpoint.decision}`,
-      `gap_seconds: ${gapSeconds}`,
-      `ttl_seconds: ${ttlSeconds}`,
-      "action: resume from this checkpoint; prefer harness compaction (/compact) before continuing the session",
-    ].join("\n") + "\n"
-  );
+  const lines = [
+    "schema: 1",
+    `session: ${checkpoint.session}`,
+    `decision: ${checkpoint.decision}`,
+    `gap_seconds: ${gapSeconds}`,
+    `ttl_seconds: ${ttlSeconds}`,
+    ...(recovery?.workflowId ? [`workflow_id: ${recovery.workflowId}`] : []),
+    ...(recovery?.nextAction ? [`next_action: ${JSON.stringify(recovery.nextAction)}`] : []),
+    ...(recovery?.digests && recovery.digests.length > 0
+      ? [`digests: [${recovery.digests.join(", ")}]`]
+      : []),
+    "action: resume from this checkpoint; prefer harness compaction (/compact) and stage digests before re-reading full artifacts",
+  ];
+  return lines.join("\n") + "\n";
 }
 
 export function describeHeartbeatOutcome(outcome: HeartbeatOutcome): string {

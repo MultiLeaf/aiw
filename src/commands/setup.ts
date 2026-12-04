@@ -70,7 +70,9 @@ export async function offerMcpAndHooksOnboarding(
   const mcpTarget = normalizeMcpTarget(target);
   if (mcpTarget && inspectMcpConfig(fs, root, mcpTarget).state === "missing") {
     const reply = (
-      await answer(`Configure local MCP server (ai-workflow) for ${mcpTarget}? [y/N] `)
+      await answer(
+        `Configure local MCP server (ai-workflow) for ${mcpTarget} (optional; CLI-first uses 0 standing schema tokens)? [y/N] `,
+      )
     )
       .trim()
       .toLowerCase();

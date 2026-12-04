@@ -6,48 +6,37 @@ export interface McpToolDefinition {
   inputSchema: Record<string, unknown>;
 }
 
+/**
+ * Concise v1.x MCP tool schemas.
+ * Tool names, parameter names, types, enums, and required fields are frozen in
+ * docs/v1-contracts.md; descriptions stay terse to minimize per-turn standing
+ * schema token overhead when MCP is enabled.
+ */
 export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: "aiw_semantic_query",
     description:
-      "Search the repository using hybrid BM25 lexical + semantic vector retrieval (Reciprocal Rank Fusion). Falls back gracefully to BM25 lexical search when embeddings are disabled or Ollama is offline. Results are retrieval aids; verify against files before relying on them.",
+      "Hybrid BM25 + vector repo search (falls back to lexical BM25 when offline). Verify matches against files.",
     inputSchema: {
       type: "object",
       properties: {
-        query: {
-          type: "string",
-          description: "Natural-language question or code terms to locate in the repository.",
-        },
+        query: { type: "string", description: "Search query or code terms." },
         mode: {
           type: "string",
           enum: ["hybrid", "vector", "lexical"],
-          description: "Retrieval mode (default: hybrid).",
+          description: "Mode (default: hybrid).",
         },
         refresh: {
           type: "boolean",
-          description:
-            "If true, force an incremental refresh before querying; if false, skip automatic stale-file refresh (default: auto-refresh incrementally when files change).",
+          description: "Auto-refresh changed files (default: true; false skips refresh).",
         },
         rerank: {
           type: "boolean",
-          description:
-            "If true and a decision model is enabled, rerank top candidates (default: false).",
+          description: "Rerank with decision model if enabled (default: false).",
         },
-        topK: {
-          type: "integer",
-          minimum: 1,
-          maximum: 50,
-          description: "Maximum number of matches to return.",
-        },
-        path: {
-          type: "string",
-          description:
-            "Optional project-relative path prefix or glob filter (e.g. `src/` or `src/**/*.ts`).",
-        },
-        excludeTests: {
-          type: "boolean",
-          description: "If true, exclude test/spec files from matches (default: false).",
-        },
+        topK: { type: "integer", minimum: 1, maximum: 50, description: "Max matches." },
+        path: { type: "string", description: "Path prefix or glob (e.g. `src/**/*.ts`)." },
+        excludeTests: { type: "boolean", description: "Exclude test files (default: false)." },
       },
       required: ["query"],
       additionalProperties: false,
@@ -55,46 +44,26 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   },
   {
     name: "aiw_next",
-    description:
-      "Inspect the active AI Workflow session and return the exact next required stage, artifact, gate, or human approval command.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      additionalProperties: false,
-    },
+    description: "Return the next required stage, artifact, gate, or human approval command.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
     name: "aiw_status",
-    description:
-      "Return the repository's AI Workflow installation status, active workflow summary, and semantic index freshness.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      additionalProperties: false,
-    },
+    description: "Return AIW installation status, active workflow summary, and index freshness.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
     name: "aiw_workflow_summary",
-    description:
-      "Return the structured stage tree, artifact paths, gate states, and next action for the active SDD workflow.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      additionalProperties: false,
-    },
+    description: "Return active SDD stage tree, artifact paths, gate states, and next action.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
     name: "aiw_risk_assess",
-    description:
-      "Run read-only content-based risk classification on changed repository files and return the risk tier, rationale, and recommended next command.",
+    description: "Classify changed files into risk tier, rationale, and recommended next command.",
     inputSchema: {
       type: "object",
       properties: {
-        baseRef: {
-          type: "string",
-          description:
-            "Optional Git base ref (for example HEAD or main) to compare changes against.",
-        },
+        baseRef: { type: "string", description: "Optional Git base ref (e.g. HEAD or main)." },
       },
       additionalProperties: false,
     },
@@ -102,24 +71,16 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: "aiw_read_slice",
     description:
-      "Read a bounded 1-based inclusive line slice of a project-relative file (pairs with `startLine`/`endLine` returned by `aiw_semantic_query` to minimize token usage). Confined strictly to the repository root.",
+      "Read a bounded 1-based line slice of a repo file (pairs with semantic query line ranges).",
     inputSchema: {
       type: "object",
       properties: {
-        file: {
-          type: "string",
-          description: "Project-relative file path (for example `src/mcp.ts`).",
-        },
-        startLine: {
-          type: "integer",
-          minimum: 1,
-          description: "1-based starting line number (default: 1).",
-        },
+        file: { type: "string", description: "Repo-relative file path." },
+        startLine: { type: "integer", minimum: 1, description: "1-based start line (default: 1)." },
         endLine: {
           type: "integer",
           minimum: 1,
-          description:
-            "1-based inclusive ending line number (default: startLine + 119; capped at 400 lines per call).",
+          description: "1-based inclusive end line (max 400 lines).",
         },
       },
       required: ["file"],
@@ -128,16 +89,14 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   },
   {
     name: "aiw_stage_digest",
-    description:
-      "Read compact, fingerprint-bound digests of approved workflow stage artifacts instead of re-reading full markdown documents.",
+    description: "Read compact fingerprint-bound digests of approved SDD stage artifacts.",
     inputSchema: {
       type: "object",
       properties: {
         stage: {
           type: "string",
           enum: [...APPROVAL_STAGES],
-          description:
-            "Optional workflow stage name. Omit to list all available digests for the active workflow.",
+          description: "Optional stage name; omit to list all digests.",
         },
       },
       additionalProperties: false,
@@ -145,20 +104,14 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   },
   {
     name: "aiw_gate_check",
-    description:
-      "Run a read-only (`--observe`) quality gate check for a workflow stage to inspect missing sections, evidence, or ADR links without mutating workflow state.",
+    description: "Run a read-only (--observe) quality gate check for an SDD stage.",
     inputSchema: {
       type: "object",
       properties: {
-        stage: {
-          type: "string",
-          enum: [...APPROVAL_STAGES],
-          description: "Workflow stage to inspect with the quality gate.",
-        },
+        stage: { type: "string", enum: [...APPROVAL_STAGES], description: "Stage to inspect." },
         triage: {
           type: "boolean",
-          description:
-            "If true and a decision model is enabled, include advisory pre-triage output (default: false).",
+          description: "Include advisory decision triage (default: false).",
         },
       },
       required: ["stage"],
@@ -167,23 +120,47 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   },
   {
     name: "aiw_standards",
-    description:
-      "Read repository standards and conventions recorded under `.aiw/standards/`, filtered by confirmation status.",
+    description: "Read repository standards from `.aiw/standards/`, filtered by status.",
     inputSchema: {
       type: "object",
       properties: {
         status: {
           type: "string",
           enum: ["confirmed", "inferred", "rejected", "all"],
-          description: "Filter standards by status (default: confirmed).",
+          description: "Status filter (default: confirmed).",
         },
         includeContent: {
           type: "boolean",
-          description:
-            "If true, include full markdown content of each matching standard (default: true).",
+          description: "Include full markdown bodies (default: true).",
         },
       },
       additionalProperties: false,
     },
   },
 ];
+
+export type McpOverheadReport = {
+  toolCount: number;
+  characters: number;
+  estimatedTokensPerTurn: number;
+  projected10Turns: number;
+  projected25Turns: number;
+  projected50Turns: number;
+  cliStandingTokensPerTurn: 0;
+};
+
+/** Measure the standing token overhead of exposing MCP_TOOLS on every turn vs CLI-first (0 standing tokens). */
+export function measureMcpToolOverhead(): McpOverheadReport {
+  const serialized = JSON.stringify(MCP_TOOLS);
+  const characters = serialized.length;
+  const estimatedTokensPerTurn = Math.ceil(characters / 4);
+  return {
+    toolCount: MCP_TOOLS.length,
+    characters,
+    estimatedTokensPerTurn,
+    projected10Turns: estimatedTokensPerTurn * 10,
+    projected25Turns: estimatedTokensPerTurn * 25,
+    projected50Turns: estimatedTokensPerTurn * 50,
+    cliStandingTokensPerTurn: 0,
+  };
+}

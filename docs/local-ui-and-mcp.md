@@ -24,7 +24,9 @@ What you can do from the browser:
 - **Monitor state**: view concurrent workflows, harness hooks, MCP configs, semantic index status, profile facts, and traceability.
 - **Migrate targets**: switch agent targets with explicit `MIGRATE` confirmation (`POST /migrate`).
 
-## Local MCP server (`aiw mcp`)
+## Local MCP server (`aiw mcp`) — optional (CLI-first recommended)
+
+> **Token efficiency tip:** Every MCP tool schema stays loaded in the agent's prompt on every turn (**~911 est. tokens/turn** for AI Workflow's 9 tools, or ~22.8K tokens across a 25-turn session), whereas running the equivalent `aiw` CLI commands via the harness shell costs **0 standing tokens/turn**. `aiw setup` therefore defaults to **CLI-first**; opt into MCP with `--with-mcp` or `aiw mcp install` when your host lacks shell access or you want persistent in-memory semantic index caching and `aiw://` resources. Measure exact overhead with `aiw context bench --with-mcp`.
 
 AI Workflow ships a local stdio Model Context Protocol (MCP) server for agent hosts:
 

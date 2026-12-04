@@ -22,9 +22,41 @@ The runtime should prefer references such as `AUTH-REQ-04` and retrieve their co
 ```bash
 aiw context bench --save                      # record a checkpoint under .aiw/checkpoints/
 aiw context bench --baseline=<checkpoint.yml> # exit 1 on any token regression
+aiw context bench --with-mcp                  # include MCP standing schema overhead vs CLI-first
 ```
 
 Any token increase against the baseline is a regression and fails the command (the parity-harness rule). This is the quality gate for context changes: optimize freely, but standing context may not silently grow.
+
+## CLI-first vs MCP standing schema overhead
+
+Every MCP tool definition registered with an agent host is serialized into the prompt on **every turn** of a conversation, whether or not any tool is called. Even with AI Workflow's concise v1.x schemas (`9` read-focused tools), exposing MCP adds **~911 estimated standing tokens per turn** (~22,800 tokens over 25 turns, ~45,600 over 50 turns).
+
+In contrast, invoking `aiw` CLI commands from the harness shell (`aiw next`, `aiw status`, `aiw gate`, `aiw digest`, `aiw semantic query`, `aiw risk assess`) carries **0 standing tokens/turn** and pays tokens only on demand. For that reason:
+
+- **`aiw setup` defaults to CLI-first** (MCP is opt-in via `--with-mcp` or `[y/N]` interactively).
+- Enable MCP only when your agent host lacks shell execution or you specifically want persistent in-memory semantic index caching and native `aiw://` resources.
+- Inspect exact standing schema overhead anytime with `aiw context bench --with-mcp`.
+
+## Embedding & decision model benchmarks
+
+Measure real token consumption (`measured` when Ollama `/api/embed` `prompt_eval_count` or OpenAI `usage` is returned, `estimated` offline) alongside retrieval quality and SDD process impact:
+
+```bash
+# Offline reproducible baseline (full-read vs BM25 lexical vs hybrid RRF + incremental re-index reuse)
+npx @multileaf/ai-workflow semantic bench
+npx @multileaf/ai-workflow decision bench
+
+# Live benchmarks against your configured Ollama / OpenAI-compatible models
+npx @multileaf/ai-workflow semantic bench --live --json
+npx @multileaf/ai-workflow decision bench --live --json
+
+# Run both offline baselines from this repository
+npm run bench:models
+```
+
+- **Embedding benchmark** (`src/models/model-benchmark.ts`) compares `full-read`, `lexical-bm25` (0 embedding tokens), and `hybrid-rrf` on Recall@K, Hit@1, MRR, index/query tokens, agent context token reduction, latency, and incremental hash-based re-index reuse.
+- **Decision benchmark** evaluates `evidence-triage`, `findings-triage`, and `lane-scope-watch` ground-truth cases, measuring accuracy, real prompt/completion tokens, p95 latency, and net frontier coding-agent tokens saved.
+- **Decision prompt budgets**: `buildEvidenceTriageRequest` bounds oversized states to 12,000 chars (preserving head + tail verification summaries), and recommendation/rerank builders keep shared profile/query context once in `state` rather than duplicating it per candidate.
 
 ## Task parity contract (library)
 
@@ -77,7 +109,7 @@ Each beat measures the gap since the previous one and decides:
 - warn ≤ gap < TTL: the cache is still warm (this request just read it at cache price) — a compact checkpoint is saved now, so an idle past the TTL resumes cheap;
 - gap ≥ TTL: the cache expired and this request paid the rebuild — a compact checkpoint is saved so the _next_ gap hurts an order of magnitude less.
 
-No timers and no keep-alive pings: the decision always happens on the next beat, which costs nothing locally. The guarantee is that a session never pays the full-price prefix rebuild twice in a row on the same context. Thresholds are configurable (`--warn=seconds --ttl=seconds`), state lives in `.aiw/heartbeats.yml`, and every action writes an inspectable checkpoint under `.aiw/checkpoints/`. Hook installers are project-scoped, merge without touching foreign hook entries, and are idempotent; Codex (`notify`) and Gemini (`hooks.json`) adapters follow the same command.
+No timers and no keep-alive pings: the decision always happens on the next beat, which costs nothing locally. The guarantee is that a session never pays the full-price prefix rebuild twice in a row on the same context. Thresholds are configurable (`--warn=seconds --ttl=seconds`), state lives in `.aiw/heartbeats.yml` (capped to the 50 most recently active sessions), and every action writes an inspectable checkpoint under `.aiw/checkpoints/` (enriched with compact active-workflow recovery pointers and digest paths, capped to the 3 newest checkpoints per session). Hook installers are project-scoped, merge without touching foreign hook entries, and are idempotent; Codex (`notify`) and Gemini (`hooks.json`) adapters follow the same command.
 
 ## Harness support matrix
 

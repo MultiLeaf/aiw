@@ -61,6 +61,8 @@ import {
   USAGE_TIERS,
   type UsageSidecarEntry,
 } from "../observability/usage-sidecar.js";
+import { measureMcpToolOverhead } from "../mcp/tools.js";
+import { inspectMcpConfig, MCP_TARGETS } from "../mcp/server.js";
 import { installationRequired, parseNamedOptions, safeProjectFile } from "./shared.js";
 import type { CommandContext, CommandHandler } from "./types.js";
 import {
@@ -73,17 +75,36 @@ import {
 function handleContextBench({ args, root, aiw, fs }: CommandContext): CommandResult {
   if (!fs.exists(join(aiw, "manifest.yml"))) return installationRequired();
   const saveCount = args.filter((arg) => arg === "--save").length;
-  if (saveCount > 1)
-    return { exitCode: 1, error: "Usage: aiw context-bench [--baseline=path] [--save]" };
+  const withMcpCount = args.filter((arg) => arg === "--with-mcp").length;
+  if (saveCount > 1 || withMcpCount > 1)
+    return {
+      exitCode: 1,
+      error: "Usage: aiw context bench [--baseline=path] [--save] [--with-mcp]",
+    };
   const save = saveCount === 1;
+  const withMcp = withMcpCount === 1;
   const parsed = parseNamedOptions(
-    args.slice(1).filter((arg) => arg !== "--save"),
+    args.slice(1).filter((arg) => arg !== "--save" && arg !== "--with-mcp"),
     ["baseline"],
   );
-  if (!parsed) return { exitCode: 1, error: "Usage: aiw context-bench [--baseline=path] [--save]" };
+  if (!parsed)
+    return {
+      exitCode: 1,
+      error: "Usage: aiw context bench [--baseline=path] [--save] [--with-mcp]",
+    };
   const report = collectContextBench(root, fs);
   const serialized = serializeContextBench(report);
   const lines: string[] = [serialized.trimEnd()];
+  if (withMcp) {
+    const overhead = measureMcpToolOverhead();
+    const installedTargets = MCP_TARGETS.filter(
+      (target) => inspectMcpConfig(fs, root, target).state === "installed",
+    );
+    lines.push(
+      `MCP standing schema overhead (${overhead.toolCount} tools, ${overhead.characters} chars): ~${overhead.estimatedTokensPerTurn} est. tokens/turn (25 turns: ~${overhead.projected25Turns} tok · 50 turns: ~${overhead.projected50Turns} tok) vs CLI-first: 0 standing tokens/turn`,
+      `MCP installed in workspace: ${installedTargets.length > 0 ? installedTargets.join(", ") : "none (CLI-first)"}`,
+    );
+  }
   if (parsed.baseline) {
     const baselinePath = safeProjectFile(root, parsed.baseline, fs);
     if (!fs.exists(baselinePath))

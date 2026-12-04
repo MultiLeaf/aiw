@@ -1,4 +1,5 @@
 import { debugLog } from "../core/debug.js";
+import { formatDecisionBenchmarkReport, runDecisionBenchmark } from "../models/model-benchmark.js";
 import {
   buildEvidenceTriageRequest,
   buildFindingsTriageRequest,
@@ -15,9 +16,43 @@ import type { CommandContext } from "./types.js";
 export async function handleDecision(ctx: CommandContext): Promise<CommandResult> {
   const { args, root, aiw, fs, services } = ctx;
   const usage =
-    "Usage: aiw decision triage --artifact=<path> | aiw decision findings-triage --findings=<path> | aiw decision status";
+    "Usage: aiw decision triage --artifact=<path> | aiw decision findings-triage --findings=<path> | aiw decision bench [--live] [--json] | aiw decision status";
   const action = args[1];
   const config = loadDecisionConfig(fs, aiw);
+  if (action === "bench") {
+    const rest = args.slice(2);
+    const live = rest.includes("--live");
+    const json = rest.includes("--json");
+    if (rest.some((arg) => arg !== "--live" && arg !== "--json")) {
+      return { exitCode: 1, error: usage };
+    }
+    let liveProvider = services.decisionProvider;
+    if (live && !liveProvider) {
+      if (!config?.enabled) {
+        return {
+          exitCode: 1,
+          error:
+            "Decision model is disabled. Enable decision in .aiw/settings.yml to run `--live` benchmark, or omit `--live` for offline dry-run.",
+        };
+      }
+      liveProvider = createOllamaDecisionProvider(config);
+      if (!(await liveProvider.available())) {
+        return {
+          exitCode: 1,
+          error: `Decision model ${config.model} is not available at ${config.baseUrl}.`,
+        };
+      }
+    }
+    const report = await runDecisionBenchmark({
+      provider: liveProvider,
+      model: config?.model,
+      live: live || Boolean(services.decisionProvider),
+    });
+    return {
+      exitCode: 0,
+      output: json ? JSON.stringify(report, null, 2) : formatDecisionBenchmarkReport(report),
+    };
+  }
   if (action === "status") {
     if (!config)
       return {

@@ -2,6 +2,10 @@ import { join } from "node:path";
 import { debugLog } from "../core/debug.js";
 import { scanProject } from "../intelligence/scanner.js";
 import {
+  formatEmbeddingBenchmarkReport,
+  runEmbeddingBenchmark,
+} from "../models/model-benchmark.js";
+import {
   buildCoveringTestQuery,
   createOllamaEmbeddingProvider,
   inspectSemanticIndexFreshness,
@@ -26,9 +30,50 @@ export { executeSemanticQuery, type SemanticQueryExecutionResult } from "./seman
 export async function handleSemantic(ctx: CommandContext): Promise<CommandResult> {
   const { args, root, aiw, fs, services } = ctx;
   const usage =
-    "Usage: aiw semantic index [--full] | aiw semantic query <query> [--text=<query>] [--mode=hybrid|vector|lexical] [--top-k=N] [--path=prefix|glob] [--exclude-tests] [--rerank] [--refresh] [--json] | aiw semantic judge-context --paths=a.ts,b.ts [--budget=N] | aiw semantic status";
+    "Usage: aiw semantic index [--full] | aiw semantic query <query> [--text=<query>] [--mode=hybrid|vector|lexical] [--top-k=N] [--path=prefix|glob] [--exclude-tests] [--rerank] [--refresh] [--json] | aiw semantic bench [--live] [--top-k=N] [--json] | aiw semantic judge-context --paths=a.ts,b.ts [--budget=N] | aiw semantic status";
   const action = args[1];
   const semanticConfig = loadSemanticConfig(fs, aiw);
+  if (action === "bench") {
+    const rest = args.slice(2);
+    const live = rest.includes("--live");
+    const json = rest.includes("--json");
+    const named = parseNamedOptions(
+      rest.filter((arg) => arg !== "--live" && arg !== "--json"),
+      ["top-k"],
+    );
+    if (!named) return { exitCode: 1, error: usage };
+    const topK = named["top-k"] !== undefined ? Number(named["top-k"]) : 3;
+    if (!Number.isInteger(topK) || topK < 1 || topK > 20) {
+      return { exitCode: 1, error: "--top-k must be an integer between 1 and 20." };
+    }
+    let liveProvider = services.embeddingProvider;
+    if (live && !liveProvider) {
+      if (!semanticConfig?.enabled) {
+        return {
+          exitCode: 1,
+          error:
+            "Semantic mapping is disabled. Enable semantic in .aiw/settings.yml to run `--live` benchmark, or omit `--live` for offline baseline.",
+        };
+      }
+      liveProvider = createOllamaEmbeddingProvider(semanticConfig);
+      if (!(await liveProvider.available())) {
+        return {
+          exitCode: 1,
+          error: `Semantic model ${semanticConfig.model} is not available at ${semanticConfig.baseUrl}.`,
+        };
+      }
+    }
+    const report = await runEmbeddingBenchmark({
+      provider: liveProvider,
+      config: semanticConfig ?? undefined,
+      topK,
+      live: live || Boolean(services.embeddingProvider),
+    });
+    return {
+      exitCode: 0,
+      output: json ? JSON.stringify(report, null, 2) : formatEmbeddingBenchmarkReport(report),
+    };
+  }
   if (action === "index") {
     if (!semanticConfig?.enabled)
       return {
@@ -129,9 +174,10 @@ export async function handleSemantic(ctx: CommandContext): Promise<CommandResult
     if (!Number.isFinite(budget) || budget <= 0)
       return { exitCode: 1, error: "--budget must be a positive number." };
     const chunks: { file: string; excerpt: string }[] = [];
+    const parsedIndex = parseSemanticIndex(fs.read(indexPath));
     for (const path of paths) {
       const matches = await querySemanticIndex(
-        parseSemanticIndex(fs.read(indexPath)),
+        parsedIndex,
         buildCoveringTestQuery(path),
         provider,
         config,

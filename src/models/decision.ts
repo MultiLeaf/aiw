@@ -40,7 +40,30 @@ export type DecisionRequest = {
   questions: Record<string, DecisionQuestion>;
 };
 
-export type DecisionResponse = { model: string; answers: Record<string, DecisionAnswer> };
+export type DecisionTokenUsage = {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  label: "measured" | "estimated";
+};
+
+export type DecisionResponse = {
+  model: string;
+  answers: Record<string, DecisionAnswer>;
+  usage?: DecisionTokenUsage;
+};
+
+export const MAX_DECISION_STATE_CHARS = 12_000;
+
+/** Bound oversized state payloads while preserving both leading context and trailing verification summaries. */
+export function boundDecisionState(state: string, maxChars = MAX_DECISION_STATE_CHARS): string {
+  if (state.length <= maxChars) return state;
+  const marker = "\n...[truncated for decision budget]...\n";
+  const available = Math.max(200, maxChars - marker.length);
+  const headChars = Math.ceil(available * 0.65);
+  const tailChars = available - headChars;
+  return `${state.slice(0, headChars)}${marker}${state.slice(state.length - tailChars)}`;
+}
 
 export type DecisionProvider = {
   available(): Promise<boolean>;
@@ -277,6 +300,11 @@ export function parseOpenAiDecisionCompletion(
   const outer = JSON.parse(bodyText) as {
     model?: unknown;
     choices?: Array<{ message?: { content?: unknown } }>;
+    usage?: {
+      prompt_tokens?: unknown;
+      completion_tokens?: unknown;
+      total_tokens?: unknown;
+    };
   };
   const content = outer?.choices?.[0]?.message?.content;
   if (typeof content !== "string" || content.trim() === "")
@@ -330,9 +358,27 @@ export function parseOpenAiDecisionCompletion(
       };
     }
   }
+  const rawUsage = outer.usage;
+  let usage: DecisionTokenUsage | undefined;
+  if (
+    rawUsage &&
+    typeof rawUsage.prompt_tokens === "number" &&
+    Number.isFinite(rawUsage.prompt_tokens) &&
+    typeof rawUsage.completion_tokens === "number" &&
+    Number.isFinite(rawUsage.completion_tokens)
+  ) {
+    const promptTokens = Math.max(0, Math.round(rawUsage.prompt_tokens));
+    const completionTokens = Math.max(0, Math.round(rawUsage.completion_tokens));
+    const totalTokens =
+      typeof rawUsage.total_tokens === "number" && Number.isFinite(rawUsage.total_tokens)
+        ? Math.max(0, Math.round(rawUsage.total_tokens))
+        : promptTokens + completionTokens;
+    usage = { promptTokens, completionTokens, totalTokens, label: "measured" };
+  }
   return {
     model: typeof outer.model === "string" && outer.model.trim() ? outer.model : fallbackModel,
     answers: normalized,
+    ...(usage ? { usage } : {}),
   };
 }
 
@@ -443,14 +489,11 @@ export function buildRecommendationRankingRequest(
   for (const candidate of candidates) {
     questions[candidate.id] = {
       type: "score",
-      instructions: `Confirmed project profile: ${profileSummary}.\nRate from 0 to 1 how relevant this capability recommendation is to that profile.\n\nRecommendation ${candidate.id}: ${candidate.rationale}\nEvidence: ${candidate.evidence.join(", ")}`,
-      criteria: [
-        "0 = irrelevant to the confirmed profile",
-        "1 = highly relevant to the confirmed profile",
-      ],
+      instructions: `Rate relevance (0..1) of ${candidate.id} to the project profile in state. Rationale: ${candidate.rationale}. Evidence: ${candidate.evidence.join(", ")}`,
+      criteria: ["0 = irrelevant", "1 = highly relevant"],
     };
   }
-  return { state: `Capability recommendation ranking for: ${profileSummary}`, questions };
+  return { state: `Confirmed project profile: ${profileSummary}`, questions };
 }
 
 export type SemanticRerankCandidate = { id: string; text: string };
@@ -463,8 +506,8 @@ export function buildSemanticRerankRequest(
   for (const candidate of candidates) {
     questions[candidate.id] = {
       type: "score",
-      instructions: `Rate from 0 to 1 how well this retrieval candidate answers the user query "${query}".\n\nCandidate:\n${candidate.text}`,
-      criteria: ["0 = irrelevant to the query", "1 = directly and completely answers the query"],
+      instructions: `Rate relevance (0..1) of this candidate to the query in state:\n${candidate.text}`,
+      criteria: ["0 = irrelevant", "1 = directly answers query"],
     };
   }
   return { state: `Semantic retrieval rerank for query: ${query}`, questions };
@@ -472,7 +515,7 @@ export function buildSemanticRerankRequest(
 
 export function buildEvidenceTriageRequest(artifact: string): DecisionRequest {
   return {
-    state: artifact,
+    state: boundDecisionState(artifact),
     questions: {
       evidence_complete: {
         type: "noul",
