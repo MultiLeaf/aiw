@@ -106,6 +106,7 @@ export const TELEMETRY_COMMANDS: ReadonlySet<string> = new Set([
   "migrate",
   "next",
   "orchestrate",
+  "pack",
   "package",
   "plan",
   "plugin",

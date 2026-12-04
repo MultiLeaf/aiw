@@ -85,3 +85,9 @@
 - [x] **V110-001** Add guided one-step `aiw setup` command chaining `install → scan → recommend → sync → optional MCP/hooks/semantic → doctor` in both interactive and `--yes` / `--dry-run` modes without manual fingerprint copy-paste.
 - [x] **V110-002** Add `aiw next --run` (execute next step or prompt for human gate approval) and `aiw task start --auto` (automatic `light` vs `full` lane suggestion from repository/risk signals).
 - [x] **V110-003** Add incremental lazy auto-refresh to MCP `aiw_semantic_query` so changed files are re-indexed automatically by content hash with graceful offline fallback.
+
+## Version 1.2.0 — Remote Stack Pack Ecosystem & GitHub Bridge
+
+- [x] **V120-001** Add `aiw pack <install|list|update|remove>` to install, verify (SHA-256), cache (`.aiw/packs/`), lock (`.aiw/lock.yml`), and resolve optional stack packs from the curated remote registry.
+- [ ] **V120-002** Add native GitHub bridge (`aiw task start --issue=<N>` and `aiw pr --open`) importing issue metadata into workflow start and opening/updating PRs with traceability, verification, and risk summaries.
+- [ ] **V120-003** Refresh `README.md` to lead with the modern `v1.1+` ergonomics flow (`aiw setup`, `aiw task start --auto`, `aiw next --run`, MCP auto-refresh, and curated stack packs).

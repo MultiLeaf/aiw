@@ -7,6 +7,7 @@ import { generationCommands } from "./commands/generation.js";
 import { intelligenceCommands } from "./commands/intelligence.js";
 import { mcpCommands } from "./commands/mcp.js";
 import { migrationCommands } from "./commands/migration.js";
+import { packCommands } from "./commands/pack.js";
 import { packagesPolicyCommands } from "./commands/packages-policy.js";
 import { runtimeToolsCommands } from "./commands/runtime-tools.js";
 import { sddArtifactsCommands } from "./commands/sdd-artifacts.js";
@@ -29,6 +30,7 @@ const COMMAND_HANDLERS: Record<string, CommandHandler> = {
   ...migrationCommands,
   ...intelligenceCommands,
   ...generationCommands,
+  ...packCommands,
   ...packagesPolicyCommands,
   ...evalProposalsCommands,
   ...contextUsageCommands,
@@ -99,6 +101,7 @@ export const HELP_OUTPUT = [
   "",
   "Packages, skills & policy:",
   "  aiw registry [--search=query] [--stacks] [--remote[=url]] [--private=name] | registry configure --file=path [--replace]",
+  "  aiw pack <list|install|update|remove> [stack|pack-id] [--remote[=url]] [--allow=network:external] [--json]",
   "  aiw skills <search|inspect|install|check|update> [options]",
   "  aiw package <validate|resolve|audit|verify> [--package=path] [--checksum=sha256]",
   "  aiw validate [--package=path] | resolve --package=path | update [--dry-run] [--add=type/id,...]",
