@@ -1,6 +1,4 @@
-import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { normalizeTarget } from "../adapters/adapter.js";
 import { executeSemanticQuery } from "../commands/intelligence.js";
 import type { WorkflowServices } from "../commands/types.js";
 import { APPROVAL_STAGES, type HumanApprovalStage } from "../sdd/human-approval.js";
@@ -17,29 +15,23 @@ import {
   readStageDigests,
   type McpResourceDefinition,
 } from "./resources.js";
+import { MCP_SERVER_NAME } from "./config.js";
+import { MCP_TOOLS, type McpToolDefinition } from "./tools.js";
 import type { StandardStatus } from "../intelligence/standards.js";
 import type { CommandResult, FileSystem } from "../core/types.js";
 
 export {
   createSemanticIndexCache,
   MCP_RESOURCES,
+  MCP_TOOLS,
   type McpResourceDefinition,
+  type McpToolDefinition,
   type SemanticIndexCache,
   type SemanticIndexCacheStats,
 };
+export * from "./config.js";
 
 export const MCP_PROTOCOL_VERSION = "2024-11-05";
-export const MCP_SERVER_NAME = "ai-workflow";
-export const MCP_TARGETS = [
-  "claude",
-  "cursor",
-  "codex",
-  "gemini",
-  "antigravity",
-  "copilot",
-  "universal",
-] as const;
-export type McpTarget = (typeof MCP_TARGETS)[number];
 
 export interface McpJsonRpcRequest {
   jsonrpc?: string;
@@ -55,12 +47,6 @@ export interface McpJsonRpcResponse {
   error?: { code: number; message: string; data?: unknown };
 }
 
-export interface McpToolDefinition {
-  name: string;
-  description: string;
-  inputSchema: Record<string, unknown>;
-}
-
 export interface McpServerContext {
   root: string;
   aiw: string;
@@ -71,188 +57,6 @@ export interface McpServerContext {
   /** Optional in-memory cache for semantic index and query embeddings across requests. */
   cache?: SemanticIndexCache;
 }
-
-export const MCP_TOOLS: readonly McpToolDefinition[] = [
-  {
-    name: "aiw_semantic_query",
-    description:
-      "Search the repository using hybrid BM25 lexical + semantic vector retrieval (Reciprocal Rank Fusion). Falls back gracefully to BM25 lexical search when embeddings are disabled or Ollama is offline. Results are retrieval aids; verify against files before relying on them.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        query: {
-          type: "string",
-          description: "Natural-language question or code terms to locate in the repository.",
-        },
-        mode: {
-          type: "string",
-          enum: ["hybrid", "vector", "lexical"],
-          description: "Retrieval mode (default: hybrid).",
-        },
-        refresh: {
-          type: "boolean",
-          description:
-            "If true, force an incremental refresh before querying; if false, skip automatic stale-file refresh (default: auto-refresh incrementally when files change).",
-        },
-        rerank: {
-          type: "boolean",
-          description:
-            "If true and a decision model is enabled, rerank top candidates (default: false).",
-        },
-        topK: {
-          type: "integer",
-          minimum: 1,
-          maximum: 50,
-          description: "Maximum number of matches to return.",
-        },
-        path: {
-          type: "string",
-          description:
-            "Optional project-relative path prefix or glob filter (e.g. `src/` or `src/**/*.ts`).",
-        },
-        excludeTests: {
-          type: "boolean",
-          description: "If true, exclude test/spec files from matches (default: false).",
-        },
-      },
-      required: ["query"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "aiw_next",
-    description:
-      "Inspect the active AI Workflow session and return the exact next required stage, artifact, gate, or human approval command.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "aiw_status",
-    description:
-      "Return the repository's AI Workflow installation status, active workflow summary, and semantic index freshness.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "aiw_workflow_summary",
-    description:
-      "Return the structured stage tree, artifact paths, gate states, and next action for the active SDD workflow.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "aiw_risk_assess",
-    description:
-      "Run read-only content-based risk classification on changed repository files and return the risk tier, rationale, and recommended next command.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        baseRef: {
-          type: "string",
-          description:
-            "Optional Git base ref (for example HEAD or main) to compare changes against.",
-        },
-      },
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "aiw_read_slice",
-    description:
-      "Read a bounded 1-based inclusive line slice of a project-relative file (pairs with `startLine`/`endLine` returned by `aiw_semantic_query` to minimize token usage). Confined strictly to the repository root.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        file: {
-          type: "string",
-          description: "Project-relative file path (for example `src/mcp.ts`).",
-        },
-        startLine: {
-          type: "integer",
-          minimum: 1,
-          description: "1-based starting line number (default: 1).",
-        },
-        endLine: {
-          type: "integer",
-          minimum: 1,
-          description:
-            "1-based inclusive ending line number (default: startLine + 119; capped at 400 lines per call).",
-        },
-      },
-      required: ["file"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "aiw_stage_digest",
-    description:
-      "Read compact, fingerprint-bound digests of approved workflow stage artifacts instead of re-reading full markdown documents.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        stage: {
-          type: "string",
-          enum: [...APPROVAL_STAGES],
-          description:
-            "Optional workflow stage name. Omit to list all available digests for the active workflow.",
-        },
-      },
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "aiw_gate_check",
-    description:
-      "Run a read-only (`--observe`) quality gate check for a workflow stage to inspect missing sections, evidence, or ADR links without mutating workflow state.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        stage: {
-          type: "string",
-          enum: [...APPROVAL_STAGES],
-          description: "Workflow stage to inspect with the quality gate.",
-        },
-        triage: {
-          type: "boolean",
-          description:
-            "If true and a decision model is enabled, include advisory pre-triage output (default: false).",
-        },
-      },
-      required: ["stage"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "aiw_standards",
-    description:
-      "Read repository standards and conventions recorded under `.aiw/standards/`, filtered by confirmation status.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        status: {
-          type: "string",
-          enum: ["confirmed", "inferred", "rejected", "all"],
-          description: "Filter standards by status (default: confirmed).",
-        },
-        includeContent: {
-          type: "boolean",
-          description:
-            "If true, include full markdown content of each matching standard (default: true).",
-        },
-      },
-      additionalProperties: false,
-    },
-  },
-];
 
 function toolSuccess(payload: unknown, text?: string): Record<string, unknown> {
   return {
@@ -637,170 +441,4 @@ export async function runMcpStdioServer(
       output.write(`${JSON.stringify(response)}\n`);
     }
   }
-}
-
-export function normalizeMcpTarget(raw: string): McpTarget | undefined {
-  const normalized = normalizeTarget(raw.trim().toLowerCase());
-  if ((MCP_TARGETS as readonly string[]).includes(normalized)) return normalized as McpTarget;
-  return undefined;
-}
-
-export interface McpConfigDescriptor {
-  target: McpTarget;
-  configPath: string;
-  format: "json-mcpServers" | "json-vscode" | "toml-codex";
-}
-
-export function describeMcpConfig(target: McpTarget): McpConfigDescriptor {
-  if (target === "cursor")
-    return { target, configPath: ".cursor/mcp.json", format: "json-mcpServers" };
-  if (target === "gemini")
-    return { target, configPath: ".gemini/settings.json", format: "json-mcpServers" };
-  if (target === "antigravity")
-    return { target, configPath: ".agents/mcp.json", format: "json-mcpServers" };
-  if (target === "copilot")
-    return { target, configPath: ".vscode/mcp.json", format: "json-vscode" };
-  if (target === "codex") return { target, configPath: ".codex/config.toml", format: "toml-codex" };
-  return { target, configPath: ".mcp.json", format: "json-mcpServers" };
-}
-
-const STANDARD_SERVER_ENTRY = {
-  command: "npx",
-  args: ["-y", "@multileaf/ai-workflow", "mcp"],
-};
-
-const VSCODE_SERVER_ENTRY = {
-  type: "stdio",
-  command: "npx",
-  args: ["-y", "@multileaf/ai-workflow", "mcp"],
-};
-
-const CODEX_TOML_BLOCK = [
-  "[mcp_servers.ai-workflow]",
-  'command = "npx"',
-  'args = ["-y", "@multileaf/ai-workflow", "mcp"]',
-].join("\n");
-
-export function renderMcpConfigSnippet(target: McpTarget): string {
-  const descriptor = describeMcpConfig(target);
-  if (descriptor.format === "toml-codex") return `${CODEX_TOML_BLOCK}\n`;
-  if (descriptor.format === "json-vscode") {
-    return `${JSON.stringify({ servers: { [MCP_SERVER_NAME]: VSCODE_SERVER_ENTRY } }, null, 2)}\n`;
-  }
-  return `${JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: STANDARD_SERVER_ENTRY } }, null, 2)}\n`;
-}
-
-export interface McpInstallStatus {
-  target: McpTarget;
-  configPath: string;
-  state: "installed" | "missing" | "invalid";
-  detail?: string;
-}
-
-export function inspectMcpConfig(
-  fs: FileSystem,
-  root: string,
-  target: McpTarget,
-): McpInstallStatus {
-  const descriptor = describeMcpConfig(target);
-  const fullPath = join(root, descriptor.configPath);
-  if (!fs.exists(fullPath)) {
-    return { target, configPath: descriptor.configPath, state: "missing" };
-  }
-  const content = fs.read(fullPath);
-  if (descriptor.format === "toml-codex") {
-    const installed = /^\s*\[mcp_servers\.(?:"ai-workflow"|ai-workflow)\]/m.test(content);
-    return {
-      target,
-      configPath: descriptor.configPath,
-      state: installed ? "installed" : "missing",
-    };
-  }
-  try {
-    const parsed = JSON.parse(content) as Record<string, unknown>;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return {
-        target,
-        configPath: descriptor.configPath,
-        state: "invalid",
-        detail: "root must be a JSON object",
-      };
-    }
-    const containerKey = descriptor.format === "json-vscode" ? "servers" : "mcpServers";
-    const container = parsed[containerKey];
-    if (
-      container &&
-      typeof container === "object" &&
-      !Array.isArray(container) &&
-      Object.hasOwn(container, MCP_SERVER_NAME)
-    ) {
-      return { target, configPath: descriptor.configPath, state: "installed" };
-    }
-    return { target, configPath: descriptor.configPath, state: "missing" };
-  } catch (error) {
-    return {
-      target,
-      configPath: descriptor.configPath,
-      state: "invalid",
-      detail: error instanceof Error ? error.message : String(error),
-    };
-  }
-}
-
-export function installMcpConfig(
-  fs: FileSystem,
-  root: string,
-  target: McpTarget,
-  dryRun = false,
-): { configPath: string; changed: boolean; content: string } {
-  const descriptor = describeMcpConfig(target);
-  const fullPath = join(root, descriptor.configPath);
-  const exists = fs.exists(fullPath);
-
-  if (descriptor.format === "toml-codex") {
-    const existing = exists ? fs.read(fullPath) : "";
-    if (/^\s*\[mcp_servers\.(?:"ai-workflow"|ai-workflow)\]/m.test(existing)) {
-      return { configPath: descriptor.configPath, changed: false, content: existing };
-    }
-    const prefix = existing.trimEnd();
-    const updated = prefix ? `${prefix}\n\n${CODEX_TOML_BLOCK}\n` : `${CODEX_TOML_BLOCK}\n`;
-    if (!dryRun) fs.write(fullPath, updated);
-    return { configPath: descriptor.configPath, changed: true, content: updated };
-  }
-
-  let rootObj: Record<string, unknown> = {};
-  if (exists) {
-    const parsed = JSON.parse(fs.read(fullPath)) as unknown;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      throw new Error(`Existing ${descriptor.configPath} must contain a JSON object.`);
-    }
-    rootObj = parsed as Record<string, unknown>;
-  }
-  const containerKey = descriptor.format === "json-vscode" ? "servers" : "mcpServers";
-  const existingContainer = rootObj[containerKey];
-  if (
-    existingContainer !== undefined &&
-    (typeof existingContainer !== "object" ||
-      existingContainer === null ||
-      Array.isArray(existingContainer))
-  ) {
-    throw new Error(`Field \`${containerKey}\` in ${descriptor.configPath} must be an object.`);
-  }
-  const container: Record<string, unknown> = existingContainer
-    ? { ...(existingContainer as Record<string, unknown>) }
-    : {};
-  const entry = descriptor.format === "json-vscode" ? VSCODE_SERVER_ENTRY : STANDARD_SERVER_ENTRY;
-  const alreadyMatches = JSON.stringify(container[MCP_SERVER_NAME]) === JSON.stringify(entry);
-  if (alreadyMatches) {
-    return {
-      configPath: descriptor.configPath,
-      changed: false,
-      content: `${JSON.stringify(rootObj, null, 2)}\n`,
-    };
-  }
-  container[MCP_SERVER_NAME] = entry;
-  const updatedObj = { ...rootObj, [containerKey]: container };
-  const updated = `${JSON.stringify(updatedObj, null, 2)}\n`;
-  if (!dryRun) fs.write(fullPath, updated);
-  return { configPath: descriptor.configPath, changed: true, content: updated };
 }
