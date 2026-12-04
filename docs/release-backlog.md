@@ -96,3 +96,10 @@
 
 - [x] **V130-001** Make `aiw ui` interactive on `127.0.0.1` with session-token-protected gate approve/reject actions, stage artifact inspection, and live `sync --preview` diff review.
 - [x] **V130-002** Add `aiw ci init` to scaffold a turnkey GitHub Actions workflow running `aiw doctor`, `aiw policy check`, and detected repository quality commands on PRs.
+
+## Version 1.4.0 — Lean Docs, Token Efficiency, Telemetry UX & Role-Based Agents
+
+- [x] **V140-001** Slim down `README.md` into a concise landing page, split deep guides into focused `docs/*.md` files (`quickstart.md`, `sdd-workflow.md`, `local-ui-and-mcp.md`), and refresh all documentation to align with `v1.3+` commands and the modular domain architecture.
+- [ ] **V140-002** Review telemetry capture/visualization end-to-end and upgrade `aiw ui` to display rich telemetry & usage analytics (command frequency, latency distribution, top blockers, and token trends).
+- [ ] **V140-003** Build real benchmarks for embedding and decision models to measure token consumption and SDD impact; optimize token-bearing workflows (embeddings, heartbeat, checkpoints, digests) and evaluate CLI-first guidance vs MCP tool-schema overhead.
+- [ ] **V140-004** Actively integrate agents into SDD stages by modeling neutral role-based agents that each target adapter compiles into specialized native harness agents.
