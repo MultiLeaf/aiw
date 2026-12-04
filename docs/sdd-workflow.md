@@ -4,6 +4,18 @@ AI Workflow scales ceremony to risk. Small, well-understood changes run in a fas
 
 See [Architecture — Current flow](architecture.md#current-flow) for the full state diagram and CI enforcement layers.
 
+## Harness-first execution model
+
+In day-to-day work, **you stay inside your coding harness** (chat + installed skills) and let the agent operate `aiw` as its deterministic control plane:
+
+| Actor                                   | Role in the workflow                                                                                                                      | Typical entry points                                                                   |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| **You (in harness chat)**               | Start work, clarify requirements, review artifacts, and approve human gates                                                               | `/ticket`, `/brainstorming`, `/bugfix-diagnosis`, `/research`, natural-language prompt |
+| **Agent (in harness)**                  | Follows installed skills/rules, writes specs/plans/code/tests, and calls `aiw` CLI commands under the hood for state, gates, and recovery | `aiw task start`, `aiw next`, `aiw gate`, `aiw verify`, `aiw trace`, `aiw digest`      |
+| **You (local UI / terminal, optional)** | Inspect stage artifacts visually, approve/reject gates, or check CI/repo health                                                           | `aiw ui`, `aiw approve`, `aiw reject`, `aiw pr`, `aiw doctor`                          |
+
+The CLI reference below documents the exact commands your agent invokes (and that you can run directly anytime for inspection, approvals, or automation).
+
 ## Risk assessment & lane selection
 
 Classify current repository changes deterministically (read-only, content-based):

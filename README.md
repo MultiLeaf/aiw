@@ -18,26 +18,17 @@ npx @multileaf/ai-workflow setup --target claude
 
 Prefer granular steps or agent-driven `/ai-init`? See [Quickstart & Installation](docs/quickstart.md).
 
-## Daily workflow
+## Daily workflow (inside your harness)
 
-Each Git branch or worktree keeps isolated workflow state under `.aiw/workflows/<branch>/`:
+Once configured, you work **inside your AI harness** — not manually in the terminal:
 
-```bash
-# Start a task (auto-classifies light vs full lane, or imports a GitHub issue)
-npx @multileaf/ai-workflow task start --auto --ticket=TEAM-7 --title="Fix README typo"
-npx @multileaf/ai-workflow task start --issue=42 --auto
+1. **Start from chat or a skill** in Claude Code, Codex, Cursor, Gemini CLI, Antigravity, or Copilot:
+   - Have a ticket or GitHub issue? Use `/ticket` (or ask your agent to work on issue `#42`).
+   - Exploring an idea or debugging? Use `/brainstorming`, `/bugfix-diagnosis`, or `/research`.
+2. **Your agent drives `aiw` under the hood** as a deterministic state & verification engine (per-branch ledgers in `.aiw/workflows/<branch>/`, mechanical `aiw gate` checks, risk scoring, TDD verification, traceability, and compact digests for context recovery).
+3. **You review and approve gates** in chat, in the local dashboard (`npx @multileaf/ai-workflow ui`), or via terminal (`aiw approve` / `aiw next`).
 
-# Inspect or run the exact next step (never auto-approves human gates non-interactively)
-npx @multileaf/ai-workflow next --run
-
-# Open or update a PR with risk assessment, traceability, and SDD stage summary
-npx @multileaf/ai-workflow pr --open --dry-run
-
-# Inspect artifacts, approve/reject gates, and review sync diffs locally on 127.0.0.1
-npx @multileaf/ai-workflow ui
-```
-
-Full stage-by-stage reference (light lane, full SDD gates, `risk assess`, `verify`, `trace`, concurrent workflows): [SDD Workflow Guide](docs/sdd-workflow.md).
+> Need to inspect state or approve a gate manually? Run `npx @multileaf/ai-workflow next`, `npx @multileaf/ai-workflow ui`, or see the full [SDD Workflow Guide](docs/sdd-workflow.md) for the complete stage and CLI reference.
 
 ## Capabilities at a glance
 
