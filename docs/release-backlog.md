@@ -95,4 +95,4 @@
 ## Version 1.3.0 — Teams & Interactive UX
 
 - [x] **V130-001** Make `aiw ui` interactive on `127.0.0.1` with session-token-protected gate approve/reject actions, stage artifact inspection, and live `sync --preview` diff review.
-- [ ] **V130-002** Add `aiw ci init` to scaffold a turnkey GitHub Actions workflow running `aiw doctor`, `aiw policy check`, and detected repository quality commands on PRs.
+- [x] **V130-002** Add `aiw ci init` to scaffold a turnkey GitHub Actions workflow running `aiw doctor`, `aiw policy check`, and detected repository quality commands on PRs.
