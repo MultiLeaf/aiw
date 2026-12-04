@@ -100,6 +100,7 @@ export async function executeSemanticQuery(
   parsed: SemanticQueryArgs,
   options: {
     allowLexicalFallbackWhenDisabled?: boolean;
+    autoRefreshIfStale?: boolean;
     indexCache?: SemanticIndexCache;
   } = {},
 ): Promise<SemanticQueryExecutionResult> {
@@ -160,7 +161,9 @@ export async function executeSemanticQuery(
     };
   }
 
-  if (!hadExistingIndex && !parsed.refresh) {
+  const shouldBuildMissingIndex =
+    !hadExistingIndex && (parsed.refresh || options.autoRefreshIfStale);
+  if (!hadExistingIndex && !shouldBuildMissingIndex) {
     if (options.allowLexicalFallbackWhenDisabled) {
       advisories.push(
         "Advisory: semantic index is missing; returning lexical BM25 fallback matches (pass refresh=true or run `aiw semantic index` to build vectors).",
@@ -197,14 +200,16 @@ export async function executeSemanticQuery(
   }
 
   let index: SemanticIndex;
-  if (parsed.refresh) {
+  if (parsed.refresh || !hadExistingIndex) {
     const refreshed = await buildAndSaveSemanticIndex(ctx, effectiveConfig, provider, false);
     index = refreshed.index;
     options.indexCache?.setIndex(indexPath, index);
     const embedded = refreshed.stats?.embeddedChunks ?? index.chunks.length;
     const reused = refreshed.stats?.reusedChunks ?? 0;
     if (!hadExistingIndex || embedded > 0) {
-      advisories.push(`Index refreshed: ${embedded} embedded, ${reused} reused.`);
+      advisories.push(
+        `${parsed.refresh ? "Index refreshed" : "Index auto-refreshed"}: ${embedded} embedded, ${reused} reused.`,
+      );
     }
   } else {
     index = loadCachedIndex();
@@ -216,7 +221,21 @@ export async function executeSemanticQuery(
         async (file) => readIndexableFile(fs, root, file),
         effectiveConfig,
       );
-      if (!freshness.incremental) {
+      if (options.autoRefreshIfStale && (!freshness.incremental || freshness.totalStale > 0)) {
+        try {
+          const refreshed = await buildAndSaveSemanticIndex(ctx, effectiveConfig, provider, false);
+          index = refreshed.index;
+          options.indexCache?.setIndex(indexPath, index);
+          const embedded = refreshed.stats?.embeddedChunks ?? index.chunks.length;
+          const reused = refreshed.stats?.reusedChunks ?? 0;
+          advisories.push(`Index auto-refreshed: ${embedded} embedded, ${reused} reused.`);
+        } catch (refreshError) {
+          debugLog("models", "lazy semantic auto-refresh failed; using cached index", refreshError);
+          advisories.push(
+            `Advisory: automatic index refresh failed (${refreshError instanceof Error ? refreshError.message : String(refreshError)}); querying cached index.`,
+          );
+        }
+      } else if (!freshness.incremental) {
         advisories.push(
           "Advisory: semantic index predates incremental hashing; pass --refresh or run `aiw semantic index` to upgrade.",
         );

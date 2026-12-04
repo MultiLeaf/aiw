@@ -84,7 +84,7 @@ describe("V25-002 MCP v2 (caching, new read-only tools, MCP resources)", () => {
           method: "tools/call",
           params: {
             name: "aiw_semantic_query",
-            arguments: { query: "alphaToken", mode: "vector" },
+            arguments: { query: "alphaToken", mode: "vector", refresh: false },
           },
         },
         ctx,
@@ -106,7 +106,7 @@ describe("V25-002 MCP v2 (caching, new read-only tools, MCP resources)", () => {
           method: "tools/call",
           params: {
             name: "aiw_semantic_query",
-            arguments: { query: "alphaToken", mode: "vector" },
+            arguments: { query: "alphaToken", mode: "vector", refresh: false },
           },
         },
         ctx,
@@ -141,7 +141,7 @@ describe("V25-002 MCP v2 (caching, new read-only tools, MCP resources)", () => {
           method: "tools/call",
           params: {
             name: "aiw_semantic_query",
-            arguments: { query: "betaService", mode: "hybrid" },
+            arguments: { query: "betaService", mode: "hybrid", refresh: false },
           },
         },
         ctx,
