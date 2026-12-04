@@ -6,6 +6,14 @@ Development follows TDD:
 Red → Green → Refactor → Verify
 ```
 
+## Test organization
+
+Tests are organized by scope and domain, never by release version or ticket number:
+
+- **Unit tests (`src/**/*.test.ts`)**: Co-located beside the module under test (for example, `src/decision.test.ts`, `src/contracts.test.ts`, `src/ci-init.test.ts`). Fast, deterministic, and focused on pure functions and domain modules. Run individually with `npm run test:unit`.
+- **Integration tests (`tests/integration/<area>/*.integration.test.ts`)**: Separated into a dedicated root directory grouped by subsystem (`adapters/`, `cli/`, `mcp/`, `tooling/`, `ui/`, `workflow/`). Covers real filesystem/Git workflows, HTTP servers, MCP request handling, and multi-command CLI lifecycles. Run individually with `npm run test:integration`.
+- **Full suite (`npm test`)**: Runs both unit and integration suites via `vitest.config.ts`.
+
 ## Required checks
 
 - Unit tests for pure functions and domain services.

@@ -1,6 +1,6 @@
 # AI Workflow v1.0.0 Stability Contracts
 
-This document records the frozen v1.0.0 compatibility contracts enforced by `src/contracts.ts` and `src/v100-002.test.ts`. Within the `1.x` release line, changes to these surfaces are strictly additive; breaking removals or renames require a `2.0.0` major release.
+This document records the frozen v1.0.0 compatibility contracts enforced by `src/contracts.ts` and `src/contracts.test.ts`. Within the `1.x` release line, changes to these surfaces are strictly additive; breaking removals or renames require a `2.0.0` major release.
 
 ## 1. `.aiw/` State Schemas
 

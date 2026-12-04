@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { run } from "./cli.js";
 import { DEFAULT_SEMANTIC_CONFIG, type EmbeddingProvider, type SemanticIndex } from "./semantic.js";
 import {
+  filterBySearchPath,
   queryHybridSemanticIndex,
   queryLexicalChunks,
   tokenizeSearchText,
@@ -162,5 +163,26 @@ describe("hybrid BM25 + vector search", () => {
     } finally {
       await rm(cwd, { recursive: true, force: true });
     }
+  });
+
+  it("filters chunks by path prefix, glob, and --exclude-tests", () => {
+    const items = [
+      { file: "src/auth/login.ts" },
+      { file: "src/auth/login.test.ts" },
+      { file: "src/billing/invoice.ts" },
+      { file: "docs/auth.md" },
+    ];
+    expect(filterBySearchPath(items, { pathFilter: "src/auth" }).map((i) => i.file)).toEqual([
+      "src/auth/login.ts",
+      "src/auth/login.test.ts",
+    ]);
+    expect(
+      filterBySearchPath(items, { pathFilter: "src/**/*.ts", excludeTests: true }).map(
+        (i) => i.file,
+      ),
+    ).toEqual(["src/auth/login.ts", "src/billing/invoice.ts"]);
+    expect(filterBySearchPath(items, { excludeTests: true }).map((i) => i.file)).not.toContain(
+      "src/auth/login.test.ts",
+    );
   });
 });

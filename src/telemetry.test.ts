@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createTelemetryEvent,
   ensureTelemetryBufferIgnored,
+  extractBlockingReasonCode,
   isTelemetryConfigured,
   maybeOfferTelemetryConsent,
   purgeTelemetryBuffer,
@@ -210,3 +211,75 @@ function memoryFs(files: Record<string, string>): FileSystem {
     },
   };
 }
+
+describe("telemetry reason codes and latency summaries", () => {
+  it("extracts allowlisted blocking reason codes and rejects arbitrary error strings", () => {
+    expect(extractBlockingReasonCode("Blocked [reason: gate_evidence_missing] fix artifact")).toBe(
+      "gate_evidence_missing",
+    );
+    expect(extractBlockingReasonCode("Error [reason: secret_user_path]")).toBeUndefined();
+    expect(extractBlockingReasonCode("plain failure without reason")).toBeUndefined();
+
+    const event = createTelemetryEvent(
+      "gate",
+      { exitCode: 1, error: "Blocked [reason: approval_gate_missing]" },
+      enabled,
+      { durationMs: 42.6, target: "codex" },
+    );
+    expect(event).toEqual({
+      schema: 1,
+      command: "gate",
+      outcome: "failure",
+      durationMs: 43,
+      reasonCode: "approval_gate_missing",
+      target: "codex",
+    });
+
+    const sanitized = createTelemetryEvent("scan", { exitCode: 1 }, enabled, {
+      durationMs: -5,
+      reasonCode: "not_in_allowlist",
+      target: "custom-secret-host",
+    });
+    expect(sanitized).toEqual({ schema: 1, command: "scan", outcome: "failure" });
+  });
+
+  it("computes p50/p95/max latency and top blocking reasons in summarizeTelemetryEvents", () => {
+    const summary = summarizeTelemetryEvents([
+      { schema: 1, command: "status", outcome: "success", durationMs: 10, target: "codex" },
+      { schema: 1, command: "status", outcome: "success", durationMs: 30, target: "codex" },
+      {
+        schema: 1,
+        command: "gate",
+        outcome: "failure",
+        durationMs: 120,
+        reasonCode: "gate_evidence_missing",
+      },
+      {
+        schema: 1,
+        command: "gate",
+        outcome: "failure",
+        durationMs: 200,
+        reasonCode: "gate_evidence_missing",
+      },
+      {
+        schema: 1,
+        command: "approve",
+        outcome: "failure",
+        durationMs: 50,
+        reasonCode: "approval_gate_missing",
+      },
+    ]);
+    expect(summary.latency).toEqual({
+      count: 5,
+      p50Ms: 50,
+      p95Ms: 200,
+      maxMs: 200,
+    });
+    expect(summary.topBlockers).toEqual([
+      { reasonCode: "gate_evidence_missing", count: 2 },
+      { reasonCode: "approval_gate_missing", count: 1 },
+    ]);
+    const gateStats = summary.topCommands.find((c) => c.command === "gate");
+    expect(gateStats?.avgMs).toBe(160);
+  });
+});

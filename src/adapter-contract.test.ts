@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { renderAiInit } from "./adapter.js";
 import {
   getAdapterCapabilities,
   ADAPTER_CAPABILITIES,
@@ -26,5 +27,16 @@ describe("adapter capability contract", () => {
     expect(serializeAdapterCapabilities("codex")).toContain(
       "events: [install, update, remove, validate]",
     );
+  });
+
+  it("includes aiw next, batch --skip, light lane, bugfix/assess, MCP, and hooks in ai-init", () => {
+    const aiInit = renderAiInit("codex");
+    expect(aiInit).toContain("aiw next");
+    expect(aiInit).toContain("--skip=brainstorming,product-requirements");
+    expect(aiInit).toContain("--lane=light");
+    expect(aiInit).toContain("--process=bugfix");
+    expect(aiInit).toContain("--process=idea-assessment");
+    expect(aiInit).toContain("aiw mcp install");
+    expect(aiInit).toContain("aiw hooks install");
   });
 });

@@ -3,18 +3,24 @@ import type { FileSystem } from "./types.js";
 import {
   buildSemanticIndex,
   chunkText,
+  chunkTextWithLines,
   cosineSimilarity,
   createOllamaEmbeddingProvider,
+  decodeFloat32Base64,
+  encodeFloat32Base64,
+  normalizeVectorFloat32,
   parseSemanticMapping,
   DEFAULT_SEMANTIC_CONFIG,
   parseSemanticConfig,
   parseSemanticIndex,
+  parseSemanticQueryArgs,
   querySemanticIndex,
   rerankSemanticMatches,
   serializeSemanticIndex,
   suggestSemanticContext,
   type EmbeddingProvider,
   type SemanticConfig,
+  type SemanticIndex,
   type SemanticIndexBuildStats,
 } from "./semantic.js";
 
@@ -525,5 +531,78 @@ describe("judge context rendering (OPP-008)", () => {
     expect(rendered).toContain("context aid (retrieval");
     expect(rendered).toContain("src/caller.ts");
     expect(rendered).not.toContain("src/types.ts"); // over budget
+  });
+});
+
+describe("semantic engine v2 binary vectors, line ranges, and query arg parsing", () => {
+  it("encodes unit-normalized Float32 base64 vectors much smaller than raw JSON arrays and round-trips cleanly", () => {
+    const raw = Array.from({ length: 768 }, (_, i) => Math.sin(i * 0.137));
+    const normalized = normalizeVectorFloat32(raw);
+    const norm = Math.sqrt(normalized.reduce((acc, v) => acc + v * v, 0));
+    expect(norm).toBeCloseTo(1, 5);
+
+    const b64 = encodeFloat32Base64(normalized);
+    expect(decodeFloat32Base64(b64)).toEqual(normalized);
+    expect(b64.length).toBeLessThan(JSON.stringify(raw).length / 3);
+  });
+
+  it("chunks text with accurate 1-based startLine/endLine and boundary overlap", () => {
+    const lines = Array.from({ length: 30 }, (_, i) => `export const line_${i + 1} = ${i + 1};`);
+    const content = lines.join("\n");
+    const chunks = chunkTextWithLines(content, 240, 3);
+    expect(chunks.length).toBeGreaterThan(2);
+    expect(chunks[0].startLine).toBe(1);
+    expect(chunks[0].endLine).toBeGreaterThan(1);
+    expect(chunks[1].startLine).toBeLessThanOrEqual(chunks[0].endLine);
+    expect(chunks[1].startLine).toBeGreaterThan(chunks[0].startLine);
+    expect(chunks[chunks.length - 1].endLine).toBe(30);
+  });
+
+  it("serializes schema:2 indexes with vectorB64 and remains backward-compatible with schema:1", async () => {
+    const provider: EmbeddingProvider = {
+      available: async (): Promise<boolean> => true,
+      embed: async (texts): Promise<number[][]> => texts.map(() => [3, 4, 0]),
+    };
+    const index = await buildSemanticIndex(
+      ["src/a.ts"],
+      async () => "line1\nline2\nline3",
+      provider,
+      { ...DEFAULT_SEMANTIC_CONFIG, enabled: true },
+    );
+    expect(index.schema).toBe(2);
+    expect(index.chunks[0].startLine).toBe(1);
+    expect(index.chunks[0].endLine).toBe(3);
+
+    const serialized = serializeSemanticIndex(index);
+    const rawJson = JSON.parse(serialized) as {
+      schema: number;
+      chunks: { vectorB64?: string; vector?: number[]; startLine?: number; endLine?: number }[];
+    };
+    expect(rawJson.schema).toBe(2);
+    expect(typeof rawJson.chunks[0].vectorB64).toBe("string");
+    expect(rawJson.chunks[0].vector).toBeUndefined();
+    expect(parseSemanticIndex(serialized)).toEqual(index);
+
+    const legacyV1: SemanticIndex = {
+      schema: 1,
+      model: "nomic-embed-text",
+      chunks: [{ file: "src/legacy.ts", text: "export const legacy = 1;", vector: [1, 0] }],
+    };
+    expect(parseSemanticIndex(JSON.stringify(legacyV1))).toEqual(legacyV1);
+  });
+
+  it("parses --path and --exclude-tests query arguments cleanly", () => {
+    expect(
+      parseSemanticQueryArgs(["login", "--path=src/auth", "--exclude-tests", "--json"]),
+    ).toEqual({
+      text: "login",
+      rerank: false,
+      refresh: false,
+      mode: "hybrid",
+      json: true,
+      pathFilter: "src/auth",
+      excludeTests: true,
+    });
+    expect(parseSemanticQueryArgs(["login", "--path="])).toBeUndefined();
   });
 });

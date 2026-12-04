@@ -161,4 +161,23 @@ describe("src/commands/workflow-state helpers", () => {
     }
     expect(normalizeCommand("  NPM   Run   Test  ")).toBe("npm run test");
   });
+
+  it("keeps modularized intelligence and runtime-tools command modules under 450 LOC", () => {
+    const modules = [
+      "src/commands/intelligence.ts",
+      "src/commands/scan.ts",
+      "src/commands/decision-cmd.ts",
+      "src/commands/semantic-cmd.ts",
+      "src/commands/semantic-query.ts",
+      "src/commands/runtime-tools.ts",
+      "src/commands/orchestrate-cmd.ts",
+      "src/commands/telemetry-cmd.ts",
+      "src/commands/hooks-heartbeat.ts",
+      "src/commands/ui-plugin.ts",
+    ];
+    for (const file of modules) {
+      const lines = readFileSync(file, "utf8").split("\n").length;
+      expect(lines, `${file} exceeded 450 LOC (${lines})`).toBeLessThanOrEqual(450);
+    }
+  });
 });
