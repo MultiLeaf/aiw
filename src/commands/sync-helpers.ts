@@ -7,6 +7,7 @@ import {
 } from "../adapter.js";
 import { BlockingError, describeBlockingReason } from "../blocking-reasons.js";
 import { loadAllStackPackResources, loadBundledResources } from "../bundled-resources.js";
+import { loadInstalledProjectPacks } from "../pack-manager.js";
 import { assertSafeProjectPath } from "../files.js";
 import { generateProjectResources } from "../generator.js";
 import { stageFingerprint } from "../human-approval.js";
@@ -192,7 +193,11 @@ export function syncSelectedResources(
 } {
   const target = parseManifest(fs.read(join(aiw, "manifest.yml"))).target.active;
   const resourceSelections = resourcesForCapabilities(selected);
-  const bundled = [...loadBundledResources(target), ...loadAllStackPackResources(target)];
+  const bundled = [
+    ...loadBundledResources(target),
+    ...loadAllStackPackResources(target),
+    ...loadInstalledProjectPacks(fs, aiw, target),
+  ];
   const bundleByKey = new Map(
     bundled.map((resource) => [`${resource.type}/${resource.id}`, resource]),
   );

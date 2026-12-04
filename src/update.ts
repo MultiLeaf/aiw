@@ -3,6 +3,7 @@ import type { FileSystem } from "./types.js";
 import type { Target } from "./types.js";
 import { parseOwnership, createOwnedFile, type OwnedFile } from "./ownership.js";
 import { loadAllStackPackResources, loadBundledResources } from "./bundled-resources.js";
+import { loadInstalledProjectPacks } from "./pack-manager.js";
 import { checksumPackage } from "./package-integrity.js";
 import { resourcesForCapabilities } from "./recommendations.js";
 
@@ -42,10 +43,11 @@ export function computeUpdatePlan(input: UpdatePlanInput): UpdatePlan {
   const bundle =
     input.bundle ??
     new Map(
-      [...loadBundledResources(target), ...loadAllStackPackResources(target)].map((r) => [
-        `${r.type}/${r.id}`,
-        r,
-      ]),
+      [
+        ...loadBundledResources(target),
+        ...loadAllStackPackResources(target),
+        ...loadInstalledProjectPacks(fs, aiw, target),
+      ].map((r) => [`${r.type}/${r.id}`, r]),
     );
   const personalize =
     input.personalize ?? ((_t: string, _i: string, content: string): string => content);
