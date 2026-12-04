@@ -4,6 +4,25 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-03
+
+Radical ergonomics release for the `1.x` line: single-step guided onboarding, executable `aiw next --run` with automatic lane classification, and lazy incremental semantic auto-refresh in MCP.
+
+### Added
+
+- **Guided one-step `aiw setup` wizard (`V110-001`, #64)**:
+  - Added `aiw setup [target | --target=target] [--yes] [--dry-run] [--select=id,id] [--with-mcp|--no-mcp] [--with-hooks|--no-hooks] [--with-semantic] [--json]` chaining `install → scan → recommend → sync preview & approval → optional MCP/hooks/semantic index → doctor` without manual fingerprint copy-paste.
+  - Preserves safety invariants: zero disk writes on `--dry-run`, fails closed on sync conflicts or non-interactive terminals without `--yes`/`--dry-run`, and never auto-enables `network:external` skills unless explicitly selected.
+- **Executable `aiw next --run` & automatic lane selection (`V110-002`, #65)**:
+  - Added `aiw next --run [--dry-run] [--json]` to execute deterministic next steps (artifact scaffolding, quality gates, workflow completion) and prompt interactively for human decisions (`approve`/`reject`, optional stage skips, light-lane evidence, escalation retry) while refusing to auto-approve human gates in non-interactive mode.
+  - Added `aiw task start --auto` (`classifyAutoLane`) to choose `light` vs `full` automatically from working-tree risk signals and scope heuristics, biased safely toward `full` when risk is medium/high or uncertain.
+- **Lazy incremental semantic auto-refresh in MCP (`V110-003`, #66)**:
+  - Enabled `autoRefreshIfStale` by default in MCP `aiw_semantic_query` (opt-out via `refresh: false`), lazily building missing indexes, incrementally re-embedding only changed/added files (and pruning deleted files) by content hash, and updating `SemanticIndexCache` for immediate warm cache hits with graceful offline/error fallback.
+
+### Changed
+
+- **Tokenless npm OIDC Trusted Publishing (#63)**: Consolidated auto-tagging directly into the single top-level `.github/workflows/release.yml` workflow and removed `NODE_AUTH_TOKEN` / `NPM_TOKEN` and `registry-url` injection so releases publish directly via GitHub Actions OIDC with Sigstore provenance.
+
 ## [1.0.0] - 2026-12-03
 
 First stable major release of `@multileaf/ai-workflow`, freezing `.aiw/` file schemas, `BlockingError` reason codes, public package exports, and the MCP v2 tool/resource contract across Node.js 20, 22, and 24.
