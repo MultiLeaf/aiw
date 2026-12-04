@@ -90,4 +90,4 @@
 
 - [x] **V120-001** Add `aiw pack <install|list|update|remove>` to install, verify (SHA-256), cache (`.aiw/packs/`), lock (`.aiw/lock.yml`), and resolve optional stack packs from the curated remote registry.
 - [x] **V120-002** Add native GitHub bridge (`aiw task start --issue=<N>` and `aiw pr --open`) importing issue metadata into workflow start and opening/updating PRs with traceability, verification, and risk summaries.
-- [ ] **V120-003** Refresh `README.md` to lead with the modern `v1.1+` ergonomics flow (`aiw setup`, `aiw task start --auto`, `aiw next --run`, MCP auto-refresh, and curated stack packs).
+- [x] **V120-003** Refresh `README.md` to lead with the modern `v1.1+` ergonomics flow (`aiw setup`, `aiw task start --auto`, `aiw next --run`, MCP auto-refresh, and curated stack packs).
