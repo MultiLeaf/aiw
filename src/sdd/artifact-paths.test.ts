@@ -4,7 +4,7 @@ import {
   resolveStageArtifact,
   stageArtifactPaths,
 } from "./artifact-paths.js";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 function memoryFs(files: Record<string, string>, dirs: Set<string> = new Set()): FileSystem {
   return {

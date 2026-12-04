@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { parseDocument } from "yaml";
 import { join } from "path";
-import { debugLog } from "../debug.js";
-import type { FileSystem } from "../types.js";
-import { loadSettings } from "../settings.js";
+import { debugLog } from "../core/debug.js";
+import type { FileSystem } from "../core/types.js";
+import { loadSettings } from "../core/settings.js";
 
 export type SemanticConfig = {
   enabled: boolean;

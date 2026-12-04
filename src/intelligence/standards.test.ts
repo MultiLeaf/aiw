@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { nodeFileSystem } from "../files.js";
+import { nodeFileSystem } from "../core/files.js";
 import { extractStandards } from "./standards.js";
 
 describe("standards extraction", () => {

@@ -6,7 +6,7 @@ import {
   parseContextBench,
   serializeContextBench,
 } from "./context-benchmark.js";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 function memoryFs(files: Record<string, string>): FileSystem {
   return {

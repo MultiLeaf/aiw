@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { TARGETS, type Target, type FileSystem } from "../types.js";
+import { TARGETS, type Target, type FileSystem } from "../core/types.js";
 import { getAdapterCapabilities } from "./adapter-contract.js";
 import type { ResourceType } from "../packages/package-contract.js";
 import { describeCodexResource } from "./codex-layout.js";

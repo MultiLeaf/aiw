@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { join } from "path";
 import { parse as parseYaml, stringify } from "yaml";
 import { pathPatternMatches } from "./policy-gate.js";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 export const MAX_POLICY_APPROVALS = 50;
 

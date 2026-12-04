@@ -1,4 +1,4 @@
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 import { dirname } from "node:path";
 
 export type MemoryFileSystem = FileSystem & { snapshot(): Record<string, string> };

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { run as runCli } from "../../../src/cli.js";
 import { buildDashboardModel, renderDashboard, startDashboard } from "../../../src/ui/dashboard.js";
-import { nodeFileSystem } from "../../../src/files.js";
+import { nodeFileSystem } from "../../../src/core/files.js";
 import {
   buildSemanticIndex,
   DEFAULT_SEMANTIC_CONFIG,

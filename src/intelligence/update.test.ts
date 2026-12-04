@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeUpdatePlan, refreshOwnershipChecksums } from "./update.js";
-import type { FileSystem } from "../types.js";
-import { createOwnedFile, serializeOwnership } from "../ownership.js";
+import type { FileSystem } from "../core/types.js";
+import { createOwnedFile, serializeOwnership } from "../packages/ownership.js";
 
 function memoryFs(files: Record<string, string>): FileSystem {
   return {

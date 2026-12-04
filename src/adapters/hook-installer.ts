@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 /**
  * Multi-harness project-scoped hook installer: wires harness lifecycle events

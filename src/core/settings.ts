@@ -1,7 +1,24 @@
 import { parseDocument, stringify } from "yaml";
 import type { FileSystem } from "./types.js";
-import type { FactOverride } from "./intelligence/confirmation.js";
-import { parseOverrides } from "./intelligence/confirmation.js";
+
+export type FactOverride = { key: string; action: "accept" | "reject" | "edit"; value?: string };
+
+export function serializeOverrides(overrides: FactOverride[]): string {
+  return `schema: 1\noverrides:\n${overrides.map((item) => `  - key: ${item.key}\n    action: ${item.action}${item.value ? `\n    value: ${item.value}` : ""}`).join("\n")}\n`;
+}
+
+export function parseOverrides(content: string): FactOverride[] {
+  const overrides: FactOverride[] = [];
+  const blocks = content.split(/(?=\s{2}- key:)/).slice(1);
+  for (const block of blocks) {
+    const key = block.match(/key: (.+)/)?.[1]?.trim();
+    const action = block.match(/action: (accept|reject|edit)/)?.[1] as
+      FactOverride["action"] | undefined;
+    const value = block.match(/value: (.+)/)?.[1]?.trim();
+    if (key && action) overrides.push({ key, action, ...(value ? { value } : {}) });
+  }
+  return overrides;
+}
 
 export const SETTINGS_PATH = "settings.yml";
 export const LEGACY_SETTINGS_PATHS = [

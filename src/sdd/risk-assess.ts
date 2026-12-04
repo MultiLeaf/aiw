@@ -14,7 +14,7 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { resolveWorkflowFiles } from "./workflow-scope.js";
-import type { CommandResult, FileSystem } from "../types.js";
+import type { CommandResult, FileSystem } from "../core/types.js";
 import { semanticCoveringEvidence } from "../models/semantic.js";
 
 export type RiskTier = "passive" | "medium" | "high";

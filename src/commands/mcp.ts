@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { stdin, stdout } from "node:process";
-import { parseManifest } from "../manifest.js";
+import { parseManifest } from "../core/manifest.js";
 import {
   describeMcpConfig,
   inspectMcpConfig,
@@ -12,7 +12,7 @@ import {
   runMcpStdioServer,
   type McpTarget,
 } from "../mcp/server.js";
-import type { CommandResult } from "../types.js";
+import type { CommandResult } from "../core/types.js";
 import { parseNamedOptions } from "./shared.js";
 import type { CommandContext, CommandHandler } from "./types.js";
 

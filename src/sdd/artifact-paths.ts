@@ -1,6 +1,6 @@
 import { join } from "path";
-import type { FileSystem } from "../types.js";
-import type { HumanApprovalStage } from "../types.js";
+import type { FileSystem } from "../core/types.js";
+import type { HumanApprovalStage } from "../core/types.js";
 
 /** FRIC-005: legacy fixed artifact path per stage (pre-namespacing layout). */
 const LEGACY_STAGE_PATHS: Record<HumanApprovalStage, string> = {

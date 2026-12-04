@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { BlockingError, blockingResultToJson } from "./blocking-reasons.js";
+import { BlockingError, blockingResultToJson } from "./core/blocking-reasons.js";
 import { ciCommands } from "./commands/ci.js";
 import { contextUsageCommands } from "./commands/context-usage.js";
 import { evalProposalsCommands } from "./commands/eval-proposals.js";
@@ -16,12 +16,12 @@ import { sddLifecycleCommands } from "./commands/sdd-lifecycle.js";
 import { setupCommands } from "./commands/setup.js";
 import { setupWizardCommands } from "./commands/setup-wizard.js";
 import type { CommandHandler, WorkflowServices } from "./commands/types.js";
-import { WORKFLOW_DIRECTORY } from "./constants.js";
-import { withSafeProjectWrites } from "./files.js";
-import type { CommandResult, FileSystem } from "./types.js";
+import { WORKFLOW_DIRECTORY } from "./core/constants.js";
+import { withSafeProjectWrites } from "./core/files.js";
+import type { CommandResult, FileSystem } from "./core/types.js";
 
 export type { WorkflowServices } from "./commands/types.js";
-export { compareVerificationPairs } from "./commands/workflow-state.js";
+export { compareVerificationPairs } from "./sdd/workflow-state.js";
 
 const COMMAND_HANDLERS: Record<string, CommandHandler> = {
   ...sddLifecycleCommands,

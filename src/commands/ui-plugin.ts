@@ -4,7 +4,7 @@ import {
   validatePluginDirectory,
   writePluginScaffold,
 } from "../packages/plugin-sdk.js";
-import type { CommandResult } from "../types.js";
+import type { CommandResult } from "../core/types.js";
 import { installationRequired, parseNamedOptions } from "./shared.js";
 import type { CommandContext } from "./types.js";
 

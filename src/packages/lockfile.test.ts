@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseLock, resolvePackage, serializeLock } from "./lockfile.js";
-import type { PackageContract } from "./packages/package-contract.js";
+import type { PackageContract } from "./package-contract.js";
 
 const pkg: PackageContract = {
   schema: 1,

@@ -1,6 +1,6 @@
 import { join, relative, sep } from "node:path";
 import { stdin } from "node:process";
-import { debugLog } from "../debug.js";
+import { debugLog } from "../core/debug.js";
 import { resolveWorkflowFiles } from "../sdd/workflow-scope.js";
 import { harvestApprovalObservations, monitorSession } from "../eval/monitor.js";
 import { createEmptyStore, parseProposalStore, serializeProposalStore } from "../eval/proposals.js";
@@ -22,7 +22,7 @@ import {
   installHarnessHooks,
   normalizeHookTarget,
 } from "../adapters/hook-installer.js";
-import type { CommandResult, FileSystem } from "../types.js";
+import type { CommandResult, FileSystem } from "../core/types.js";
 import {
   mergeImportedEvents,
   parseAntigravityTranscript,

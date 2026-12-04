@@ -1,5 +1,5 @@
 import type { DashboardModel, DashboardSyncPreview } from "./dashboard.js";
-import { TARGETS } from "../types.js";
+import { TARGETS } from "../core/types.js";
 
 export type DashboardRenderOptions = {
   csrfToken?: string;

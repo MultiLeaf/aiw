@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { mkdtemp, mkdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { FileSystem } from "../types.js";
-import { nodeFileSystem } from "../files.js";
+import type { FileSystem } from "../core/types.js";
+import { nodeFileSystem } from "../core/files.js";
 import {
   changeFingerprint,
   isPathApproved,

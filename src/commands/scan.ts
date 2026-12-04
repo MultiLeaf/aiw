@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { applyOverrides } from "../intelligence/confirmation.js";
-import { debugLog } from "../debug.js";
+import { debugLog } from "../core/debug.js";
 import { mergeFacts } from "../intelligence/intelligence.js";
 import {
   buildInterpreterQuery,
@@ -24,13 +24,13 @@ import {
   type SemanticIndex,
   type SemanticIndexBuildStats,
 } from "../models/semantic.js";
-import { readFactOverrides } from "../settings.js";
+import { readFactOverrides } from "../core/settings.js";
 import {
   parseTokenUsage,
   recordTokenUsage,
   serializeTokenUsage,
 } from "../observability/token-usage.js";
-import type { CommandResult } from "../types.js";
+import type { CommandResult } from "../core/types.js";
 import {
   appendUsageSidecarEntry,
   parseUsageSidecar,

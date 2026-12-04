@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { run } from "../../../src/cli.js";
 import { offerMcpAndHooksOnboarding } from "../../../src/commands/setup.js";
-import { nodeFileSystem } from "../../../src/files.js";
+import { nodeFileSystem } from "../../../src/core/files.js";
 import { readTelemetryBuffer } from "../../../src/observability/telemetry.js";
 import { parseUsageSidecar, USAGE_SIDECAR_PATH } from "../../../src/observability/usage-sidecar.js";
 

@@ -2,9 +2,9 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { nodeFileSystem } from "./files.js";
-import { parseOrchestrationPlan } from "./orchestration/engine.js";
-import { runCommand } from "./workflow.js";
+import { nodeFileSystem } from "../../../src/core/files.js";
+import { parseOrchestrationPlan } from "../../../src/orchestration/engine.js";
+import { runCommand } from "../../../src/workflow.js";
 
 function setupRepo(): string {
   const cwd = mkdtempSync(join(tmpdir(), "aiw-flow-005-"));

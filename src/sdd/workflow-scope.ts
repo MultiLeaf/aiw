@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { parseWorkflowSession, type WorkflowSession } from "./human-approval.js";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 export interface WorkflowScope {
   /** Human-readable branch or scope label (e.g. `feat/auth`, `main`, `detached-a1b2c3d4e5f6`). */

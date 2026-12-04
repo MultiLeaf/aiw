@@ -9,8 +9,8 @@ import {
   renderResourcePath,
 } from "../adapters/adapter.js";
 import { loadBundledResources } from "../packages/bundled-resources.js";
-import { debugLog } from "../debug.js";
-import { assertSafeProjectPath } from "../files.js";
+import { debugLog } from "../core/debug.js";
+import { assertSafeProjectPath } from "../core/files.js";
 import {
   applyMigration,
   detectLegacyState,
@@ -18,7 +18,7 @@ import {
   rollbackMigration,
   type ManagedCandidate,
 } from "../intelligence/legacy-migration.js";
-import { parseManifest, serializeManifest } from "../manifest.js";
+import { parseManifest, serializeManifest } from "../core/manifest.js";
 import {
   parseMigrationCheckpoint,
   planNeutralResourceMigration,
@@ -31,9 +31,9 @@ import {
   type MigrationSnapshot,
   type ResourceMigration,
 } from "../intelligence/migration.js";
-import { createOwnedFile, parseOwnership, serializeOwnership } from "../ownership.js";
+import { createOwnedFile, parseOwnership, serializeOwnership } from "../packages/ownership.js";
 import { checksumPackage } from "../packages/package-integrity.js";
-import type { CommandResult } from "../types.js";
+import type { CommandResult } from "../core/types.js";
 import {
   applyProjectFileChanges,
   expectedMigrationSnapshots,

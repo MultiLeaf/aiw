@@ -5,11 +5,11 @@ import {
   requiredOllamaVersionForModel,
   type OnboardingRuntime,
 } from "./model-onboarding.js";
-import { nodeFileSystem } from "../files.js";
+import { nodeFileSystem } from "../core/files.js";
 import { join } from "node:path";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { loadSettings, saveSettingsSection } from "../settings.js";
+import { loadSettings, saveSettingsSection } from "../core/settings.js";
 import { parseSemanticMapping } from "./semantic.js";
 import { parseDecisionMapping } from "./decision.js";
 import {

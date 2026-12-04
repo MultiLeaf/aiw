@@ -2,13 +2,17 @@ import { describe, expect, it } from "vitest";
 import { mkdir, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { run } from "./cli.js";
-import { nodeFileSystem } from "./files.js";
-import { runCommand } from "./workflow.js";
-import type { FileSystem } from "./types.js";
-import type { DashboardHandle } from "./ui/dashboard.js";
-import { parseOwnership } from "./ownership.js";
-import { project, syncCapabilities, syncWithApproval } from "./fixtures/cli-test-helpers.js";
+import { run } from "../../../src/cli.js";
+import { nodeFileSystem } from "../../../src/core/files.js";
+import { runCommand } from "../../../src/workflow.js";
+import type { FileSystem } from "../../../src/core/types.js";
+import type { DashboardHandle } from "../../../src/ui/dashboard.js";
+import { parseOwnership } from "../../../src/packages/ownership.js";
+import {
+  project,
+  syncCapabilities,
+  syncWithApproval,
+} from "../../../src/fixtures/cli-test-helpers.js";
 
 describe("AI Workflow CLI", () => {
   it("previews and executes an orchestration plan through injected agent adapters", async () => {

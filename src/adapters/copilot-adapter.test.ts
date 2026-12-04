@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderResourcePath } from "./adapter.js";
 import { describeCopilotResource, renderCopilotContext } from "./copilot-layout.js";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 describe("GitHub Copilot adapter", () => {
   it("maps resources to Copilot-owned paths", () => {

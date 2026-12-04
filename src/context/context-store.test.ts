@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { composeContext, readContextStore, writeContextLayer } from "./context-store.js";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 function memoryFileSystem(): FileSystem {
   const files = new Map<string, string>();

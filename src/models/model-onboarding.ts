@@ -1,9 +1,9 @@
 import { execFile } from "node:child_process";
-import type { FileSystem } from "../types.js";
-import { loadSettings, saveSettingsSection } from "../settings.js";
+import type { FileSystem } from "../core/types.js";
+import { loadSettings, saveSettingsSection } from "../core/settings.js";
 import { DEFAULT_SEMANTIC_CONFIG, createOllamaEmbeddingProvider } from "./semantic.js";
 import { DEFAULT_DECISION_CONFIG, createOllamaDecisionProvider } from "./decision.js";
-import { debugLog } from "../debug.js";
+import { debugLog } from "../core/debug.js";
 
 export type ConfirmQuestion = (question: string) => Promise<string>;
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderResourcePath } from "./adapter.js";
 import { describeUniversalResource, renderUniversalContext } from "./universal-layout.js";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 describe("universal adapter", () => {
   it("renders resources in the neutral fallback structure", () => {

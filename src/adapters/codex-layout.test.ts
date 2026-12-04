@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { describeCodexResource, renderCodexContext } from "./codex-layout.js";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 describe("Codex layout", () => {
   it("distinguishes native resources from compatibility resources", () => {

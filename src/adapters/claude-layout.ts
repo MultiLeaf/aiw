@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { ResourceType } from "../packages/package-contract.js";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 export type ClaudeResourceType = ResourceType | "context";
 export type ClaudeResourceDescriptor = {

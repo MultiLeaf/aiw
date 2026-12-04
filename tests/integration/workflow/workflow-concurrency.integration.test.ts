@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { run } from "../../../src/cli.js";
-import { nodeFileSystem } from "../../../src/files.js";
+import { nodeFileSystem } from "../../../src/core/files.js";
 import { planCheckpointPrune } from "../../../src/sdd/workflow-lifecycle.js";
 import { detectWorkflowScope } from "../../../src/sdd/workflow-scope.js";
 

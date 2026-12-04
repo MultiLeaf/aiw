@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { debugLog } from "../debug.js";
+import { debugLog } from "../core/debug.js";
 import {
   buildSemanticRerankRequest,
   createOllamaDecisionProvider,

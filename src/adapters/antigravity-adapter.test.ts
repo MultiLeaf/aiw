@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeTarget, renderAiInitPath, renderResourcePath } from "./adapter.js";
 import { describeAntigravityResource, renderAntigravityContext } from "./antigravity-layout.js";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 describe("Antigravity (agy) adapter", () => {
   it("normalizes the agy alias to antigravity and maps resources to .agents/", () => {

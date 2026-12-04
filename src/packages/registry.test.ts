@@ -21,7 +21,7 @@ import {
   serializeRegistry,
   validateRemoteRegistryUrl,
 } from "./registry.js";
-import { TARGETS } from "../types.js";
+import { TARGETS } from "../core/types.js";
 
 const EXTRACTED_RESOURCE_KEYS = [
   "skills/nestjs-development",

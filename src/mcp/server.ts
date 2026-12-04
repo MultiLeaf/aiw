@@ -18,7 +18,7 @@ import {
   type McpResourceDefinition,
 } from "./resources.js";
 import type { StandardStatus } from "../intelligence/standards.js";
-import type { CommandResult, FileSystem } from "../types.js";
+import type { CommandResult, FileSystem } from "../core/types.js";
 
 export {
   createSemanticIndexCache,

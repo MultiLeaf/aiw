@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { run } from "../cli.js";
-import { nodeFileSystem } from "../files.js";
+import { nodeFileSystem } from "../core/files.js";
 import {
   handleMcpRequest,
   MCP_TOOLS,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { detectTarget } from "../adapters/adapter.js";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 function fileSystem(paths: string[]): FileSystem {
   return {

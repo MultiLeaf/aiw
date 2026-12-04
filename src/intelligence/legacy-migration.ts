@@ -9,8 +9,8 @@
  */
 
 import { join } from "node:path";
-import { createOwnedFile, serializeOwnership, type OwnedFile } from "../ownership.js";
-import type { FileSystem } from "../types.js";
+import { createOwnedFile, serializeOwnership, type OwnedFile } from "../packages/ownership.js";
+import type { FileSystem } from "../core/types.js";
 
 // lock.yml and recommendations.yml are LIVE files: their owning commands
 // (`aiw recommend`, `aiw skills install`, `aiw sync`) rewrite them in the

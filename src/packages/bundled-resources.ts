@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { renderResourcePath } from "../adapters/adapter.js";
 import { RESOURCE_TYPES, validatePackageContract, type ResourceType } from "./package-contract.js";
 import { findStackPack, listStackPacks } from "./registry.js";
-import type { Target } from "../types.js";
+import type { Target } from "../core/types.js";
 
 const packageBase = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const resourceRoot = resolve(packageBase, "resources");
