@@ -84,4 +84,4 @@
 
 - [x] **V110-001** Add guided one-step `aiw setup` command chaining `install → scan → recommend → sync → optional MCP/hooks/semantic → doctor` in both interactive and `--yes` / `--dry-run` modes without manual fingerprint copy-paste.
 - [x] **V110-002** Add `aiw next --run` (execute next step or prompt for human gate approval) and `aiw task start --auto` (automatic `light` vs `full` lane suggestion from repository/risk signals).
-- [ ] **V110-003** Add incremental lazy auto-refresh to MCP `aiw_semantic_query` so changed files are re-indexed automatically by content hash with graceful offline fallback.
+- [x] **V110-003** Add incremental lazy auto-refresh to MCP `aiw_semantic_query` so changed files are re-indexed automatically by content hash with graceful offline fallback.

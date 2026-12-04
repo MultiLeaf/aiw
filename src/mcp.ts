@@ -92,7 +92,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         refresh: {
           type: "boolean",
           description:
-            "If true, incrementally re-embed changed files before querying (default: false).",
+            "If true, force an incremental refresh before querying; if false, skip automatic stale-file refresh (default: auto-refresh incrementally when files change).",
         },
         rerank: {
           type: "boolean",
@@ -287,6 +287,7 @@ async function executeToolCall(
       return toolError("Parameter `mode` must be one of: hybrid, vector, lexical.");
     }
     const refresh = args.refresh === true;
+    const autoRefreshIfStale = args.refresh !== false;
     const rerank = args.rerank === true;
     let topK: number | undefined;
     if (args.topK !== undefined) {
@@ -318,6 +319,7 @@ async function executeToolCall(
       },
       {
         allowLexicalFallbackWhenDisabled: true,
+        autoRefreshIfStale,
         ...(ctx.cache ? { indexCache: ctx.cache } : {}),
       },
     );
