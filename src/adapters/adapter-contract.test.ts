@@ -6,7 +6,7 @@ import {
   LIFECYCLE_EVENTS,
   serializeAdapterCapabilities,
 } from "./adapter-contract.js";
-import { TARGETS } from "../types.js";
+import { TARGETS } from "../core/types.js";
 
 describe("adapter capability contract", () => {
   it("declares capabilities for every supported target", () => {

@@ -2,8 +2,8 @@ import { join } from "node:path";
 import { normalizeTarget } from "../adapters/adapter.js";
 import { serializeAdapterCapabilities } from "../adapters/adapter-contract.js";
 import { resolveStageArtifact } from "../sdd/artifact-paths.js";
-import { BlockingError, describeBlockingReason } from "../blocking-reasons.js";
-import { debugLog } from "../debug.js";
+import { BlockingError, describeBlockingReason } from "../core/blocking-reasons.js";
+import { debugLog } from "../core/debug.js";
 import {
   buildEvidenceTriageRequest,
   buildFindingsTriageRequest,
@@ -36,7 +36,7 @@ import { runRiskAssess } from "../sdd/risk-assess.js";
 import { serializeSelfValidationEvidence, validateTicketId } from "../sdd/self-validation.js";
 import { suggestSemanticContext } from "../models/semantic.js";
 import { buildTraceabilityGraph, serializeTraceabilityGraph } from "../sdd/traceability.js";
-import type { CommandResult, HumanApprovalStage } from "../types.js";
+import type { CommandResult, HumanApprovalStage } from "../core/types.js";
 import { resolveWorkflowFiles } from "../sdd/workflow-scope.js";
 import { nodeCommandExecutor } from "../packages/vercel-skills.js";
 import { formatConfidence, formatNoul, installationRequired } from "./shared.js";
@@ -51,7 +51,7 @@ import {
   readWorkflowState,
   recordObserveDecision,
   stageArtifactWritePath,
-} from "./workflow-state.js";
+} from "../sdd/workflow-state.js";
 
 function handleBrainstorm({ args, aiw, fs }: CommandContext): CommandResult {
   if (!fs.exists(join(aiw, "manifest.yml"))) return installationRequired();

@@ -1,7 +1,7 @@
 import { join } from "path";
-import type { FileSystem } from "../types.js";
-import type { Target } from "../types.js";
-import { parseOwnership, createOwnedFile, type OwnedFile } from "../ownership.js";
+import type { FileSystem } from "../core/types.js";
+import type { Target } from "../core/types.js";
+import { parseOwnership, createOwnedFile, type OwnedFile } from "../packages/ownership.js";
 import { loadAllStackPackResources, loadBundledResources } from "../packages/bundled-resources.js";
 import { loadInstalledProjectPacks } from "../packages/pack-manager.js";
 import { checksumPackage } from "../packages/package-integrity.js";

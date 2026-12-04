@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { mkdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { run } from "./cli.js";
-import { nodeFileSystem } from "./files.js";
-import { runCommand } from "./workflow.js";
-import type { FileSystem } from "./types.js";
-import { project, syncCapabilities } from "./fixtures/cli-test-helpers.js";
+import { run } from "../../../src/cli.js";
+import { nodeFileSystem } from "../../../src/core/files.js";
+import { runCommand } from "../../../src/workflow.js";
+import type { FileSystem } from "../../../src/core/types.js";
+import { project, syncCapabilities } from "../../../src/fixtures/cli-test-helpers.js";
 
 describe("AI Workflow CLI — target migration and health", () => {
   it("migrates the generated target and updates the manifest", async () => {

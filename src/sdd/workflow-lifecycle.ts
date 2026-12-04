@@ -1,6 +1,6 @@
 import { join, relative, sep } from "node:path";
 import { resolveStageArtifact } from "./artifact-paths.js";
-import { debugLog } from "../debug.js";
+import { debugLog } from "../core/debug.js";
 import { listWorkflowSessions, resolveWorkflowFiles } from "./workflow-scope.js";
 import {
   effectiveLane,
@@ -11,7 +11,7 @@ import {
   type ApprovalLedger,
   type WorkflowSession,
 } from "./human-approval.js";
-import type { FileSystem, HumanApprovalStage } from "../types.js";
+import type { FileSystem, HumanApprovalStage } from "../core/types.js";
 
 export type CheckpointGroup = {
   workflowId: string;

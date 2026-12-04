@@ -2,8 +2,8 @@ import { lstat, readFile } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
 import type { EvidenceFact } from "../intelligence/evidence.js";
 import type { ProjectProfile } from "../intelligence/profile.js";
-import type { FileSystem } from "../types.js";
-import { loadSettings } from "../settings.js";
+import type { FileSystem } from "../core/types.js";
+import { loadSettings } from "../core/settings.js";
 
 export type InterpretationRequest = {
   profile: ProjectProfile;

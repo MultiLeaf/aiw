@@ -1,5 +1,5 @@
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
-import type { FileSystem, PathType } from "../types.js";
+import type { FileSystem, PathType } from "../core/types.js";
 import { validatePackageContract, type PackageContract } from "./package-contract.js";
 
 export type PluginDefinition = { id: string; version: string; description: string };

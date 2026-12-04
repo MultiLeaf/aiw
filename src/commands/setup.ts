@@ -9,10 +9,10 @@ import {
   renderAiInit,
   renderAiInitPath,
 } from "../adapters/adapter.js";
-import { describeBlockingReason, formatBlockingOutput } from "../blocking-reasons.js";
-import { BASE_DIRECTORIES, WORKFLOW_DIRECTORY } from "../constants.js";
-import { debugLog } from "../debug.js";
-import { assertSafeProjectPath, writeProjectFilesAtomically } from "../files.js";
+import { describeBlockingReason, formatBlockingOutput } from "../core/blocking-reasons.js";
+import { BASE_DIRECTORIES, WORKFLOW_DIRECTORY } from "../core/constants.js";
+import { debugLog } from "../core/debug.js";
+import { assertSafeProjectPath, writeProjectFilesAtomically } from "../core/files.js";
 import {
   HOOK_HARNESS_TARGETS,
   inspectHarnessHooks,
@@ -37,7 +37,7 @@ import {
   type StageListDrift,
 } from "../sdd/human-approval.js";
 import { detectLegacyState } from "../intelligence/legacy-migration.js";
-import { parseManifest } from "../manifest.js";
+import { parseManifest } from "../core/manifest.js";
 import { configureOptionalModels } from "../models/model-onboarding.js";
 import { listManagedWorktrees } from "../orchestration/engine.js";
 import {
@@ -45,7 +45,7 @@ import {
   parseOwnership,
   serializeOwnership,
   type OwnershipMetadata,
-} from "../ownership.js";
+} from "../packages/ownership.js";
 import { checksumPackage } from "../packages/package-integrity.js";
 import { loadSemanticConfig, parseSemanticIndex, SEMANTIC_INDEX_PATH } from "../models/semantic.js";
 import { parsePrivateRegistries, parseTeamPreset } from "../packages/team-configuration.js";
@@ -55,10 +55,10 @@ import {
   offerTelemetryConsent,
   parseTelemetryConfig,
 } from "../observability/telemetry.js";
-import type { CommandResult, FileSystem } from "../types.js";
+import type { CommandResult, FileSystem } from "../core/types.js";
 import { EMPTY_LOCKFILE } from "./shared.js";
 import type { CommandContext, CommandHandler } from "./types.js";
-import { readWorkflowState, workflowNextAction } from "./workflow-state.js";
+import { readWorkflowState, workflowNextAction } from "../sdd/workflow-state.js";
 
 export async function offerMcpAndHooksOnboarding(
   fs: FileSystem,

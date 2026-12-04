@@ -1,4 +1,4 @@
-import type { PackageContract } from "./packages/package-contract.js";
+import type { PackageContract } from "./package-contract.js";
 
 export type LockedPackage = {
   id: string;

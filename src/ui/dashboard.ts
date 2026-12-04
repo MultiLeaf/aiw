@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { isAbsolute, join, relative, sep } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { resolveStageArtifact } from "../sdd/artifact-paths.js";
-import { workflowNextAction } from "../commands/workflow-state.js";
+import { workflowNextAction } from "../sdd/workflow-state.js";
 import { escapeHtml, renderDashboard, type DashboardRenderOptions } from "./dashboard-render.js";
 import {
   HOOK_HARNESS_TARGETS,
@@ -16,7 +16,7 @@ import {
   parseApprovalLedger,
   parseWorkflowSession,
 } from "../sdd/human-approval.js";
-import { parseManifest } from "../manifest.js";
+import { parseManifest } from "../core/manifest.js";
 import { inspectMcpConfig, MCP_TARGETS, type McpInstallStatus } from "../mcp/server.js";
 import { parseProjectProfile } from "../intelligence/profile.js";
 import { loadSemanticConfig, parseSemanticIndex, SEMANTIC_INDEX_PATH } from "../models/semantic.js";
@@ -26,8 +26,8 @@ import {
   type TelemetrySummary,
 } from "../observability/telemetry.js";
 import { parseTraceabilityGraph } from "../sdd/traceability.js";
-import type { FileSystem, HumanApprovalStage, Target } from "../types.js";
-import { TARGETS } from "../types.js";
+import type { FileSystem, HumanApprovalStage, Target } from "../core/types.js";
+import { TARGETS } from "../core/types.js";
 import {
   parseUsageSidecar,
   summarizeUsageSidecar,

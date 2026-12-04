@@ -1,10 +1,10 @@
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
 import { assessRisk, collectWorkingTreeChanges, hasCoveringTest } from "../sdd/risk-assess.js";
-import type { CommandResult, FileSystem, HumanApprovalStage } from "../types.js";
+import type { CommandResult, FileSystem, HumanApprovalStage } from "../core/types.js";
 import { resolveNextStep, type NextStepAdvice } from "../sdd/workflow-lifecycle.js";
 import type { CommandContext } from "./types.js";
-import { readWorkflowState } from "./workflow-state.js";
+import { readWorkflowState } from "../sdd/workflow-state.js";
 
 const LOW_RISK_TITLE_PATTERN =
   /\b(typo|docs?|readme|comment|formatting|format|lint|copyedit|changelog|chore)\b/i;

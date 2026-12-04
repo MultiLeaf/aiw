@@ -8,7 +8,7 @@
  */
 import { join } from "path";
 import { parse as parseYaml, stringify } from "yaml";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 export const RULES_CANDIDATES_PATH = "generated/rules-candidates.yml";
 /** Occurrences required before a cluster becomes a candidate. */

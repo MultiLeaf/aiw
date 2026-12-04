@@ -1,8 +1,8 @@
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { stdin } from "node:process";
-import { describeBlockingReason, formatBlockingOutput } from "../blocking-reasons.js";
-import { assertSafeProjectPath } from "../files.js";
+import { describeBlockingReason, formatBlockingOutput } from "../core/blocking-reasons.js";
+import { assertSafeProjectPath } from "../core/files.js";
 import {
   type MigrationSnapshot,
   readResourceBytes,
@@ -14,7 +14,7 @@ import {
   type PackagePolicySubject,
 } from "../packages/organization-policy.js";
 import type { RegistryPackage } from "../packages/registry.js";
-import type { CommandResult, FileSystem } from "../types.js";
+import type { CommandResult, FileSystem } from "../core/types.js";
 import type { ProjectFileChange } from "./types.js";
 
 export const EMPTY_LOCKFILE = "schema: 1\npackages:\n";

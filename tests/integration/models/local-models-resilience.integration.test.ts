@@ -2,10 +2,10 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { DecisionProvider, DecisionResponse } from "./models/decision.js";
-import { nodeFileSystem } from "./files.js";
-import type { EmbeddingProvider } from "./models/semantic.js";
-import { runCommand, type WorkflowServices } from "./workflow.js";
+import type { DecisionProvider, DecisionResponse } from "../../../src/models/decision.js";
+import { nodeFileSystem } from "../../../src/core/files.js";
+import type { EmbeddingProvider } from "../../../src/models/semantic.js";
+import { runCommand, type WorkflowServices } from "../../../src/workflow.js";
 
 function setupProject(): string {
   const cwd = mkdtempSync(join(tmpdir(), "aiw-flow-001-"));

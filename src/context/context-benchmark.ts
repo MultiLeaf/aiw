@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 /**
  * Standing-context benchmark (deterministic, offline, zero API cost).

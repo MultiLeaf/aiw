@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { ProjectProfile } from "./profile.js";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 export const DEFAULT_CI_WORKFLOW_PATH = ".github/workflows/ai-workflow-ci.yml";
 export const DEFAULT_CI_NODE_VERSIONS: readonly number[] = [22];

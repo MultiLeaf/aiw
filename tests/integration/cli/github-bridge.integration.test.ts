@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { nodeFileSystem } from "../../../src/files.js";
+import { nodeFileSystem } from "../../../src/core/files.js";
 import type { GitHubBridgeClient, GitHubPrInput } from "../../../src/intelligence/github-bridge.js";
 import { parseIssueNumber } from "../../../src/intelligence/github-bridge.js";
 import { runCommand } from "../../../src/workflow.js";

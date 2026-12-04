@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { realpathSync } from "node:fs";
-import { debugLog } from "../debug.js";
+import { debugLog } from "../core/debug.js";
 
 export {
   createCliOrchestrator,

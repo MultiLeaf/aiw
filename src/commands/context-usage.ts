@@ -2,7 +2,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { resolveStageArtifact } from "../sdd/artifact-paths.js";
 import { resolveWorkflowFiles } from "../sdd/workflow-scope.js";
-import { BlockingError, describeBlockingReason } from "../blocking-reasons.js";
+import { BlockingError, describeBlockingReason } from "../core/blocking-reasons.js";
 import {
   collectContextBench,
   compareContextBench,
@@ -39,7 +39,7 @@ import {
   summarizeUsageByModel,
 } from "../observability/token-usage.js";
 import { parseTraceabilityGraph } from "../sdd/traceability.js";
-import type { CommandResult } from "../types.js";
+import type { CommandResult } from "../core/types.js";
 import {
   mergeImportedEvents,
   parseAntigravityTranscript,
@@ -68,7 +68,7 @@ import {
   approvalArtifactPath,
   parseContextBudgets,
   readWorkflowState,
-} from "./workflow-state.js";
+} from "../sdd/workflow-state.js";
 
 function handleContextBench({ args, root, aiw, fs }: CommandContext): CommandResult {
   if (!fs.exists(join(aiw, "manifest.yml"))) return installationRequired();

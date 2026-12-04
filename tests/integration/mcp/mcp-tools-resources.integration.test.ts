@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { run } from "../../../src/cli.js";
 import { digestPath, extractDigest, serializeDigest } from "../../../src/sdd/digest.js";
-import { nodeFileSystem } from "../../../src/files.js";
+import { nodeFileSystem } from "../../../src/core/files.js";
 import { stageFingerprint } from "../../../src/sdd/human-approval.js";
 import {
   createSemanticIndexCache,

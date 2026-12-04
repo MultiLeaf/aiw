@@ -101,9 +101,35 @@ Each approval is scoped to one workflow ID and bound to a SHA-256 fingerprint of
 
 Every stage has a stable evidence path and an automated completeness gate. Design, implementation, review, and traceability use explicit report templates; a passing completeness check still leaves the stage pending until a human accepts the exact evidence.
 
-## Modularity
+## Modularity and source layout
 
-The CLI is an entry point, not the business layer. Filesystem, package providers, scanners, recommendation engines, generators, validators, and adapters must be replaceable through interfaces and dependency injection.
+The CLI is an entry point, not the business layer. Source code under `src/` is organized into bounded contexts with automated dependency boundaries enforced by `src/architecture.test.ts`:
+
+```text
+src/
+├── core/            # Shared kernel (zero imports outside core/): types, constants, files, manifest, settings, blocking-reasons, debug
+├── adapters/        # Target adapters (7 agents), rule frontmatter, harness hooks
+├── sdd/             # SDD workflow engine: approvals, lifecycle, scope, state, artifacts, gates, digest, traceability, risk
+├── intelligence/    # Project scanner, profiler, recommendations, generator, standards, drift, update, migration, ci-init, github-bridge
+├── models/          # Semantic engine v2, hybrid search, decision driver, model onboarding & routing, interpreter
+├── packages/        # Bundled resources, curated registry, pack manager, integrity, lockfile, ownership, plugin SDK, organization policy
+├── context/         # Context layers, cache, retrieval, quality, benchmarks
+├── observability/   # Local telemetry, usage sidecar, transcript import, cost attribution, heartbeat
+├── orchestration/   # Multi-agent DAG engine and CLI worktree runner
+├── eval/            # Artifact invariant checks and behavioral eval scenarios
+├── commands/        # [Delivery: CLI] Command handlers orchestrating domain modules
+├── mcp/             # [Delivery: MCP] Stdio server, semantic index cache, MCP resources
+├── ui/              # [Delivery: HTTP] Local loopback dashboard server and HTML renderer
+└── (entrypoints)    # cli.ts, workflow.ts, services.ts, contracts.ts, and v1.x public shims (mcp.ts, orchestration.ts, plugin-sdk.ts)
+```
+
+Dependency direction rules:
+
+- `src/core/` never imports from any domain or delivery layer.
+- Domain directories never import from delivery layers (`commands/`, `mcp/`, `ui/`, `cli.ts`, `workflow.ts`, `services.ts`).
+- Unit tests live beside their source module (`src/**/*.test.ts`, run with `npm run test:unit`); integration suites live under `tests/integration/<area>/*.integration.test.ts` (run with `npm run test:integration`).
+
+Filesystem, package providers, scanners, recommendation engines, generators, validators, and adapters remain replaceable through interfaces and dependency injection.
 
 ## Telemetry
 

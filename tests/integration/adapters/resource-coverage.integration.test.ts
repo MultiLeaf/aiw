@@ -2,13 +2,16 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadBundledResources, loadStackPackResources } from "./packages/bundled-resources.js";
-import { nodeFileSystem } from "./files.js";
-import { CLAUDE_HOOK_COMMAND, inspectHarnessHooks } from "./adapters/hook-installer.js";
-import type { ProjectProfile } from "./intelligence/profile.js";
-import { recommendCapabilities } from "./intelligence/recommendations.js";
-import { TARGETS } from "./types.js";
-import { runCommand } from "./workflow.js";
+import {
+  loadBundledResources,
+  loadStackPackResources,
+} from "../../../src/packages/bundled-resources.js";
+import { nodeFileSystem } from "../../../src/core/files.js";
+import { CLAUDE_HOOK_COMMAND, inspectHarnessHooks } from "../../../src/adapters/hook-installer.js";
+import type { ProjectProfile } from "../../../src/intelligence/profile.js";
+import { recommendCapabilities } from "../../../src/intelligence/recommendations.js";
+import { TARGETS } from "../../../src/core/types.js";
+import { runCommand } from "../../../src/workflow.js";
 
 function baseProfile(overrides: Partial<ProjectProfile> = {}): ProjectProfile {
   return {

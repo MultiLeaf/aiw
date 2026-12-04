@@ -10,7 +10,7 @@ import {
   type InstalledPackInfo,
 } from "../packages/pack-manager.js";
 import { validateRemoteRegistryUrl } from "../packages/registry.js";
-import type { CommandResult } from "../types.js";
+import type { CommandResult } from "../core/types.js";
 import {
   enforceConfiguredOrganizationPolicy,
   installationRequired,

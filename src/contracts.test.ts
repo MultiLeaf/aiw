@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BLOCKING_REASON_CODES } from "./blocking-reasons.js";
+import { BLOCKING_REASON_CODES } from "./core/blocking-reasons.js";
 import { run } from "./cli.js";
 import {
   V1_BLOCKING_REASON_CODES,

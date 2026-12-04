@@ -1,9 +1,9 @@
 import { join } from "node:path";
-import { approvalArtifactPath, readWorkflowState } from "../commands/workflow-state.js";
+import { approvalArtifactPath, readWorkflowState } from "../sdd/workflow-state.js";
 import { digestFreshness, formatDigestLine, type ArtifactDigest } from "../sdd/digest.js";
 import { APPROVAL_STAGES, processStages, type HumanApprovalStage } from "../sdd/human-approval.js";
 import { parseStandardsIndex, type StandardStatus } from "../intelligence/standards.js";
-import type { CommandResult, FileSystem } from "../types.js";
+import type { CommandResult, FileSystem } from "../core/types.js";
 import { resolveWorkflowFiles } from "../sdd/workflow-scope.js";
 
 export interface McpResourceDefinition {

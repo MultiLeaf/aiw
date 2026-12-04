@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { validateResourcePath, type PackageContract } from "./package-contract.js";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 
 export type PackageProvenance = {

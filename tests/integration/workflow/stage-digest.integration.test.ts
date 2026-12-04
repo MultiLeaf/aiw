@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { run } from "../../../src/cli.js";
-import { nodeFileSystem } from "../../../src/files.js";
+import { nodeFileSystem } from "../../../src/core/files.js";
 import { resolveWorkflowFiles } from "../../../src/sdd/workflow-scope.js";
 
 async function gitProject(): Promise<string> {

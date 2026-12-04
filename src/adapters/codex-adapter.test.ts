@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderCodexResource, renderResourcePath } from "./adapter.js";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 function memoryFileSystem(): { fs: FileSystem; files: Map<string, string> } {
   const files = new Map<string, string>();

@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
 import type { FactOverride } from "../intelligence/confirmation.js";
-import { debugLog } from "../debug.js";
+import { debugLog } from "../core/debug.js";
 import {
   buildRecommendationRankingRequest,
   createOllamaDecisionProvider,
@@ -19,7 +19,7 @@ import {
 } from "../intelligence/recommendations.js";
 import { selectRecommendations } from "../intelligence/selection.js";
 import { semanticRetrievalAvailable } from "../models/semantic.js";
-import { saveSettingOverrides } from "../settings.js";
+import { saveSettingOverrides } from "../core/settings.js";
 import {
   extractStandards,
   parseStandardsIndex,
@@ -30,7 +30,7 @@ import {
   recordTokenUsage,
   serializeTokenUsage,
 } from "../observability/token-usage.js";
-import type { CommandResult } from "../types.js";
+import type { CommandResult } from "../core/types.js";
 import { installVercelSkill, nodeCommandExecutor } from "../packages/vercel-skills.js";
 import {
   enforceConfiguredOrganizationPolicy,

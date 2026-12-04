@@ -9,7 +9,7 @@
  * gates already mandate — never model-generated.
  */
 
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 import { stageFingerprint, type HumanApprovalStage } from "./human-approval.js";
 
 export type ArtifactDigest = {

@@ -4,13 +4,13 @@ import { existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { run } from "./cli.js";
+import { run } from "../../../src/cli.js";
 import {
   advanceWorkflowTo,
   project,
   syncWithApproval,
   writeArtifact,
-} from "./fixtures/cli-test-helpers.js";
+} from "../../../src/fixtures/cli-test-helpers.js";
 
 describe("AI Workflow CLI — SDD workflow and gates", () => {
   it("creates an English brainstorming artifact with required sections", async () => {

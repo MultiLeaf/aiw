@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { ResourceType } from "../packages/package-contract.js";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 export type AntigravityResourceType = ResourceType | "context";
 export type AntigravityResourceDescriptor = {

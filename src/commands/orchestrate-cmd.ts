@@ -1,7 +1,7 @@
 import { join, resolve } from "node:path";
 import { resolveStageArtifact } from "../sdd/artifact-paths.js";
-import { BlockingError, describeBlockingReason } from "../blocking-reasons.js";
-import { assertSafeProjectPath } from "../files.js";
+import { BlockingError, describeBlockingReason } from "../core/blocking-reasons.js";
+import { assertSafeProjectPath } from "../core/files.js";
 import {
   ORCHESTRATION_AGENTS,
   buildOrchestrationPlanFromMarkdown,
@@ -21,10 +21,10 @@ import {
   validateOrchestrationParallelism,
   type OrchestrationAgent,
 } from "../orchestration/engine.js";
-import type { CommandResult } from "../types.js";
+import type { CommandResult } from "../core/types.js";
 import { installationRequired, parseNamedOptions, safeProjectFile } from "./shared.js";
 import type { CommandContext } from "./types.js";
-import { activeWorkflowId } from "./workflow-state.js";
+import { activeWorkflowId } from "../sdd/workflow-state.js";
 
 export async function handleOrchestrate({
   args,

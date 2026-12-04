@@ -6,7 +6,7 @@ import {
   PROCESSES,
   type HumanApprovalStage,
   type WorkflowProcess,
-} from "../types.js";
+} from "../core/types.js";
 export type { HumanApprovalStage };
 export { PROCESS_IDS };
 export type { WorkflowProcess };

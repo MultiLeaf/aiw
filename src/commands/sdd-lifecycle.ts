@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { stringify } from "yaml";
 import { archiveWorkflowArtifacts } from "../sdd/artifact-paths.js";
-import { BlockingError, describeBlockingReason } from "../blocking-reasons.js";
+import { BlockingError, describeBlockingReason } from "../core/blocking-reasons.js";
 import {
   buildLaneScopeWatchRequest,
   createOllamaDecisionProvider,
@@ -32,7 +32,7 @@ import {
   parseIssueNumber,
 } from "../intelligence/github-bridge.js";
 import { collectWorkingTreeChanges } from "../sdd/risk-assess.js";
-import type { CommandResult, HumanApprovalStage } from "../types.js";
+import type { CommandResult, HumanApprovalStage } from "../core/types.js";
 import {
   applyCheckpointPrune,
   buildWorkflowSummary,
@@ -57,7 +57,7 @@ import {
   stageArtifactWritePath,
   workflowNextAction,
   writeCompletionReport,
-} from "./workflow-state.js";
+} from "../sdd/workflow-state.js";
 
 function parseBatchSkipStages(rawSkip: string | undefined): {
   stages?: HumanApprovalStage[];

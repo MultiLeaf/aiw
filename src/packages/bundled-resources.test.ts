@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { loadBundledResources } from "./bundled-resources.js";
 import { recommendCapabilities } from "../intelligence/recommendations.js";
-import { TARGETS } from "../types.js";
+import { TARGETS } from "../core/types.js";
 import { HELP_OUTPUT, REMOVED_V0_ALIASES } from "../workflow.js";
 
 describe("bundled resources loader", () => {

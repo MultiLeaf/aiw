@@ -3,7 +3,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderResourcePath } from "../adapters/adapter.js";
 import type { BootstrapResource } from "./bundled-resources.js";
-import { parseLock, resolvePackage, serializeLock, type LockedPackage } from "../lockfile.js";
+import { parseLock, resolvePackage, serializeLock, type LockedPackage } from "./lockfile.js";
 import {
   RESOURCE_TYPES,
   validatePackageContract,
@@ -24,7 +24,7 @@ import {
   validateRemoteRegistryUrl,
   type RegistryPackage,
 } from "./registry.js";
-import type { FileSystem, Target } from "../types.js";
+import type { FileSystem, Target } from "../core/types.js";
 
 const packageBase = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]*$/;

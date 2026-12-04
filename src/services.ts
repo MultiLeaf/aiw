@@ -5,7 +5,7 @@ import type { ProjectScan } from "./intelligence/scanner.js";
 import type { CapabilityRecommendation } from "./intelligence/recommendations.js";
 import type { Interpreter, AiProvider } from "./models/interpreter.js";
 import type { CommandExecutor } from "./packages/vercel-skills.js";
-import type { CommandResult, FileSystem } from "./types.js";
+import type { CommandResult, FileSystem } from "./core/types.js";
 import type { PackageSourceLoader } from "./packages/providers.js";
 import type { PrivateRegistryClient } from "./packages/team-configuration.js";
 import type { PolicyTracking } from "./packages/policy-gate.js";

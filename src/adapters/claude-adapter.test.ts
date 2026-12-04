@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderResourcePath } from "./adapter.js";
 import { describeClaudeResource, renderClaudeContext } from "./claude-layout.js";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 describe("Claude Code adapter", () => {
   it("maps resources to Claude-owned paths", () => {

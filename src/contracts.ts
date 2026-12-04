@@ -7,7 +7,7 @@
  * - MCP tool names, resource URIs, and `package.json` subpath exports are frozen for v1.x.
  */
 
-import { BLOCKING_REASON_CODES, type BlockingReasonCode } from "./blocking-reasons.js";
+import { BLOCKING_REASON_CODES, type BlockingReasonCode } from "./core/blocking-reasons.js";
 import { MCP_RESOURCES, MCP_TOOLS } from "./mcp/server.js";
 
 export const V1_CONTRACT_VERSION = "1.0.0" as const;

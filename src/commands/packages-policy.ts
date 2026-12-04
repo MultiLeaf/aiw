@@ -1,8 +1,8 @@
 import { basename, dirname, join, resolve } from "node:path";
 import { isTarget } from "../adapters/adapter.js";
 import { APPROVAL_STAGES, authorizeRetry, serializeApprovalLedger } from "../sdd/human-approval.js";
-import { parseLock, resolvePackage, serializeLock } from "../lockfile.js";
-import { parseManifest } from "../manifest.js";
+import { parseLock, resolvePackage, serializeLock } from "../packages/lockfile.js";
+import { parseManifest } from "../core/manifest.js";
 import { resolveWorkflowFiles } from "../sdd/workflow-scope.js";
 import {
   POLICY_DECISIONS,
@@ -58,7 +58,7 @@ import {
   serializePrivateRegistries,
   serializeTeamPreset,
 } from "../packages/team-configuration.js";
-import type { CommandResult, HumanApprovalStage } from "../types.js";
+import type { CommandResult, HumanApprovalStage } from "../core/types.js";
 import {
   executeVercelSkills,
   installVercelSkill,
@@ -75,7 +75,7 @@ import {
 } from "./shared.js";
 import { runBundledUpdate } from "./sync-helpers.js";
 import type { CommandContext, CommandHandler } from "./types.js";
-import { readActiveWorkflow } from "./workflow-state.js";
+import { readActiveWorkflow } from "../sdd/workflow-state.js";
 
 async function handleSkills({
   args,

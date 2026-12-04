@@ -1,8 +1,8 @@
 import { parseDocument, stringify } from "yaml";
 import { isAbsolute } from "node:path";
-import { checksumPackage } from "./packages/package-integrity.js";
-import { RESOURCE_TYPES, type ResourceType } from "./packages/package-contract.js";
-import { TARGETS, type Target } from "./types.js";
+import { checksumPackage } from "./package-integrity.js";
+import { RESOURCE_TYPES, type ResourceType } from "./package-contract.js";
+import { TARGETS, type Target } from "../core/types.js";
 
 export type OwnedFile = {
   path: string;

@@ -2,7 +2,7 @@ import { parseDocument } from "yaml";
 import { isAbsolute, join } from "node:path";
 import { renderResourcePath } from "../adapters/adapter.js";
 import { RESOURCE_TYPES, type ResourceType } from "../packages/package-contract.js";
-import type { Target } from "../types.js";
+import type { Target } from "../core/types.js";
 
 export type ResourceMigration = {
   source: string;

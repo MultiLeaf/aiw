@@ -15,8 +15,8 @@ import {
   serializeTelemetryConfig,
   type TelemetryConfig,
 } from "./telemetry.js";
-import type { FileSystem } from "../types.js";
-import { saveSettingsSection } from "../settings.js";
+import type { FileSystem } from "../core/types.js";
+import { saveSettingsSection } from "../core/settings.js";
 
 const enabled: TelemetryConfig = {
   schema: 1,

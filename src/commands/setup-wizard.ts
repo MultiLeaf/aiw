@@ -7,7 +7,7 @@ import {
   installHarnessHooks,
   normalizeHookTarget,
 } from "../adapters/hook-installer.js";
-import { parseManifest } from "../manifest.js";
+import { parseManifest } from "../core/manifest.js";
 import { inspectMcpConfig, installMcpConfig, normalizeMcpTarget } from "../mcp/server.js";
 import { configureOptionalModels } from "../models/model-onboarding.js";
 import {
@@ -18,7 +18,7 @@ import {
 import { recommendCapabilities } from "../intelligence/recommendations.js";
 import { loadSemanticConfig } from "../models/semantic.js";
 import { offerTelemetryConsent } from "../observability/telemetry.js";
-import type { CommandResult, Target } from "../types.js";
+import type { CommandResult, Target } from "../core/types.js";
 import type { CommandContext, CommandHandler } from "./types.js";
 
 const SETUP_USAGE =

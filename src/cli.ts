@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { nodeFileSystem } from "./files.js";
+import { nodeFileSystem } from "./core/files.js";
 import { runCommand, type WorkflowServices } from "./workflow.js";
-import type { CommandResult } from "./types.js";
+import type { CommandResult } from "./core/types.js";
 import { extractBlockingReasonCode, recordConfiguredTelemetry } from "./observability/telemetry.js";
 import { join } from "node:path";
 import { startDashboard } from "./ui/dashboard.js";

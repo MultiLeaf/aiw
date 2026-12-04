@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderResourcePath } from "./adapter.js";
 import { describeGeminiResource, renderGeminiContext } from "./gemini-layout.js";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 describe("Gemini CLI adapter", () => {
   it("maps resources to Gemini-owned paths", () => {

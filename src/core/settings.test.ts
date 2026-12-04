@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { memoryFileSystem } from "./fixtures/plugin-files.js";
+import { memoryFileSystem } from "../fixtures/plugin-files.js";
 import {
   loadSettings,
   parseSettingOverrides,

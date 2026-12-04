@@ -1,23 +1,7 @@
 import type { EvidenceFact } from "./evidence.js";
+import { parseOverrides, serializeOverrides, type FactOverride } from "../core/settings.js";
 
-export type FactOverride = { key: string; action: "accept" | "reject" | "edit"; value?: string };
-
-export function serializeOverrides(overrides: FactOverride[]): string {
-  return `schema: 1\noverrides:\n${overrides.map((item) => `  - key: ${item.key}\n    action: ${item.action}${item.value ? `\n    value: ${item.value}` : ""}`).join("\n")}\n`;
-}
-
-export function parseOverrides(content: string): FactOverride[] {
-  const overrides: FactOverride[] = [];
-  const blocks = content.split(/(?=\s{2}- key:)/).slice(1);
-  for (const block of blocks) {
-    const key = block.match(/key: (.+)/)?.[1]?.trim();
-    const action = block.match(/action: (accept|reject|edit)/)?.[1] as
-      FactOverride["action"] | undefined;
-    const value = block.match(/value: (.+)/)?.[1]?.trim();
-    if (key && action) overrides.push({ key, action, ...(value ? { value } : {}) });
-  }
-  return overrides;
-}
+export { parseOverrides, serializeOverrides, type FactOverride };
 
 export function applyOverrides(facts: EvidenceFact[], overrides: FactOverride[]): EvidenceFact[] {
   return facts.flatMap((fact) => {

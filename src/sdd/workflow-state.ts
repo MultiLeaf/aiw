@@ -1,10 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { parse as parseYaml, stringify } from "yaml";
-import { resolveStageArtifact, stageArtifactPaths } from "../sdd/artifact-paths.js";
-import { BlockingError, describeBlockingReason } from "../blocking-reasons.js";
-import { buildCompletionReport } from "../sdd/completion-report.js";
-import { debugLog } from "../debug.js";
+import { resolveStageArtifact, stageArtifactPaths } from "./artifact-paths.js";
+import {
+  BlockingError,
+  describeBlockingReason,
+  formatBlockingOutput,
+} from "../core/blocking-reasons.js";
+import { buildCompletionReport } from "./completion-report.js";
+import { debugLog } from "../core/debug.js";
 import {
   computeCostAttribution,
   type CostAttribution,
@@ -26,14 +30,34 @@ import {
   type ApprovalLedger,
   type WorkflowProcess,
   type WorkflowSession,
-} from "../sdd/human-approval.js";
-import { assessRisk, collectWorkingTreeChanges, hasCoveringTest } from "../sdd/risk-assess.js";
-import { parseTraceabilityGraph } from "../sdd/traceability.js";
-import type { CommandResult, FileSystem, HumanApprovalStage } from "../types.js";
+} from "./human-approval.js";
+import { assessRisk, collectWorkingTreeChanges, hasCoveringTest } from "./risk-assess.js";
+import { parseTraceabilityGraph } from "./traceability.js";
+import type { CommandResult, FileSystem, HumanApprovalStage } from "../core/types.js";
 import { parseUsageSidecar, USAGE_SIDECAR_PATH } from "../observability/usage-sidecar.js";
-import { listWorkflowSessions, resolveWorkflowFiles } from "../sdd/workflow-scope.js";
-import { stateMismatch } from "./shared.js";
-import type { LightEvidence, ObserveDecisionEntry } from "./types.js";
+import { listWorkflowSessions, resolveWorkflowFiles } from "./workflow-scope.js";
+
+function stateMismatchResult(detail: string): CommandResult {
+  return {
+    exitCode: 1,
+    error: formatBlockingOutput(describeBlockingReason("state_mismatch", { detail })),
+  };
+}
+export type LightEvidence = {
+  schema: 1;
+  workflowId: string;
+  ticket?: string;
+  lane: "light";
+  laneReason?: string;
+  entries: { note: string; recordedAt: string }[];
+};
+
+export interface ObserveDecisionEntry {
+  stage: string;
+  decision: "pass" | "fail";
+  issues: string[];
+  recordedAt: string;
+}
 
 /** Monotonic ADR unix-time stamp (distinct ids within the same millisecond). */
 let adrLastStamp = 0;
@@ -183,7 +207,7 @@ export function beginWorkflowSession(
         }),
       );
     if (!fs.exists(ledgerPath))
-      return stateMismatch("Completed workflow is missing its approval ledger.");
+      return stateMismatchResult("Completed workflow is missing its approval ledger.");
     const archive = join(aiw, `checkpoints/workflow-${previous.workflowId}-approvals.yml`);
     if (fs.exists(archive))
       return { exitCode: 1, error: `Workflow approval archive already exists: ${archive}` };
@@ -192,7 +216,8 @@ export function beginWorkflowSession(
   } else if (fs.exists(ledgerPath)) {
     return {
       exitCode: 1,
-      error: stateMismatch("Approval ledger exists without a workflow session; run doctor.").error,
+      error: stateMismatchResult("Approval ledger exists without a workflow session; run doctor.")
+        .error,
     };
   }
   const workflowId = options.id ?? randomUUID();

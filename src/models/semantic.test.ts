@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 import {
   buildSemanticIndex,
   chunkText,
@@ -415,7 +415,7 @@ describe("external embedding provider", () => {
 
 // ---- OPP-008: covering-test retrieval + judge context scoping ----
 
-function memoryFs(files: Record<string, string>): import("../types.js").FileSystem {
+function memoryFs(files: Record<string, string>): import("../core/types.js").FileSystem {
   return {
     exists: (path: string): boolean => path in files,
     read: (path: string): string => {

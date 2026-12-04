@@ -1,7 +1,7 @@
-import { BLOCKING_REASON_CODES } from "../blocking-reasons.js";
-import { debugLog } from "../debug.js";
-import { TARGETS, type CommandResult, type FileSystem, type Target } from "../types.js";
-import { loadSettings, saveSettingsSection } from "../settings.js";
+import { BLOCKING_REASON_CODES } from "../core/blocking-reasons.js";
+import { debugLog } from "../core/debug.js";
+import { TARGETS, type CommandResult, type FileSystem, type Target } from "../core/types.js";
+import { loadSettings, saveSettingsSection } from "../core/settings.js";
 
 export type TelemetryConfig = {
   schema: 1;

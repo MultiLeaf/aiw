@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { saveSettingsSection } from "../settings.js";
+import { saveSettingsSection } from "../core/settings.js";
 import {
   DEFAULT_TELEMETRY_CONFIG,
   TELEMETRY_BUFFER_CAP,
@@ -11,7 +11,7 @@ import {
   serializeTelemetryMapping,
   summarizeTelemetryEvents,
 } from "../observability/telemetry.js";
-import type { CommandResult } from "../types.js";
+import type { CommandResult } from "../core/types.js";
 import {
   USAGE_SIDECAR_PATH,
   parseUsageSidecar,

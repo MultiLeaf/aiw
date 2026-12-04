@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { debugLog } from "../debug.js";
+import { debugLog } from "../core/debug.js";
 import { scanProject } from "../intelligence/scanner.js";
 import {
   buildCoveringTestQuery,
@@ -12,7 +12,7 @@ import {
   renderJudgeContext,
   SEMANTIC_INDEX_PATH,
 } from "../models/semantic.js";
-import type { CommandResult } from "../types.js";
+import type { CommandResult } from "../core/types.js";
 import {
   buildAndSaveSemanticIndex,
   executeSemanticQuery,

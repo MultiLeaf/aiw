@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderResourcePath } from "./adapter.js";
 import { describeCursorResource, renderCursorContext } from "./cursor-layout.js";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 describe("Cursor adapter", () => {
   it("maps resources to Cursor-owned paths", () => {

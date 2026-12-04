@@ -5,19 +5,19 @@ import {
   renderResourceContentForTarget,
   renderResourcePath,
 } from "../adapters/adapter.js";
-import { BlockingError, describeBlockingReason } from "../blocking-reasons.js";
+import { BlockingError, describeBlockingReason } from "../core/blocking-reasons.js";
 import { loadAllStackPackResources, loadBundledResources } from "../packages/bundled-resources.js";
 import { loadInstalledProjectPacks } from "../packages/pack-manager.js";
-import { assertSafeProjectPath } from "../files.js";
+import { assertSafeProjectPath } from "../core/files.js";
 import { generateProjectResources } from "../intelligence/generator.js";
 import { stageFingerprint } from "../sdd/human-approval.js";
-import { parseManifest } from "../manifest.js";
+import { parseManifest } from "../core/manifest.js";
 import {
   createOwnedFile,
   parseOwnership,
   serializeOwnership,
   type OwnershipMetadata,
-} from "../ownership.js";
+} from "../packages/ownership.js";
 import {
   parseProjectProfile,
   profileProject,
@@ -29,7 +29,7 @@ import {
   serializeRecommendations,
 } from "../intelligence/recommendations.js";
 import { semanticRetrievalAvailable } from "../models/semantic.js";
-import type { CommandResult, FileSystem } from "../types.js";
+import type { CommandResult, FileSystem } from "../core/types.js";
 import { computeUpdatePlan } from "../intelligence/update.js";
 import { applyProjectFileChanges } from "./shared.js";
 import type { ProjectFileChange, WorkflowServices } from "./types.js";

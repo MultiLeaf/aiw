@@ -5,7 +5,7 @@ import {
   type EmbeddingProvider,
   type SemanticIndex,
 } from "../models/semantic.js";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 export interface SemanticIndexCacheStats {
   indexHits: number;

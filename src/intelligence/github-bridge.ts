@@ -4,9 +4,9 @@ import { resolveStageArtifact } from "../sdd/artifact-paths.js";
 import { effectiveLane, processStages } from "../sdd/human-approval.js";
 import { assessRisk, collectWorkingTreeChanges, hasCoveringTest } from "../sdd/risk-assess.js";
 import { parseTraceabilityGraph } from "../sdd/traceability.js";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 import { detectWorkflowScope, resolveWorkflowFiles } from "../sdd/workflow-scope.js";
-import { parseLightEvidence, readWorkflowState } from "../commands/workflow-state.js";
+import { parseLightEvidence, readWorkflowState } from "../sdd/workflow-state.js";
 
 export type GitHubIssue = {
   number: number;

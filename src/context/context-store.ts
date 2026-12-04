@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 export const CONTEXT_LAYERS = ["global", "project", "task", "session"] as const;
 export type ContextLayer = (typeof CONTEXT_LAYERS)[number];

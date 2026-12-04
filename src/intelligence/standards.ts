@@ -10,7 +10,7 @@
  */
 
 import { parse as parseYaml } from "yaml";
-import type { FileSystem } from "../types.js";
+import type { FileSystem } from "../core/types.js";
 
 export type StandardStatus = "inferred" | "confirmed" | "rejected";
 

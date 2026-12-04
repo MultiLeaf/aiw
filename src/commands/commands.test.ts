@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { nodeFileSystem } from "../files.js";
+import { nodeFileSystem } from "../core/files.js";
 import { TELEMETRY_COMMANDS } from "../observability/telemetry.js";
 import { HELP_OUTPUT, REGISTERED_COMMANDS, runCommand } from "../workflow.js";
 import {
@@ -19,7 +19,7 @@ import {
   safeProjectFile,
   stateMismatch,
 } from "./shared.js";
-import { nextAdrStamp, normalizeCommand } from "./workflow-state.js";
+import { nextAdrStamp, normalizeCommand } from "../sdd/workflow-state.js";
 
 describe("workflow command dispatcher contract", () => {
   it.each(["toString", "constructor", "valueOf", "__proto__", "hasOwnProperty"])(
