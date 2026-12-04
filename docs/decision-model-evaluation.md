@@ -1,6 +1,6 @@
 # Decision Model Evaluation: jev/clef (clef-flash)
 
-Status: implemented 2026-10-08 as an advisory triage layer behind a flag (`.aiw/decision.yml`, commands `aiw decision status` / `aiw decision triage`). It uses the `/v1/systemone` endpoint.
+Status: implemented as an advisory triage layer behind `.aiw/settings.yml` (`decision` section, legacy `.aiw/decision.yml` still read) with commands `aiw decision status`, `aiw decision triage`, and `aiw decision findings-triage`. Supports universal transport routing (`transport: auto | systemone | openai-json`): Ollama `/v1/systemone` for `clef*` models and `/v1/chat/completions` structured JSON (`json_schema` with automatic `json_object` fallback) for any Ollama or OpenAI-compatible model.
 
 ## What the model offers
 
@@ -27,7 +27,7 @@ Clef Flash answers typed questions over a supplied state in a single non-autoreg
 
 The earlier blocker (no exposed endpoint in Ollama 0.40.1) is resolved by the `/v1/systemone` endpoint documented at <https://ollama.com/library/clef-flash>. AI Workflow now ships the advisory layer:
 
-- `src/decision.ts`: `DecisionConfig` (`.aiw/decision.yml`, flag-gated: `enabled` / `model` / `baseUrl` / optional `apiKeyEnv` for an external OpenAI-compatible endpoint with bearer authentication), a `DecisionProvider` with availability verification (`/api/tags` for Ollama, `/v1/models` with auth for external), typed question/response contracts, and `buildEvidenceTriageRequest` for pre-gate triage.
+- `src/models/decision.ts`: `DecisionConfig` (`.aiw/settings.yml` `decision` section: `enabled`, `model`, `baseUrl`, `transport: auto | systemone | openai-json`, optional `apiKeyEnv` and `timeoutMs`), `DecisionProvider` with live availability verification, typed question/response contracts, and `buildEvidenceTriageRequest` for pre-gate triage.
 - `aiw decision status` and `aiw decision triage --artifact=<path>`: advisory `evidence_complete` (noul) and `gate` (`ready` / `needs-work`) decisions over any project artifact, with explicit confidence reporting.
 
 Observed behavior on real plans: an evidence-free plan scored `gate: ready` with confidence 0.044 and `evidence_complete` 0.260, while a fully evidenced plan scored confidence 0.718 and `evidence_complete` 0.924 — low confidence signals an inconclusive decision rather than approval.

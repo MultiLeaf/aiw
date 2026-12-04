@@ -137,7 +137,7 @@ Telemetry is disabled by default and separated from command execution through an
 
 ## Local dashboard
 
-`aiw ui` starts an HTTP server bound exclusively to `127.0.0.1`. It projects the neutral `.aiw/` state into an English HTML dashboard and JSON read model. The page uses no external assets or client-side scripts. Migration posts require the exact `MIGRATE` confirmation and delegate to the existing target command, preserving its conflict, backup, and rollback behavior.
+`aiw ui` starts an HTTP server bound exclusively to `127.0.0.1` (`src/ui/`). It projects the neutral `.aiw/` state into an English HTML dashboard and JSON read model using zero external assets and zero inline scripts (strict `default-src 'none'` CSP). Interactive workflow actions (`POST /workflow/gate`, `/workflow/approve`, `/workflow/reject`), sync diff review (`POST /sync/preview`, `/sync/apply`), and stage artifact inspection (`GET /api/artifact?stage=<stage>`) enforce same-origin checks, path confinement, and per-session CSRF tokens (`timingSafeEqual`). Target migrations require exact `MIGRATE` confirmation and delegate to `aiw target`. See [Local UI, MCP & CI](local-ui-and-mcp.md).
 
 ## Multi-agent orchestration
 

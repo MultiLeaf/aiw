@@ -49,6 +49,9 @@ describe("emission equals usability (ratchet over shipped artifacts)", () => {
     const sources: { label: string; path: string }[] = [
       { label: "README.md", path: "README.md" },
       { label: "docs/README.md", path: "docs/README.md" },
+      { label: "docs/quickstart.md", path: "docs/quickstart.md" },
+      { label: "docs/sdd-workflow.md", path: "docs/sdd-workflow.md" },
+      { label: "docs/local-ui-and-mcp.md", path: "docs/local-ui-and-mcp.md" },
     ];
     const skillDir = readdir("resources/skills");
     for (const entry of await skillDir) {
@@ -70,8 +73,13 @@ describe("emission equals usability (ratchet over shipped artifacts)", () => {
     const distinctWords = [...new Set(mentions.map(commandWord))];
     const unrecognized: string[] = [];
     for (const word of distinctWords) {
-      // `aiw mcp` with no subcommand starts the stdio JSON-RPC server (blocks on stdin).
-      const probeArgs = word === "mcp" ? ["mcp", "status"] : [word];
+      // `aiw mcp` (stdio JSON-RPC) and `aiw heartbeat` (without --session) block reading stdin.
+      const probeArgs =
+        word === "mcp"
+          ? ["mcp", "status"]
+          : word === "heartbeat"
+            ? ["heartbeat", "--session=probe"]
+            : [word];
       const result = await run(probeArgs, cwd);
       if ((result.output ?? result.error ?? "").includes(UNKNOWN_COMMAND_SIGNATURE)) {
         unrecognized.push(word);

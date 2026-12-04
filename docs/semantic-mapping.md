@@ -29,11 +29,11 @@ semantic:
 When semantic mapping is enabled, `aiw scan` additionally:
 
 1. Reads the scanned files with strict UTF-8 decoding (unreadable files are skipped). Lockfiles and generated vendor manifests (`package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `go.sum`, `Cargo.lock`, `poetry.lock`, `Gemfile.lock`, `composer.lock`, `deno.lock`, `bun.lock`, `bun.lockb`, `uv.lock`, `Pipfile.lock`, `flake.lock`, `npm-shrinkwrap.json`) are skipped by default because they contribute noise chunks without retrieval value; set `excludeLockfiles: false` to index them explicitly.
-2. Splits each file into line-aligned chunks of at most `chunkChars` characters.
-3. Embeds chunks in batches of up to 64 per request with `POST /api/embed` (Ollama batch embeddings endpoint) instead of one request per chunk.
-4. Writes the versioned index to `.aiw/semantic/index.json` (`schema: 1`).
+2. Splits each file into line-aligned chunks (`startLine` / `endLine`) of at most `chunkChars` characters with configurable line overlap (`DEFAULT_CHUNK_OVERLAP_LINES = 4`).
+3. Embeds chunks incrementally by per-file SHA-256 content hash (skipping unchanged files) in batches of up to 64 per request with `POST /api/embed` (Ollama) or `POST /v1/embeddings` (OpenAI-compatible).
+4. Writes unit-normalized Float32 Base64 vectors (`vectorB64`) to `.aiw/semantic/index.json` (`schema: 2`, backward-compatible with `schema: 1`).
 
-The index stores the model name; queries against an index built with a different model fail explicitly.
+The index stores the model name; queries against an index built with a different model fail explicitly. You can also refresh the index standalone with `aiw semantic index`, and MCP `aiw_semantic_query` lazily auto-refreshes changed files by content hash.
 
 ## Usage visibility
 
@@ -46,11 +46,11 @@ Models used:
 - interpreter: gpt-oss:20b — 5 facts from 12 files (~3,800 tokens)
 ```
 
-Token estimates are also recorded per stage in `.aiw/usage.yml` (`scan.embedding`, `scan.interpreter`; the latest scan overwrites its stage entry) and can be inspected with `aiw token-usage`. Scans that use no models report `Models used: none (deterministic scan).`
+Token estimates are recorded in `.aiw/checkpoints/usage-sidecar.yml` (`scan.embedding`, `scan.interpreter`) and can be inspected with `aiw usage tokens` or `aiw usage report`. Scans that use no models report `Models used: none (deterministic scan).`
 
 ## Queries during the flow
 
-`aiw semantic query --text="<natural language>" [--rerank]` ranks indexed chunks by cosine similarity and returns the top `topK` matches with file, score, and excerpt. With `--rerank`, and only when a decision model is also enabled and available, the decision model additionally scores each retrieved candidate 0–1 for query relevance and the output is reordered by that advisory score; matches without a decision score keep their cosine order. The command reports the ranking influence (how many positions were reordered) and the per-match `rerank` score; cosine recall itself is unchanged and reranking never creates confirmed facts. `aiw semantic status` reports whether mapping is configured and whether the index is built.
+`aiw semantic query <text> [--path=<prefix-or-glob>] [--exclude-tests] [--mode=hybrid|vector|lexical] [--rerank] [--json]` combines BM25 lexical matching and vector similarity via Reciprocal Rank Fusion (`hybrid` by default), returning `file:startLine-endLine` matches and degrading cleanly to lexical BM25 when embeddings are disabled or offline. With `--rerank`, and only when a decision model is also enabled and available, the decision model scores each retrieved candidate 0–1 for query relevance and reorders by that advisory score. `aiw semantic status` reports configuration, index schema version, and chunk counts.
 
 ## Boundaries
 

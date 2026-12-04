@@ -22,7 +22,7 @@ This document records the frozen v1.0.0 compatibility contracts enforced by `src
 
 ## 2. `BlockingError` Reason Codes
 
-All 23 reason codes in `BLOCKING_REASON_CODES` (`src/blocking-reasons.ts`) are frozen for v1.x. Every blocking exit returns a machine-readable reason code (and JSON payload when `--json` is passed) alongside either an exact runnable continuation command or an explicit terminal human decision.
+All 23 reason codes in `BLOCKING_REASON_CODES` (`src/core/blocking-reasons.ts`) are frozen for v1.x. Every blocking exit returns a machine-readable reason code (and JSON payload when `--json` is passed) alongside either an exact runnable continuation command or an explicit terminal human decision.
 
 ## 3. Public Package Exports (`package.json`)
 

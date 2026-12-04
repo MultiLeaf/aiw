@@ -9,11 +9,13 @@ During an interactive `aiw install`, after the optional model questions, the ins
 ## Controls
 
 ```bash
+aiw telemetry summary         # local command frequency, latency (p50/p95/max), and top blockers
 aiw telemetry show            # buffered events summarized by command and outcome
 aiw telemetry show --verbose  # ...plus each event verbatim
 aiw telemetry status          # configuration only
 aiw telemetry enable --commands=include --outcomes=include
 aiw telemetry enable --commands=exclude --outcomes=include
+aiw telemetry purge           # clear the local buffer without disabling telemetry
 aiw telemetry disable
 ```
 
@@ -31,12 +33,15 @@ When telemetry is enabled but no host application provides a telemetry client, e
 
 ## Data contract
 
-An event contains only:
+An event (`src/observability/telemetry.ts`) contains only allowlisted aggregate fields:
 
-- schema version;
-- the top-level command name, when allowed;
-- success or failure, when allowed.
+- schema version (`schema: 1`);
+- the top-level command name, when allowed (`TELEMETRY_COMMANDS`, otherwise `"unknown"`);
+- success or failure, when allowed;
+- optional local-only `durationMs` (rounded non-negative milliseconds);
+- optional allowlisted `reasonCode` from `BLOCKING_REASON_CODES`;
+- optional allowlisted `target` from `TARGETS`.
 
-Events never contain command arguments, file paths, project names, file contents, environment variables, prompts, output, error messages, credentials, or stable user/project identifiers. Invalid command names are reported as `unknown` instead of being copied into an event.
+Events never contain command arguments, file paths, project names, file contents, environment variables, prompts, output, free-form error messages, credentials, or stable user/project identifiers. Local telemetry is also surfaced in `aiw ui` and `aiw telemetry summary`.
 
 The telemetry subsystem does not define a network endpoint or transport. Delivery is provided exclusively through the injectable `TelemetryClient` boundary. Other product features, such as private registries, have separate network boundaries and are not telemetry transports. Missing or failing telemetry collectors cannot change a workflow command's result.
