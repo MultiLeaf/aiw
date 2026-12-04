@@ -99,7 +99,7 @@ export const HELP_OUTPUT = [
   "",
   "Project intelligence & sync:",
   "  aiw scan | confirm | recommend [--select=id,id] | generate | sync [--preview|--approve-plan=fp]",
-  "  aiw semantic <status|index|query|judge-context> | decision <status|triage|findings-triage>",
+  "  aiw semantic <status|index|query|bench|judge-context> | decision <status|triage|findings-triage|bench>",
   "  aiw standards <extract|list|confirm|reject>",
   "",
   "Packages, skills & policy:",

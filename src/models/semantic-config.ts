@@ -59,9 +59,16 @@ export type DecisionReranker = (
   candidates: { id: string; text: string }[],
 ) => Promise<Record<string, number | undefined>>;
 
+export type EmbeddingUsageResult = {
+  vectors: number[][];
+  promptTokens: number;
+  label: "measured" | "estimated";
+};
+
 export type EmbeddingProvider = {
   available(): Promise<boolean>;
   embed(texts: string[]): Promise<number[][]>;
+  embedWithUsage?(texts: string[]): Promise<EmbeddingUsageResult>;
 };
 
 export const SEMANTIC_CONFIG_PATH = "semantic.yml";
@@ -207,7 +214,54 @@ export function createOllamaEmbeddingProvider(
     externalToken ? { ...extra, authorization: `Bearer ${externalToken}` } : extra;
   const embedTimeoutMs = config.timeoutMs ?? DEFAULT_SEMANTIC_EMBED_TIMEOUT_MS;
   const availabilityTimeoutMs = Math.min(embedTimeoutMs, DEFAULT_SEMANTIC_AVAILABILITY_TIMEOUT_MS);
-  if (isExternal)
+  if (isExternal) {
+    const embedExternalWithUsage = async (texts: string[]): Promise<EmbeddingUsageResult> => {
+      const vectors: number[][] = [];
+      let measuredTokens = 0;
+      let allMeasured = texts.length > 0;
+      for (let offset = 0; offset < texts.length; offset += EMBED_BATCH_SIZE) {
+        const batch = texts.slice(offset, offset + EMBED_BATCH_SIZE);
+        const response = await fetchImpl(`${config.baseUrl}/v1/embeddings`, {
+          method: "POST",
+          headers: authHeaders({ "content-type": "application/json" }),
+          signal: AbortSignal.timeout(embedTimeoutMs),
+          body: JSON.stringify({ model: config.model, input: batch }),
+        });
+        if (!response.ok) throw new Error(`Embedding request failed for model ${config.model}`);
+        const body = (await response.json()) as {
+          data?: { embedding?: unknown }[];
+          usage?: { prompt_tokens?: unknown; total_tokens?: unknown };
+        };
+        const rows = body.data ?? [];
+        if (
+          rows.length !== batch.length ||
+          rows.some(
+            (row) =>
+              !Array.isArray(row.embedding) || row.embedding.some((v) => typeof v !== "number"),
+          )
+        )
+          throw new Error(`Embedding model ${config.model} returned invalid vectors`);
+        const batchTokens =
+          typeof body.usage?.prompt_tokens === "number" && Number.isFinite(body.usage.prompt_tokens)
+            ? body.usage.prompt_tokens
+            : typeof body.usage?.total_tokens === "number" &&
+                Number.isFinite(body.usage.total_tokens)
+              ? body.usage.total_tokens
+              : undefined;
+        if (batchTokens !== undefined) {
+          measuredTokens += Math.max(0, Math.round(batchTokens));
+        } else {
+          allMeasured = false;
+        }
+        vectors.push(...rows.map((row) => row.embedding as number[]));
+      }
+      const estimatedTokens = texts.reduce((sum, text) => sum + Math.ceil(text.length / 4), 0);
+      return {
+        vectors,
+        promptTokens: allMeasured ? measuredTokens : estimatedTokens,
+        label: allMeasured ? "measured" : "estimated",
+      };
+    };
     return {
       async available(): Promise<boolean> {
         try {
@@ -222,31 +276,50 @@ export function createOllamaEmbeddingProvider(
         }
       },
       async embed(texts: string[]): Promise<number[][]> {
-        const vectors: number[][] = [];
-        for (let offset = 0; offset < texts.length; offset += EMBED_BATCH_SIZE) {
-          const batch = texts.slice(offset, offset + EMBED_BATCH_SIZE);
-          const response = await fetchImpl(`${config.baseUrl}/v1/embeddings`, {
-            method: "POST",
-            headers: authHeaders({ "content-type": "application/json" }),
-            signal: AbortSignal.timeout(embedTimeoutMs),
-            body: JSON.stringify({ model: config.model, input: batch }),
-          });
-          if (!response.ok) throw new Error(`Embedding request failed for model ${config.model}`);
-          const body = (await response.json()) as { data?: { embedding?: unknown }[] };
-          const rows = body.data ?? [];
-          if (
-            rows.length !== batch.length ||
-            rows.some(
-              (row) =>
-                !Array.isArray(row.embedding) || row.embedding.some((v) => typeof v !== "number"),
-            )
-          )
-            throw new Error(`Embedding model ${config.model} returned invalid vectors`);
-          vectors.push(...rows.map((row) => row.embedding as number[]));
-        }
-        return vectors;
+        return (await embedExternalWithUsage(texts)).vectors;
       },
+      embedWithUsage: embedExternalWithUsage,
     };
+  }
+  const embedOllamaWithUsage = async (texts: string[]): Promise<EmbeddingUsageResult> => {
+    const vectors: number[][] = [];
+    let measuredTokens = 0;
+    let allMeasured = texts.length > 0;
+    for (let offset = 0; offset < texts.length; offset += EMBED_BATCH_SIZE) {
+      const batch = texts.slice(offset, offset + EMBED_BATCH_SIZE);
+      const response = await fetchImpl(`${config.baseUrl}/api/embed`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        signal: AbortSignal.timeout(embedTimeoutMs),
+        body: JSON.stringify({ model: config.model, input: batch }),
+      });
+      if (!response.ok) throw new Error(`Embedding request failed for model ${config.model}`);
+      const body = (await response.json()) as {
+        embeddings?: unknown;
+        prompt_eval_count?: unknown;
+      };
+      if (
+        !Array.isArray(body.embeddings) ||
+        body.embeddings.length !== batch.length ||
+        body.embeddings.some(
+          (vector) => !Array.isArray(vector) || vector.some((v) => typeof v !== "number"),
+        )
+      )
+        throw new Error(`Embedding model ${config.model} returned invalid vectors`);
+      if (typeof body.prompt_eval_count === "number" && Number.isFinite(body.prompt_eval_count)) {
+        measuredTokens += Math.max(0, Math.round(body.prompt_eval_count));
+      } else {
+        allMeasured = false;
+      }
+      vectors.push(...(body.embeddings as number[][]));
+    }
+    const estimatedTokens = texts.reduce((sum, text) => sum + Math.ceil(text.length / 4), 0);
+    return {
+      vectors,
+      promptTokens: allMeasured ? measuredTokens : estimatedTokens,
+      label: allMeasured ? "measured" : "estimated",
+    };
+  };
   return {
     async available(): Promise<boolean> {
       try {
@@ -262,28 +335,8 @@ export function createOllamaEmbeddingProvider(
       }
     },
     async embed(texts: string[]): Promise<number[][]> {
-      const vectors: number[][] = [];
-      for (let offset = 0; offset < texts.length; offset += EMBED_BATCH_SIZE) {
-        const batch = texts.slice(offset, offset + EMBED_BATCH_SIZE);
-        const response = await fetchImpl(`${config.baseUrl}/api/embed`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          signal: AbortSignal.timeout(embedTimeoutMs),
-          body: JSON.stringify({ model: config.model, input: batch }),
-        });
-        if (!response.ok) throw new Error(`Embedding request failed for model ${config.model}`);
-        const body = (await response.json()) as { embeddings?: unknown };
-        if (
-          !Array.isArray(body.embeddings) ||
-          body.embeddings.length !== batch.length ||
-          body.embeddings.some(
-            (vector) => !Array.isArray(vector) || vector.some((v) => typeof v !== "number"),
-          )
-        )
-          throw new Error(`Embedding model ${config.model} returned invalid vectors`);
-        vectors.push(...(body.embeddings as number[][]));
-      }
-      return vectors;
+      return (await embedOllamaWithUsage(texts)).vectors;
     },
+    embedWithUsage: embedOllamaWithUsage,
   };
 }

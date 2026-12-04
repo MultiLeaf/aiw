@@ -9,6 +9,7 @@ import {
 } from "../adapters/hook-installer.js";
 import { parseManifest } from "../core/manifest.js";
 import { inspectMcpConfig, installMcpConfig, normalizeMcpTarget } from "../mcp/server.js";
+import { measureMcpToolOverhead } from "../mcp/tools.js";
 import { configureOptionalModels } from "../models/model-onboarding.js";
 import {
   parseProjectProfile,
@@ -229,6 +230,7 @@ async function handleSetup(ctx: CommandContext): Promise<CommandResult> {
       ];
       const mcpTarget = normalizeMcpTarget(target);
       const hookTarget = normalizeHookTarget(target);
+      const mcpOverhead = measureMcpToolOverhead();
       const report: SetupReport = {
         target,
         dryRun: true,
@@ -238,11 +240,15 @@ async function handleSetup(ctx: CommandContext): Promise<CommandResult> {
         selected,
         stackPacks,
         mcp:
-          parsed.withMcp === false
-            ? "skipped (--no-mcp)"
-            : mcpTarget
-              ? `planned (${mcpTarget})`
-              : "unsupported",
+          parsed.withMcp === true
+            ? mcpTarget
+              ? `planned (${mcpTarget}; ~${mcpOverhead.estimatedTokensPerTurn} est. standing tokens/turn)`
+              : "unsupported"
+            : parsed.withMcp === false
+              ? "skipped (--no-mcp)"
+              : mcpTarget
+                ? `skipped (CLI-first default, 0 standing tokens; pass --with-mcp to install ~${mcpOverhead.estimatedTokensPerTurn} tok/turn)`
+                : "unsupported",
         hooks:
           parsed.withHooks === false
             ? "skipped (--no-hooks)"
@@ -361,6 +367,7 @@ async function handleSetup(ctx: CommandContext): Promise<CommandResult> {
     const mcpTarget = normalizeMcpTarget(target);
     if (mcpTarget) {
       const current = inspectMcpConfig(fs, root, mcpTarget);
+      const mcpOverhead = measureMcpToolOverhead();
       if (current.state === "installed") {
         mcpStatus = `already installed (${current.configPath})`;
       } else if (parsed.withMcp === false) {
@@ -368,18 +375,22 @@ async function handleSetup(ctx: CommandContext): Promise<CommandResult> {
       } else {
         const shouldInstall =
           parsed.withMcp === true ||
-          parsed.yes ||
           (ask
             ? isAffirmative(
-                await ask(`Configure local MCP server (ai-workflow) for ${mcpTarget}? [Y/n] `),
-                true,
+                await ask(
+                  `Optional: configure local MCP server (ai-workflow) for ${mcpTarget}? Adds ~${mcpOverhead.estimatedTokensPerTurn} est. standing schema tokens/turn; CLI commands are already available at 0 standing tokens. [y/N] `,
+                ),
+                false,
               )
             : false);
         if (shouldInstall) {
           const installed = installMcpConfig(fs, root, mcpTarget);
           mcpStatus = `installed (${installed.configPath})`;
         } else {
-          mcpStatus = "skipped";
+          mcpStatus =
+            parsed.yes && parsed.withMcp === undefined
+              ? "skipped (CLI-first default; pass --with-mcp to enable)"
+              : "skipped";
         }
       }
     }

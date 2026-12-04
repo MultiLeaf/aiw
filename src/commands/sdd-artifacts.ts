@@ -12,7 +12,12 @@ import {
   parseReviewFindings,
 } from "../models/decision.js";
 import { composeWorkflowPrSummary, nodeGitHubBridge } from "../intelligence/github-bridge.js";
-import { digestFreshness, formatDigestLine } from "../sdd/digest.js";
+import {
+  computeDigestSavings,
+  digestFreshness,
+  digestPath,
+  formatDigestLine,
+} from "../sdd/digest.js";
 import {
   APPROVAL_STAGES,
   beginStageApproval,
@@ -268,11 +273,19 @@ function handleDigest({ args, aiw, fs }: CommandContext): CommandResult {
       : [...APPROVAL_STAGES];
   const lines: string[] = [];
   let served = 0;
+  let totalArtifactTokens = 0;
+  let totalDigestTokens = 0;
   for (const stage of stages) {
     const artifactPath = approvalArtifactPath(fs, aiw, stage);
     const freshness = digestFreshness(aiw, fs, stage, artifactPath ?? undefined);
     if (freshness.state === "missing") continue;
     lines.push(formatDigestLine(freshness));
+    const dPath = digestPath(aiw, stage);
+    if (artifactPath && fs.exists(artifactPath) && fs.exists(dPath)) {
+      const savings = computeDigestSavings(fs.read(artifactPath), fs.read(dPath));
+      totalArtifactTokens += savings.artifactEstimatedTokens;
+      totalDigestTokens += savings.digestEstimatedTokens;
+    }
     served += 1;
   }
   if (lines.length === 0)
@@ -281,7 +294,17 @@ function handleDigest({ args, aiw, fs }: CommandContext): CommandResult {
       output:
         "No digests yet: digests appear when stages pass their gate and receive human approval.",
     };
-  lines.push(`served: ${served} digest${served === 1 ? "" : "s"} (full reads on demand)`);
+  const savedPct =
+    totalArtifactTokens > 0
+      ? Number((((totalArtifactTokens - totalDigestTokens) / totalArtifactTokens) * 100).toFixed(1))
+      : undefined;
+  const savingsSuffix =
+    savedPct !== undefined
+      ? ` — est. ${totalDigestTokens} vs ${totalArtifactTokens} tokens (~${savedPct}% saved)`
+      : "";
+  lines.push(
+    `served: ${served} digest${served === 1 ? "" : "s"} (full reads on demand)${savingsSuffix}`,
+  );
   return { exitCode: 0, output: lines.join("\n") };
 }
 

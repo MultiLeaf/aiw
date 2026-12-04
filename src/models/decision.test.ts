@@ -80,7 +80,7 @@ describe("semantic rerank request", () => {
     expect(Object.keys(request.questions)).toEqual(["match_0", "match_1"]);
     const first = request.questions.match_0;
     if (first?.type !== "score") throw new Error("expected score questions");
-    expect(first.instructions).toContain("how does install work");
+    expect(first.instructions).not.toContain("how does install work");
     expect(first.instructions).toContain("src/install.ts");
     expect(first.criteria).toHaveLength(2);
   });
@@ -100,7 +100,7 @@ describe("recommendation ranking request", () => {
     expect(Object.keys(request.questions)).toEqual(["tdd-development", "security-review"]);
     const question = request.questions["tdd-development"];
     if (question?.type !== "score") throw new Error("expected score questions");
-    expect(question.instructions).toContain("languages: typescript");
+    expect(question.instructions).not.toContain("languages: typescript");
     expect(question.instructions).toContain("Test-first with existing runner");
     expect(question.instructions).toContain("testing:vitest");
   });

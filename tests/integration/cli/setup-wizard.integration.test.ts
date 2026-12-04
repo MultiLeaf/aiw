@@ -46,11 +46,11 @@ describe("guided one-step aiw setup", () => {
     expect(parsed.applied).toBe(false);
     expect(parsed.profile.frameworks).toContain("prisma");
     expect(parsed.stackPacks).toContain("multileaf/pack-prisma");
-    expect(parsed.mcp).toContain("planned");
+    expect(parsed.mcp).toContain("CLI-first default");
     expect(parsed.hooks).toContain("planned");
   });
 
-  it("completes full end-to-end setup in one command with --yes (install -> scan -> recommend -> sync -> MCP -> hooks -> doctor)", async () => {
+  it("completes full end-to-end setup in one command with --yes (CLI-first by default; --with-mcp opts into MCP)", async () => {
     const cwd = createDemoRepo({
       name: "setup-yes-demo",
       dependencies: { "@prisma/client": "^5.0.0" },
@@ -79,18 +79,27 @@ describe("guided one-step aiw setup", () => {
     expect(report.stackPacks).toContain("multileaf/pack-prisma");
     expect(report.sync.changes).toBeGreaterThan(0);
     expect(report.sync.conflicts).toEqual([]);
-    expect(report.mcp).toContain("installed");
+    expect(report.mcp).toContain("CLI-first default");
     expect(report.hooks).toContain("installed");
     expect(report.doctor).toBe("ok");
 
-    // Verify real files materialized on disk
+    // Verify real files materialized on disk (CLI-first: no MCP config installed by default)
     expect(existsSync(join(cwd, ".aiw/manifest.yml"))).toBe(true);
     expect(existsSync(join(cwd, ".aiw/profile.yml"))).toBe(true);
     expect(existsSync(join(cwd, ".aiw/recommendations.yml"))).toBe(true);
     expect(existsSync(join(cwd, ".claude/skills/prisma-data-access/SKILL.md"))).toBe(true);
     expect(existsSync(join(cwd, ".claude/rules/data-access-policy.md"))).toBe(true);
-    expect(inspectMcpConfig(nodeFileSystem, cwd, "claude").state).toBe("installed");
+    expect(inspectMcpConfig(nodeFileSystem, cwd, "claude").state).toBe("missing");
     expect(inspectHarnessHooks(nodeFileSystem, cwd, "claude-code").state).toBe("installed");
+
+    // Opting in with --with-mcp installs MCP cleanly and remains idempotent on rerun
+    const withMcp = await runCommand(
+      ["setup", "--target=claude", "--yes", "--with-mcp", "--json"],
+      cwd,
+      nodeFileSystem,
+    );
+    expect(withMcp.exitCode).toBe(0);
+    expect(inspectMcpConfig(nodeFileSystem, cwd, "claude").state).toBe("installed");
 
     // Re-running setup --yes is idempotent (0 changes, already installed preserved)
     const rerun = await runCommand(

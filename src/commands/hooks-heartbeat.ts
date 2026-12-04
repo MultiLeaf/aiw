@@ -5,6 +5,7 @@ import { resolveWorkflowFiles } from "../sdd/workflow-scope.js";
 import { harvestApprovalObservations, monitorSession } from "../eval/monitor.js";
 import { createEmptyStore, parseProposalStore, serializeProposalStore } from "../eval/proposals.js";
 import {
+  HEARTBEAT_CHECKPOINTS_PER_SESSION_CAP,
   HEARTBEAT_STATE_PATH,
   HEARTBEAT_TTL_SECONDS,
   HEARTBEAT_WARN_SECONDS,
@@ -15,7 +16,11 @@ import {
   serializeHeartbeatCheckpoint,
   serializeHeartbeatState,
   validateHeartbeatThresholds,
+  type HeartbeatRecoveryContext,
 } from "../observability/heartbeat.js";
+import { DIGEST_DIRECTORY } from "../sdd/digest.js";
+import { parseApprovalLedger, parseWorkflowSession } from "../sdd/human-approval.js";
+import { workflowNextAction } from "../sdd/workflow-state.js";
 import {
   HOOK_HARNESS_TARGETS,
   inspectHarnessHooks,
@@ -206,14 +211,51 @@ export async function handleHeartbeat({
     }
   }
   if (outcome.checkpoint) {
+    let recovery: HeartbeatRecoveryContext | undefined;
+    try {
+      const { sessionPath, ledgerPath } = resolveWorkflowFiles(effectiveAiw, fs);
+      if (fs.exists(sessionPath)) {
+        const wfSession = parseWorkflowSession(fs.read(sessionPath));
+        const nextAction = fs.exists(ledgerPath)
+          ? workflowNextAction(parseApprovalLedger(fs.read(ledgerPath)))
+          : undefined;
+        const digestDir = join(effectiveAiw, DIGEST_DIRECTORY);
+        const digests = fs.exists(digestDir)
+          ? (fs.list?.(digestDir) ?? [])
+              .filter((file) => file.endsWith(".yml"))
+              .sort()
+              .map((file) => `.aiw/${DIGEST_DIRECTORY}/${file}`)
+          : [];
+        recovery = {
+          workflowId: wfSession.workflowId,
+          ...(nextAction ? { nextAction } : {}),
+          ...(digests.length > 0 ? { digests } : {}),
+        };
+      }
+    } catch (error) {
+      debugLog("telemetry", "heartbeat recovery context enrichment skipped", error);
+    }
     const checkpointPath = join(
       effectiveAiw,
       `checkpoints/heartbeat-${session}-${outcome.checkpoint.index}.yml`,
     );
     fs.write(
       checkpointPath,
-      serializeHeartbeatCheckpoint(outcome.checkpoint, outcome.gapSeconds ?? 0, ttlSeconds),
+      serializeHeartbeatCheckpoint(
+        outcome.checkpoint,
+        outcome.gapSeconds ?? 0,
+        ttlSeconds,
+        recovery,
+      ),
     );
+    // Keep only the latest HEARTBEAT_CHECKPOINTS_PER_SESSION_CAP checkpoints for this session.
+    if (fs.remove && outcome.checkpoint.index > HEARTBEAT_CHECKPOINTS_PER_SESSION_CAP) {
+      const pruneUpTo = outcome.checkpoint.index - HEARTBEAT_CHECKPOINTS_PER_SESSION_CAP;
+      for (let i = 1; i <= pruneUpTo; i += 1) {
+        const oldPath = join(effectiveAiw, `checkpoints/heartbeat-${session}-${i}.yml`);
+        if (fs.exists(oldPath)) fs.remove(oldPath);
+      }
+    }
     lines.push(`checkpoint: ${relative(effectiveRoot, checkpointPath).split(sep).join("/")}`);
   }
   if (jsonOutput) return { exitCode: 0, output: "{}" };

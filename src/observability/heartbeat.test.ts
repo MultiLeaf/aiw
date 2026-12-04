@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  HEARTBEAT_SESSION_CAP,
   describeHeartbeatOutcome,
   emptyHeartbeatState,
   parseHeartbeatState,
@@ -68,6 +69,34 @@ describe("heartbeat engine", () => {
     expect(() => validateHeartbeatThresholds(0, 300)).toThrow(/positive integer/);
     expect(() => recordBeat(emptyHeartbeatState(), "s1", start, 400, 300)).toThrow();
     expect(() => recordBeat(emptyHeartbeatState(), " ", start)).toThrow(/session id/);
+  });
+
+  it("caps stored heartbeat sessions and includes compact recovery pointers in checkpoints", () => {
+    let state = emptyHeartbeatState();
+    for (let i = 0; i < HEARTBEAT_SESSION_CAP + 5; i += 1) {
+      state = recordBeat(state, `s-${String(i).padStart(3, "0")}`, beat(i * 10)).state;
+    }
+    expect(state.sessions).toHaveLength(HEARTBEAT_SESSION_CAP);
+    expect(state.sessions.some((s) => s.id === "s-000")).toBe(false);
+    expect(
+      state.sessions.some(
+        (s) => s.id === `s-${String(HEARTBEAT_SESSION_CAP + 4).padStart(3, "0")}`,
+      ),
+    ).toBe(true);
+
+    const checkpointText = serializeHeartbeatCheckpoint(
+      { session: "s1", index: 1, decision: "compact-before-expiry" },
+      250,
+      300,
+      {
+        workflowId: "wf-42",
+        nextAction: "Run aiw gate specification",
+        digests: [".aiw/digests/specification.yml"],
+      },
+    );
+    expect(checkpointText).toContain("workflow_id: wf-42");
+    expect(checkpointText).toContain('next_action: "Run aiw gate specification"');
+    expect(checkpointText).toContain("digests: [.aiw/digests/specification.yml]");
   });
 });
 
