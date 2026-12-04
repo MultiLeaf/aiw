@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { renderAiInit } from "./adapter.js";
+import { renderAiInit } from "./adapters/adapter.js";
 
 const stageSkills = [
   "brainstorming",

@@ -11,8 +11,8 @@ import {
   handleMcpRequest,
   MCP_RESOURCES,
   type McpServerContext,
-} from "../../../src/mcp.js";
-import { MAX_SLICE_LINES } from "../../../src/mcp-cache.js";
+} from "../../../src/mcp/server.js";
+import { MAX_SLICE_LINES } from "../../../src/mcp/cache.js";
 import {
   buildSemanticIndex,
   DEFAULT_SEMANTIC_CONFIG,

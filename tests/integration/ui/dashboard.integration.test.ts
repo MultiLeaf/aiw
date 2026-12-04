@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { run as runCli } from "../../../src/cli.js";
-import { buildDashboardModel, renderDashboard, startDashboard } from "../../../src/dashboard.js";
+import { buildDashboardModel, renderDashboard, startDashboard } from "../../../src/ui/dashboard.js";
 import { nodeFileSystem } from "../../../src/files.js";
 import {
   buildSemanticIndex,
@@ -13,7 +13,7 @@ import {
   SEMANTIC_INDEX_PATH,
   serializeSemanticIndex,
 } from "../../../src/semantic.js";
-import { TELEMETRY_BUFFER_FILE } from "../../../src/telemetry.js";
+import { TELEMETRY_BUFFER_FILE } from "../../../src/observability/telemetry.js";
 import { runCommand } from "../../../src/workflow.js";
 
 const tempDirs: string[] = [];

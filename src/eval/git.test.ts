@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { collectGitSummary, summarizeGitLog } from "./git.js";
-import type { ShellResult } from "../eval/scenarios.js";
+import type { ShellResult } from "./scenarios.js";
 import { run } from "../cli.js";
 
 const LOG = [

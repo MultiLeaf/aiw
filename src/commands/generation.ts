@@ -21,7 +21,11 @@ import { selectRecommendations } from "../selection.js";
 import { semanticRetrievalAvailable } from "../semantic.js";
 import { saveSettingOverrides } from "../settings.js";
 import { extractStandards, parseStandardsIndex, type StandardStatus } from "../standards.js";
-import { parseTokenUsage, recordTokenUsage, serializeTokenUsage } from "../token-usage.js";
+import {
+  parseTokenUsage,
+  recordTokenUsage,
+  serializeTokenUsage,
+} from "../observability/token-usage.js";
 import type { CommandResult } from "../types.js";
 import { installVercelSkill, nodeCommandExecutor } from "../vercel-skills.js";
 import {

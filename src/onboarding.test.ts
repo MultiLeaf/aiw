@@ -16,7 +16,7 @@ import {
   offerTelemetryConsent,
   parseTelemetryMapping,
   serializeTelemetryMapping,
-} from "./telemetry.js";
+} from "./observability/telemetry.js";
 
 function tempProject(): { root: string; aiw: string } {
   const root = mkdtempSync(join(tmpdir(), "aiw-onboarding-"));

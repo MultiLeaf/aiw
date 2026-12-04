@@ -4,7 +4,7 @@ import {
   renderAiInitPath,
   renderResourceContentForTarget,
   renderResourcePath,
-} from "../adapter.js";
+} from "../adapters/adapter.js";
 import { BlockingError, describeBlockingReason } from "../blocking-reasons.js";
 import { loadAllStackPackResources, loadBundledResources } from "../bundled-resources.js";
 import { loadInstalledProjectPacks } from "../pack-manager.js";

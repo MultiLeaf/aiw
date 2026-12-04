@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { renderResourcePath } from "../../../src/adapter.js";
+import { renderResourcePath } from "../../../src/adapters/adapter.js";
 import { run } from "../../../src/cli.js";
 
 async function approveSync(cwd: string): Promise<void> {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeResource, renderResourcePath } from "../../../src/adapter.js";
+import { describeResource, renderResourcePath } from "../../../src/adapters/adapter.js";
 import { ADAPTER_CONTRACT_FIXTURES } from "../../../src/fixtures/adapter-contract.js";
 import { RESOURCE_TYPES } from "../../../src/package-contract.js";
 import { TARGETS } from "../../../src/types.js";

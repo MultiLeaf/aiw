@@ -8,7 +8,7 @@
  */
 
 import { BLOCKING_REASON_CODES, type BlockingReasonCode } from "./blocking-reasons.js";
-import { MCP_RESOURCES, MCP_TOOLS } from "./mcp.js";
+import { MCP_RESOURCES, MCP_TOOLS } from "./mcp/server.js";
 
 export const V1_CONTRACT_VERSION = "1.0.0" as const;
 

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { renderResourcePath } from "./adapter.js";
+import { renderResourcePath } from "./adapters/adapter.js";
 import { RESOURCE_TYPES, validatePackageContract, type ResourceType } from "./package-contract.js";
 import { findStackPack, listStackPacks } from "./registry.js";
 import type { Target } from "./types.js";

@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 import { run } from "../../../src/cli.js";
 import { offerMcpAndHooksOnboarding } from "../../../src/commands/setup.js";
 import { nodeFileSystem } from "../../../src/files.js";
-import { readTelemetryBuffer } from "../../../src/telemetry.js";
-import { parseUsageSidecar, USAGE_SIDECAR_PATH } from "../../../src/usage-sidecar.js";
+import { readTelemetryBuffer } from "../../../src/observability/telemetry.js";
+import { parseUsageSidecar, USAGE_SIDECAR_PATH } from "../../../src/observability/usage-sidecar.js";
 
 describe("CLI diagnostics, onboarding, telemetry, and usage sidecar integration", () => {
   it("reports resolved decision transport in `aiw decision status`", async () => {

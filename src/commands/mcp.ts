@@ -11,7 +11,7 @@ import {
   renderMcpConfigSnippet,
   runMcpStdioServer,
   type McpTarget,
-} from "../mcp.js";
+} from "../mcp/server.js";
 import type { CommandResult } from "../types.js";
 import { parseNamedOptions } from "./shared.js";
 import type { CommandContext, CommandHandler } from "./types.js";

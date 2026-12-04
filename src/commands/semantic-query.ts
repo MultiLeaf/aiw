@@ -33,7 +33,7 @@ import {
   type HybridSemanticMatch,
   type SearchFilterOptions,
 } from "../semantic-search.js";
-import type { SemanticIndexCache } from "../mcp-cache.js";
+import type { SemanticIndexCache } from "../mcp/cache.js";
 import type { CommandContext } from "./types.js";
 
 export function readIndexableFile(

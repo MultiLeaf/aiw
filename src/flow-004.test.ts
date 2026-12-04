@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadBundledResources, loadStackPackResources } from "./bundled-resources.js";
 import { nodeFileSystem } from "./files.js";
-import { CLAUDE_HOOK_COMMAND, inspectHarnessHooks } from "./hook-installer.js";
+import { CLAUDE_HOOK_COMMAND, inspectHarnessHooks } from "./adapters/hook-installer.js";
 import type { ProjectProfile } from "./profile.js";
 import { recommendCapabilities } from "./recommendations.js";
 import { TARGETS } from "./types.js";

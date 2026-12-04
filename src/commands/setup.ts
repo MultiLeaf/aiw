@@ -8,7 +8,7 @@ import {
   normalizeTarget,
   renderAiInit,
   renderAiInitPath,
-} from "../adapter.js";
+} from "../adapters/adapter.js";
 import { describeBlockingReason, formatBlockingOutput } from "../blocking-reasons.js";
 import { BASE_DIRECTORIES, WORKFLOW_DIRECTORY } from "../constants.js";
 import { debugLog } from "../debug.js";
@@ -18,8 +18,13 @@ import {
   inspectHarnessHooks,
   installHarnessHooks,
   normalizeHookTarget,
-} from "../hook-installer.js";
-import { inspectMcpConfig, installMcpConfig, MCP_TARGETS, normalizeMcpTarget } from "../mcp.js";
+} from "../adapters/hook-installer.js";
+import {
+  inspectMcpConfig,
+  installMcpConfig,
+  MCP_TARGETS,
+  normalizeMcpTarget,
+} from "../mcp/server.js";
 import {
   detectStageListDrift,
   effectiveLane,
@@ -49,7 +54,7 @@ import {
   maybeOfferTelemetryConsent,
   offerTelemetryConsent,
   parseTelemetryConfig,
-} from "../telemetry.js";
+} from "../observability/telemetry.js";
 import type { CommandResult, FileSystem } from "../types.js";
 import { EMPTY_LOCKFILE } from "./shared.js";
 import type { CommandContext, CommandHandler } from "./types.js";

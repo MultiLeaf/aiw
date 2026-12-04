@@ -1,6 +1,6 @@
 import { join } from "node:path";
-import { normalizeTarget } from "../adapter.js";
-import { serializeAdapterCapabilities } from "../adapter-contract.js";
+import { normalizeTarget } from "../adapters/adapter.js";
+import { serializeAdapterCapabilities } from "../adapters/adapter-contract.js";
 import { resolveStageArtifact } from "../artifact-paths.js";
 import { BlockingError, describeBlockingReason } from "../blocking-reasons.js";
 import { debugLog } from "../debug.js";

@@ -15,13 +15,13 @@ import {
   serializeHeartbeatCheckpoint,
   serializeHeartbeatState,
   validateHeartbeatThresholds,
-} from "../heartbeat.js";
+} from "../observability/heartbeat.js";
 import {
   HOOK_HARNESS_TARGETS,
   inspectHarnessHooks,
   installHarnessHooks,
   normalizeHookTarget,
-} from "../hook-installer.js";
+} from "../adapters/hook-installer.js";
 import type { CommandResult, FileSystem } from "../types.js";
 import {
   mergeImportedEvents,
@@ -32,8 +32,12 @@ import {
   parsePiSession,
   type ImportSource,
   type ImportedUsageEvent,
-} from "../usage-import.js";
-import { USAGE_SIDECAR_PATH, parseUsageSidecar, serializeUsageSidecar } from "../usage-sidecar.js";
+} from "../observability/usage-import.js";
+import {
+  USAGE_SIDECAR_PATH,
+  parseUsageSidecar,
+  serializeUsageSidecar,
+} from "../observability/usage-sidecar.js";
 import { installationRequired, parseNamedOptions, readStdin } from "./shared.js";
 import type { CommandContext } from "./types.js";
 
