@@ -4,6 +4,20 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-03
+
+Teams & interactive UX release: interactive local `aiw ui` dashboard with CSRF-protected gate approvals, artifact inspection, and live sync diff review, plus turnkey `aiw ci init` GitHub Actions scaffolding.
+
+### Added
+
+- **Interactive local `aiw ui` dashboard (`V130-001`, #72)**:
+  - Kept loopback-only (`127.0.0.1`) binding, zero inline JavaScript, strict `default-src 'none'` CSP, and `Host`/`Origin`/`Content-Type` validation while adding per-session 32-byte CSRF tokens verified with `timingSafeEqual`.
+  - Added interactive workflow gate controls (`POST /workflow/gate`, `POST /workflow/approve`, `POST /workflow/reject` with single-line reason validation) and path-confined stage artifact inspection (inline collapsible `<details>` previews + `GET /api/artifact?stage=<stage>` JSON endpoint).
+  - Added on-demand `POST /sync/preview`, `GET /api/sync-preview`, and fingerprint-verified (`sha256-<hex>`) `POST /sync/apply` diff review right in the local browser.
+- **Turnkey `aiw ci init` GitHub Actions scaffolder (`V130-002`, #73)**:
+  - Added `src/ci-init.ts` and `aiw ci init [--out=.github/workflows/ai-workflow-ci.yml] [--node=20,22,24] [--with-policy|--no-policy] [--with-verify] [--dry-run] [--force] [--json]`.
+  - Generates least-privilege (`permissions: contents: read`), concurrency-enabled GitHub Actions workflows using `actions/checkout@v5` and `actions/setup-node@v5`, tailored to the detected project profile (`npm`/`pnpm`/`yarn`/`bun`, Python, Go, lint/typecheck/test, converting `prettier --write` to `--check` automatically), running `aiw doctor`, optional `aiw policy check` (auto-enabled when `.aiw/organization.yml` exists), and optional `aiw verify`.
+
 ## [1.2.0] - 2026-12-03
 
 Remote stack pack ecosystem, native GitHub issue & PR bridge, and refreshed `v1.1+` onboarding documentation.
