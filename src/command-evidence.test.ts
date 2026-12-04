@@ -70,7 +70,9 @@ describe("emission equals usability (ratchet over shipped artifacts)", () => {
     const distinctWords = [...new Set(mentions.map(commandWord))];
     const unrecognized: string[] = [];
     for (const word of distinctWords) {
-      const result = await run([word], cwd);
+      // `aiw mcp` with no subcommand starts the stdio JSON-RPC server (blocks on stdin).
+      const probeArgs = word === "mcp" ? ["mcp", "status"] : [word];
+      const result = await run(probeArgs, cwd);
       if ((result.output ?? result.error ?? "").includes(UNKNOWN_COMMAND_SIGNATURE)) {
         unrecognized.push(word);
       }

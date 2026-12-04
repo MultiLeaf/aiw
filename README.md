@@ -18,17 +18,30 @@ AI-assisted development often relies on implicit prompts, duplicated configurati
 - context is filtered and loaded only when needed to reduce token usage;
 - package-declared sensitive capabilities are evaluated by policy boundaries.
 
-## Installation
+## Installation & Quickstart
 
-The published package requires Node.js 20.19.0 or newer. CI validates the complete lint, typecheck, test, friction-benchmark, and policy pipeline across Node.js 20, 22, and 24; tagged releases publish with npm provenance on Node.js 24.
+The published package requires Node.js 20.19.0 or newer. CI validates the complete lint, typecheck, test, friction-benchmark, and policy pipeline across Node.js 20, 22, and 24; tagged releases publish via GitHub Actions OIDC Trusted Publishing with npm provenance on Node.js 24.
+
+### Recommended: one-step guided setup (`v1.1+`)
+
+```bash
+npx @multileaf/ai-workflow setup --target claude
+```
+
+`aiw setup` chains installation, deterministic project scanning, evidence-backed capability & stack-pack recommendations, drift-safe resource sync, optional local MCP server (`aiw mcp`) and harness hooks (`aiw hooks`), and a final `aiw doctor` check in a single session — without copying sync fingerprints by hand.
+
+- Preview without modifying disk: `npx @multileaf/ai-workflow setup --target claude --dry-run`
+- Non-interactive CI / dotfiles setup: `npx @multileaf/ai-workflow setup --target claude --yes`
+
+### Granular installation
+
+If you prefer to run each stage manually or drive onboarding from your coding agent via `/ai-init`:
 
 ```bash
 npx @multileaf/ai-workflow install --target codex
 ```
 
-Then run `/ai-init` in Codex. The bootstrap scans the repository, explains project-specific recommendations, and waits for the user's selections before installing optional resources.
-
-During an interactive install, AI Workflow also offers optional local capabilities after the base installation: it probes the configured Ollama endpoint, offers Ollama or an external OpenAI-compatible provider (endpoint URL plus an optional token environment variable), lists the embedding and decision models actually available, can run `ollama pull` for a default embedding model when none exist, and validates the chosen setup with a live request before recording it in `.aiw/settings.yml`. It then asks for telemetry consent with an explicit default of No (see [Privacy and security](#privacy-and-security)). Non-interactive installs skip every prompt.
+Then run `/ai-init` in Codex (or `aiw scan`, `aiw recommend`, and `aiw sync`). During an interactive install, AI Workflow also offers optional local or external OpenAI-compatible models for embeddings and advisory decisions (validating with a live probe before recording `.aiw/settings.yml`), MCP/hook setup, and opt-in telemetry consent with an explicit default of No (see [Privacy and security](#privacy-and-security)). Non-interactive installs skip every prompt.
 
 Supported targets are `codex`, `claude`, `cursor`, `gemini`, `antigravity` (alias `agy`), `copilot`, and `universal`. Every command uses the same entry point:
 
@@ -230,15 +243,24 @@ npx @multileaf/ai-workflow update --dry-run
 npx @multileaf/ai-workflow update
 npx @multileaf/ai-workflow update --add=skills/research
 
-# Track a feature from its first artifact through final human approval.
-npx @multileaf/ai-workflow workflow start
+# Daily task workflow (each Git branch / worktree keeps isolated state under .aiw/workflows/<branch>/)
+# Auto-classify light vs full lane from risk signals, or import a GitHub issue directly:
+npx @multileaf/ai-workflow task start --auto --ticket=TEAM-7 --title="Fix README typo"
+npx @multileaf/ai-workflow task start --issue=42 --auto
+npx @multileaf/ai-workflow workflow list
 
-# Small, understood change? The light lane skips durable spec/plan artifacts
-# (human-chosen via the resume test) and records validation evidence instead.
+# Inspect or execute the exact next step (never auto-approves human gates non-interactively):
+npx @multileaf/ai-workflow next
+npx @multileaf/ai-workflow next --run [--dry-run]
+
+# Explicit light lane for small, understood changes (resumable from request + git diff):
 npx @multileaf/ai-workflow task start --ticket=TEAM-7 --lane=light --lane-reason="small fix, resumable from request"
 npx @multileaf/ai-workflow task evidence --validation="npm test: passed"
 npx @multileaf/ai-workflow workflow complete
 # If scope grows: aiw task escalate --reason=...
+
+# Open or update a GitHub PR with risk assessment, traceability, and workflow stage summary:
+npx @multileaf/ai-workflow pr --open [--base=main] [--draft] [--dry-run]
 
 # Stage artifacts live under workflow-scoped paths
 # (.aiw/generated/<kind>/<workflowId>/…) so concurrent or sequential workflows
@@ -249,7 +271,7 @@ npx @multileaf/ai-workflow workflow complete
 # Completion prints a usage/cost summary (tokens, models, cost attribution when
 # a traceability graph exists, stage timeline) and writes a durable report to
 # .aiw/generated/reports/usage-<workflowId>.md. With no recorded usage it says
-# so and suggests `aiw usage-sidecar record --workflow=<id-or-ticket>`.
+# so and suggests `aiw usage record --workflow=<id-or-ticket>`.
 
 # Classify the risk of current changes (read-only; content, not size).
 npx @multileaf/ai-workflow risk assess [--base-ref=<ref>] [--escalate-item=1-6 --escalate-reason=text] [--json]
@@ -319,29 +341,34 @@ AI Workflow can use local models served by an OpenAI-compatible endpoint (Ollama
 - **Advisory decision triage** (`decision` section): `aiw decision triage` returns advisory evidence-completeness and gate decisions with confidence, and `aiw recommend` orders capability recommendations by decision-model relevance to the confirmed profile. Ranking is advisory and never changes evidence states or bypasses human approval. See [Decision Model Evaluation](docs/decision-model-evaluation.md).
 - **Built-in AI interpretation** (`ai` section): the scoped project interpreter works without a host-injected provider.
 
-All model-driven features verify model availability before use and degrade to fully deterministic behavior when unconfigured. Every `aiw scan` reports which models were actually used — embedding (chunks indexed or retrieval queries) and interpreter (facts inferred, estimated tokens) — and records token estimates per stage in `.aiw/usage.yml`, inspectable with `aiw token-usage`. Token accounting is local project state; telemetry never carries token counts or any content.
+All model-driven features verify model availability before use and degrade to fully deterministic behavior when unconfigured. Every `aiw scan` reports which models were actually used — embedding (chunks indexed or retrieval queries) and interpreter (facts inferred, estimated tokens) — and records token estimates in `.aiw/checkpoints/usage-sidecar.yml`, inspectable with `aiw usage tokens`, `aiw usage report`, and `aiw usage cost`. Token accounting is local project state; telemetry never carries token counts or any content.
 
-## Resource packages and recommendations
+## Local MCP server (`aiw mcp`)
 
-Resources are distributed as versioned packages that may contain:
-
-- skills for repeatable workflows;
-- rules for project and organization policy;
-- specialist agent definitions;
-- lifecycle hooks;
-- artifact templates;
-- dependencies, permissions, target support, and provenance metadata.
+AI Workflow ships a local stdio Model Context Protocol (MCP) server exposing 9 read-focused tools (`aiw_semantic_query`, `aiw_read_slice`, `aiw_next`, `aiw_status`, `aiw_workflow_summary`, `aiw_risk_assess`, `aiw_stage_digest`, `aiw_gate_check`, `aiw_standards`) and 3 native resources (`aiw://profile`, `aiw://workflow`, `aiw://standards`). `aiw_semantic_query` caches the schema-v2 index in memory and lazily auto-refreshes changed files by content hash (with graceful lexical BM25 fallback when offline).
 
 ```bash
-npx @multileaf/ai-workflow registry
+npx @multileaf/ai-workflow mcp install --target=claude
+npx @multileaf/ai-workflow mcp status
+```
+
+## Resource packages, stack packs, and recommendations
+
+Core bundled resources (`resources/package.yaml`) are stack-agnostic. Optional stack packs (**NestJS**, **Prisma**, **Vite**, **Python**, **Go**) live in the curated registry (`registry/index.json`) and can be browsed, installed, SHA-256 verified, updated, or removed independently:
+
+```bash
+npx @multileaf/ai-workflow registry --stacks
+npx @multileaf/ai-workflow registry --remote --stacks
+npx @multileaf/ai-workflow pack install prisma
+npx @multileaf/ai-workflow pack install rust --remote --allow=network:external
+npx @multileaf/ai-workflow pack list
+npx @multileaf/ai-workflow pack update
 npx @multileaf/ai-workflow skills search --query=react
 
-# Install locally before addressing files inside the package's node_modules path.
-npm install --save-dev @multileaf/ai-workflow
-npx @multileaf/ai-workflow audit-package \
-  --package=node_modules/@multileaf/ai-workflow/resources/package.yaml
-npx @multileaf/ai-workflow resolve \
-  --package=node_modules/@multileaf/ai-workflow/resources/package.yaml
+# Validate, audit, and resolve local or external packages:
+npx @multileaf/ai-workflow package audit --package=resources/package.yaml
+npx @multileaf/ai-workflow package resolve --package=resources/package.yaml
+npx @multileaf/ai-workflow policy check --package=resources/package.yaml
 ```
 
 The registry can combine local packages, configured private registries, and Vercel Skills metadata. Vercel operations invoke the external `npx skills` CLI and therefore require network access outside AI Workflow's package-permission gate. Lock entries record the provider, reported version, source, permissions, and available integrity metadata. Local package entries contain a SHA-256 digest of the manifest and declared resource bytes; upstream providers may use their own integrity format.
@@ -436,6 +463,7 @@ npm run release:check
 ## Documentation
 
 - [Documentation index](docs/README.md)
+- [v1.0 Stability contracts](docs/v1-contracts.md)
 - [Product vision](docs/product-vision.md)
 - [Product requirements](docs/product-requirements.md)
 - [Architecture](docs/architecture.md)
