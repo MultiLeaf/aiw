@@ -426,4 +426,115 @@ describe("local dashboard hydration and interactive workflow/sync integration", 
       await dashboard.close();
     }
   });
+
+  it("supports end-to-end telemetry capture (--json blockers), UI visualization, toggle, and buffer purge", async () => {
+    const dir = createTempProject();
+    expect((await runCli(["install", "--target=claude"], dir)).exitCode).toBe(0);
+    expect((await runCli(["telemetry", "enable"], dir)).exitCode).toBe(0);
+    expect(
+      (
+        await runCli(
+          [
+            "task",
+            "start",
+            "--ticket=TEL-1",
+            "--title=Telemetry dashboard verification",
+            "--skip=brainstorming,product-requirements",
+            "--skip-reason=test",
+          ],
+          dir,
+        )
+      ).exitCode,
+    ).toBe(0);
+    expect((await runCli(["status"], dir)).exitCode).toBe(0);
+    // Trigger a blocking failure with --json to verify JSON reason_code telemetry capture
+    const blocked = await runCli(["approve", "specification", "--json"], dir);
+    expect(blocked.exitCode).toBe(1);
+    expect(blocked.output).toContain("approval_evidence_missing");
+
+    await runCli(
+      [
+        "usage",
+        "record",
+        "--command=specification",
+        "--model=claude-sonnet-4",
+        "--harness=claude",
+        "--workflow=TEL-1",
+        "--cache-read=1500",
+        "--fresh-input=500",
+        "--cache-write=200",
+        "--output=300",
+      ],
+      dir,
+    );
+
+    const dashboard = await startDashboard(dir, nodeFileSystem, (args) => runCli(args, dir));
+    try {
+      const apiRes = await fetch(`${dashboard.url}/api/telemetry`);
+      expect(apiRes.status).toBe(200);
+      const apiJson = (await apiRes.json()) as {
+        enabled: boolean;
+        summary: {
+          total: number;
+          topBlockers: { reasonCode: string; count: number }[];
+          byTarget: { target: string; total: number }[];
+        };
+      };
+      expect(apiJson.enabled).toBe(true);
+      expect(apiJson.summary.total).toBeGreaterThanOrEqual(2);
+      expect(
+        apiJson.summary.byTarget.find((t) => t.target === "claude")?.total,
+      ).toBeGreaterThanOrEqual(2);
+      expect(apiJson.summary.topBlockers).toContainEqual({
+        reasonCode: "approval_evidence_missing",
+        count: 1,
+      });
+
+      const html = await (await fetch(dashboard.url)).text();
+      expect(html).toContain("Billing Tier Breakdown");
+      expect(html).toContain("By Workflow &amp; Command");
+      expect(html).toContain("TEL-1");
+      expect(html).toContain("Command Volume &amp; Outcomes");
+      expect(html).toContain("Disable telemetry");
+      expect(html).toContain("Purge buffer");
+
+      const purgeRes = await fetch(`${dashboard.url}/telemetry/purge`, {
+        method: "POST",
+        headers: {
+          Origin: dashboard.url,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ csrf: dashboard.csrfToken }),
+        redirect: "manual",
+      });
+      expect(purgeRes.status).toBe(303);
+
+      const afterPurge = (await (await fetch(`${dashboard.url}/api/telemetry`)).json()) as {
+        enabled: boolean;
+        summary: { total: number };
+      };
+      expect(afterPurge.enabled).toBe(true);
+      expect(afterPurge.summary.total).toBe(0);
+
+      const disableRes = await fetch(`${dashboard.url}/telemetry/toggle`, {
+        method: "POST",
+        headers: {
+          Origin: dashboard.url,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ csrf: dashboard.csrfToken, action: "disable" }),
+        redirect: "manual",
+      });
+      expect(disableRes.status).toBe(303);
+
+      const afterDisable = (await (await fetch(`${dashboard.url}/api/telemetry`)).json()) as {
+        enabled: boolean;
+        summary: { total: number };
+      };
+      expect(afterDisable.enabled).toBe(false);
+      expect(afterDisable.summary.total).toBe(0);
+    } finally {
+      await dashboard.close();
+    }
+  });
 });

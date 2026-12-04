@@ -160,6 +160,29 @@ export async function startDashboard(
       return;
     }
 
+    if (request.method === "GET" && pathname === "/api/telemetry") {
+      try {
+        const model = buildDashboardModel(root, fs);
+        response.setHeader("Content-Type", "application/json; charset=utf-8");
+        response.end(
+          JSON.stringify({
+            ...(model.telemetryState ?? {
+              enabled: false,
+              configured: false,
+              includeCommand: true,
+              includeOutcome: true,
+              recentEvents: [],
+            }),
+            summary: model.telemetry ?? null,
+          }),
+        );
+      } catch {
+        response.statusCode = 500;
+        response.end(JSON.stringify({ error: "Dashboard project state is unsafe or unreadable." }));
+      }
+      return;
+    }
+
     if (request.method === "POST" && pathname === "/migrate") {
       await runPostAction(response, async () => {
         assertSameOriginPost(request, expectedOrigin, "Migration");
@@ -297,6 +320,47 @@ export async function startDashboard(
         return {
           ok: result.exitCode === 0,
           notice: result.output ?? result.error ?? "Sync completed.",
+        };
+      });
+      return;
+    }
+
+    if (request.method === "POST" && pathname === "/telemetry/toggle") {
+      await runPostAction(response, async () => {
+        assertSameOriginPost(request, expectedOrigin, "Telemetry toggle");
+        const params = parseStrictForm(
+          await requestBody(request),
+          ["csrf", "action"],
+          ["csrf", "action"],
+          "Telemetry toggle",
+        );
+        verifyCsrfToken(csrfToken, params.csrf);
+        if (params.action !== "enable" && params.action !== "disable") {
+          throw new HttpRouteError(400, "Telemetry action must be 'enable' or 'disable'.");
+        }
+        const result = await execute(["telemetry", params.action]);
+        return {
+          ok: result.exitCode === 0,
+          notice: result.output ?? result.error ?? `Telemetry ${params.action}d.`,
+        };
+      });
+      return;
+    }
+
+    if (request.method === "POST" && pathname === "/telemetry/purge") {
+      await runPostAction(response, async () => {
+        assertSameOriginPost(request, expectedOrigin, "Telemetry purge");
+        const params = parseStrictForm(
+          await requestBody(request),
+          ["csrf"],
+          ["csrf"],
+          "Telemetry purge",
+        );
+        verifyCsrfToken(csrfToken, params.csrf);
+        const result = await execute(["telemetry", "purge"]);
+        return {
+          ok: result.exitCode === 0,
+          notice: result.output ?? result.error ?? "Telemetry buffer purged.",
         };
       });
       return;

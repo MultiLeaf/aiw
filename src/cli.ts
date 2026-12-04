@@ -46,13 +46,14 @@ async function runWithTelemetry(
   if (
     args[0] === "ui" ||
     (args[0] === "mcp" && (args[1] === undefined || args[1] === "serve")) ||
-    (args[0] === "telemetry" && result.exitCode !== 0)
+    (args[0] === "telemetry" && (result.exitCode !== 0 || args[1] === "purge"))
   )
     return result;
   const aiwPath = join(root, ".aiw");
   await recordConfiguredTelemetry(nodeFileSystem, aiwPath, services.telemetry, args[0], result, {
     durationMs: Date.now() - startedAt,
-    reasonCode: extractBlockingReasonCode(result.error),
+    reasonCode:
+      result.exitCode !== 0 ? extractBlockingReasonCode(result.error ?? result.output) : undefined,
     target: readActiveTarget(aiwPath),
   });
   return result;

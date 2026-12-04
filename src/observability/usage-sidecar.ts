@@ -46,6 +46,8 @@ export type UsageSidecarSummary = {
   byModel: { model: string; tokens: number; label: UsageLabel }[];
   byHarness: { harness: string; tokens: number; label: UsageLabel }[];
   byProvider: { provider: string; tokens: number; label: UsageLabel }[];
+  byCommand: { command: string; tokens: number; label: UsageLabel }[];
+  byWorkflow: { workflow: string; tokens: number; label: UsageLabel }[];
 };
 
 export function validateUsageSidecarEntry(entry: UsageSidecarEntry): UsageSidecarEntry {
@@ -181,6 +183,8 @@ export function summarizeUsageSidecar(entries: UsageSidecarEntry[]): UsageSideca
       byModel: [],
       byProvider: [],
       byHarness: [],
+      byCommand: [],
+      byWorkflow: [],
     };
   const tiers = Object.fromEntries(
     USAGE_TIERS.map((tier) => [
@@ -190,7 +194,7 @@ export function summarizeUsageSidecar(entries: UsageSidecarEntry[]): UsageSideca
   ) as Record<UsageTier, number>;
   const billableInput = tiers["cache-read"] + tiers["fresh-input"];
   const group = (
-    key: "model" | "harness" | "provider",
+    key: "model" | "harness" | "provider" | "command" | "workflow",
   ): { name: string; tokens: number; label: UsageLabel }[] => {
     const map = new Map<string, { tokens: number; measured: boolean }>();
     for (const entry of entries) {
@@ -222,6 +226,14 @@ export function summarizeUsageSidecar(entries: UsageSidecarEntry[]): UsageSideca
       tokens,
       label,
     })),
+    byCommand: group("command").map(({ name, tokens, label }) => ({
+      command: name,
+      tokens,
+      label,
+    })),
+    byWorkflow: group("workflow")
+      .filter(({ name }) => name !== "unattributed")
+      .map(({ name, tokens, label }) => ({ workflow: name, tokens, label })),
   };
 }
 
@@ -261,6 +273,15 @@ export function serializeUsageSidecarSummary(summary: UsageSidecarSummary): stri
           ...summary.byProvider.map(
             ({ provider, tokens, label }) =>
               `  - ${provider}: ${tokens.toLocaleString("en-US")} (${label})`,
+          ),
+        ]
+      : []),
+    ...(summary.byWorkflow.length
+      ? [
+          "by workflow:",
+          ...summary.byWorkflow.map(
+            ({ workflow, tokens, label }) =>
+              `  - ${workflow}: ${tokens.toLocaleString("en-US")} (${label})`,
           ),
         ]
       : []),
