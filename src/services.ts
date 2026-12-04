@@ -13,6 +13,7 @@ import type { DecisionProvider } from "./decision.js";
 import type { TelemetryClient } from "./telemetry.js";
 import type { DashboardHandle } from "./dashboard.js";
 import type { AgentOrchestrator } from "./orchestration.js";
+import type { GitHubBridgeClient } from "./github-bridge.js";
 
 export interface ProjectScanner {
   scan(root: string): Promise<ProjectScan>;
@@ -49,6 +50,8 @@ export interface WorkflowDependencies {
   runShell?: ShellRunner;
   /** Interactive prompt callback for guided flows (`aiw setup`, `aiw next --run`). */
   prompt?: (question: string) => Promise<string>;
+  /** Overrides GitHub CLI (`gh`) calls for `aiw task start --issue` and `aiw pr --open`. */
+  github?: GitHubBridgeClient;
 }
 
 export interface WorkflowService {
