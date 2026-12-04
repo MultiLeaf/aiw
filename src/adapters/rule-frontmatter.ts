@@ -1,6 +1,7 @@
 import { parseDocument } from "yaml";
 import type { ResourceType } from "../packages/package-contract.js";
 import type { Target } from "../core/types.js";
+import { renderAgentForTarget } from "./agent-compiler.js";
 
 export interface RuleMetadata {
   description?: string;
@@ -161,7 +162,8 @@ export function renderRuleForTarget(target: Target, id: string, content: string)
 
 /**
  * Render any bundled/generated resource content for a specific target.
- * Rules receive target-native frontmatter; other resource types pass through unchanged.
+ * Rules receive target-native scoping frontmatter; role agents are compiled into
+ * target-native agent definitions; other resource types pass through unchanged.
  */
 export function renderResourceContentForTarget(
   target: Target,
@@ -170,5 +172,6 @@ export function renderResourceContentForTarget(
   content: string,
 ): string {
   if (type === "rules") return renderRuleForTarget(target, id, content);
+  if (type === "agents") return renderAgentForTarget(target, id, content);
   return content;
 }

@@ -17,6 +17,15 @@ export {
   type ParsedRuleDocument,
   type RuleMetadata,
 } from "./rule-frontmatter.js";
+export {
+  parseAgentDocument,
+  renderAgentForTarget,
+  type AgentAccessMode,
+  type AgentModelTier,
+  type AgentRoleMetadata,
+  type AgentToolCapability,
+  type ParsedAgentDocument,
+} from "./agent-compiler.js";
 
 const TARGET_ALIASES: Readonly<Record<string, Target>> = {
   agy: "antigravity",
@@ -90,7 +99,7 @@ For every CLI command below, use \`npx --yes --package=@multileaf/ai-workflow --
 - Use the brainstorming skill when scope, users, constraints, or assumptions are unclear; create its artifact with \`npx --yes --package=@multileaf/ai-workflow -- aiw brainstorm\`, validate it with \`npx --yes --package=@multileaf/ai-workflow -- aiw gate brainstorming\`, present it, wait, then record the reply with \`npx --yes --package=@multileaf/ai-workflow -- aiw approve brainstorming\` before specification. If unnecessary, ask to skip and record explicit acceptance with \`npx --yes --package=@multileaf/ai-workflow -- aiw skip brainstorming --reason=...\`.
 - Create a specification with stable requirement IDs and Given/When/Then acceptance criteria; pass \`npx --yes --package=@multileaf/ai-workflow -- aiw gate specification\`, present it, wait, and record approval before design or planning.
 - For changes with architecture impact, write the technical-design report at the workflow-scoped path printed by the CLI, record consequential choices as ADRs, pass \`npx --yes --package=@multileaf/ai-workflow -- aiw gate technical-design\`, and obtain/record approval before planning. If design is unnecessary, obtain explicit acceptance and record a reasoned skip. Then create an implementation plan with \`npx --yes --package=@multileaf/ai-workflow -- aiw plan\`, pass \`npx --yes --package=@multileaf/ai-workflow -- aiw gate plan\`, present it, wait, and record approval before coding.
-- When TDD resources are installed and the project has a test workflow, follow the TDD policy; otherwise use the project's existing validation methods. Follow installed project quality rules and use specialist agents only when useful. After implementation, write the implementation report at the workflow-scoped path printed by the CLI with changed files, tests, validation, and deviations; pass \`npx --yes --package=@multileaf/ai-workflow -- aiw gate implementation\`, present the diff/evidence, wait, and record approval before verification.
+- When TDD resources are installed and the project has a test workflow, follow the TDD policy; otherwise use the project's existing validation methods. Follow installed project quality rules and actively delegate stage work to the compiled role agents reported by \`aiw next\` (for example: \`requirements-analyst\` for specification, \`technical-architect\` for design/plan, \`typescript-engineer\`/\`frontend-engineer\`/\`adapter-engineer\` for implementation, \`test-engineer\` for verification, and read-only \`quality-reviewer\` + \`security-reviewer\` for review). After implementation, write the implementation report at the workflow-scoped path printed by the CLI with changed files, tests, validation, and deviations; pass \`npx --yes --package=@multileaf/ai-workflow -- aiw gate implementation\`, present the diff/evidence, wait, and record approval before verification.
 - Run declared checks, write the verification report at the workflow-scoped path printed by the CLI, pass \`npx --yes --package=@multileaf/ai-workflow -- aiw gate verification\`, run \`npx --yes --package=@multileaf/ai-workflow -- aiw verify\`, present results, wait, and record approval before review. Write the code-review report at the workflow-scoped path printed by the CLI with findings/checks/risks/decision, pass \`npx --yes --package=@multileaf/ai-workflow -- aiw gate review\`, present findings, wait, and record approval before \`npx --yes --package=@multileaf/ai-workflow -- aiw trace\`. Classify every reported finding as \`triage: auto-fixable\` or \`triage: judgment-required\`: act automatically only on auto-fixable findings and always surface judgment-required findings (redesign, scope, security) to the human; never auto-address them. Pass \`npx --yes --package=@multileaf/ai-workflow -- aiw gate traceability\`, present the final graph, wait, record approval, then complete the workflow. Do not claim completion without evidence.
 
 ## Language policy

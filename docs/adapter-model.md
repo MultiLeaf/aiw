@@ -23,6 +23,16 @@ Each adapter must declare supported resource types and lifecycle events. Adapter
 | `copilot`     | —     | `.github/skills/<id>/SKILL.md` (native)          | `.github/instructions/<id>.instructions.md` (native) | `.github/agents/<id>.md` (native)               | `.github/copilot-instructions.md` (native)       |
 | `universal`   | —     | `.aiw/resources/skills/<id>/SKILL.md` (fallback) | `.aiw/resources/rules/<id>/<id>.md` (fallback)       | `.aiw/resources/agents/<id>/<id>.md` (fallback) | `.aiw/resources/context/<id>/<id>.md` (fallback) |
 
+## Role-based agent compilation (`src/adapters/agent-compiler.ts`)
+
+Neutral agents under `resources/agents/*.md` declare structured role metadata (`name`, `description`, `role`, `stages`, `access: read-only|write`, neutral `tools: [read, search, edit, execute, web]`, `modelTier: fast|balanced|reasoning|inherit`). During `aiw sync`, `aiw setup`, `aiw target`, and `aiw update`, each adapter compiles that single neutral role into a specialized harness agent:
+
+- **Claude Code** (`.claude/agents/<id>.md`): native subagent frontmatter mapping neutral capabilities to `Read`/`Grep`/`Glob`/`Edit`/`Write`/`MultiEdit`/`Bash`, enforcing `disallowedTools: Edit, Write, MultiEdit` for `read-only` reviewers, and mapping `modelTier` to `haiku`/`sonnet`/`opus`/`inherit`.
+- **GitHub Copilot** (`.github/agents/<id>.md`): native custom agent frontmatter with Copilot `tools: [...]` plus a compact Role Contract block.
+- **Gemini CLI** (`.gemini/agents/<id>.md`): native `kind: local` agent frontmatter mapping capabilities to `read_file`/`grep_search`/`glob`/`replace`/`write_file`/`run_shell_command`.
+- **Codex, Cursor, Antigravity**: portable role frontmatter + Role Contract block with harness-specific delegation guidance (for example `invoke_subagent` on Antigravity).
+- **Universal**: retains the pure neutral role markdown unchanged under `.aiw/resources/agents/`.
+
 ## Migration
 
 `aiw target <target>` performs a dry-run analysis and reports additions, removals, conflicts, and malformed or unsupported neutral resources. Migration keeps the neutral source, renders the destination target, updates `.aiw/ownership.yml` and the active target in `.aiw/manifest.yml`, and removes obsolete target files only when the ownership inventory proves AIW created them and their bytes still match the recorded digest. Modified or unowned files are preserved and block migration when they occupy a required destination or obsolete owned path.

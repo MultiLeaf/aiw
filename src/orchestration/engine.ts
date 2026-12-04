@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { realpathSync } from "node:fs";
 import { debugLog } from "../core/debug.js";
+import { inferRoleForTaskPrompt } from "../sdd/stage-roles.js";
 
 export {
   createCliOrchestrator,
@@ -17,6 +18,8 @@ export type OrchestrationAgent = (typeof ORCHESTRATION_AGENTS)[number];
 export type OrchestrationTask = {
   id: string;
   agent: OrchestrationAgent;
+  /** Optional neutral role agent ID (e.g. `test-engineer`, `security-reviewer`) compiled for the target harness. */
+  role?: string;
   prompt: string;
   dependsOn: string[];
   /** Set by `orchestrate --isolate`: the per-task git worktree the adapter must run in (OPP-010). */
@@ -257,6 +260,7 @@ export function serializeOrchestrationPlan(plan: OrchestrationPlan): string {
   for (const task of plan.tasks) {
     lines.push(`  - id: ${task.id}`);
     lines.push(`    agent: ${task.agent}`);
+    if (task.role) lines.push(`    role: ${task.role}`);
     lines.push(`    prompt: ${JSON.stringify(task.prompt)}`);
     lines.push(`    depends_on: [${task.dependsOn.join(", ")}]`);
   }
@@ -349,6 +353,7 @@ export function buildOrchestrationPlanFromMarkdown(
     tasks: rawTasks.map((task) => ({
       id: task.id,
       agent: options.agent,
+      role: inferRoleForTaskPrompt(task.prompt),
       prompt: task.prompt,
       dependsOn: [...new Set(task.rawDeps.filter((dep) => validTaskIds.has(dep)))],
     })),
@@ -366,21 +371,33 @@ export function parseOrchestrationPlan(content: string): OrchestrationPlan {
   const lines = normalized.split("\n").filter(Boolean);
   if (lines.some((line) => !isPlanLine(line)))
     throw new Error("Orchestration plan syntax is invalid.");
-  if (lines.length < 7 || lines[2] !== "tasks:" || (lines.length - 3) % 4 !== 0)
+  if (lines.length < 7 || lines[2] !== "tasks:")
     throw new Error("Orchestration plan structure is invalid.");
   const schema = lines[0]?.match(/^schema:\s*(.+)$/)?.[1]?.trim();
   if (schema !== "1") throw new Error("Orchestration plan schema must be version 1.");
   const id = lines[1]?.match(/^id:\s*(.+)$/)?.[1]?.trim() ?? "";
   if (!/^[a-z0-9][a-z0-9-]*$/.test(id))
     throw new Error("Orchestration plan id must use lowercase letters, numbers, and hyphens.");
-  const taskCount = (lines.length - 3) / 4;
-  if (taskCount > 64) throw new Error("Orchestration plan cannot exceed 64 tasks.");
-  const tasks = Array.from({ length: taskCount }, (_, index): OrchestrationTask => {
-    const offset = 3 + index * 4;
-    const taskId = lines[offset]?.match(/^\s{2}- id:\s*(.+)$/)?.[1]?.trim() ?? "";
-    const agent = orderedField(lines[offset + 1] ?? "", "agent");
-    const prompt = quotedValue(orderedField(lines[offset + 2] ?? "", "prompt"), "prompt");
-    const dependsOn = inlineList(orderedField(lines[offset + 3] ?? "", "depends_on"));
+
+  const tasks: OrchestrationTask[] = [];
+  let cursor = 3;
+  while (cursor < lines.length) {
+    const taskId = lines[cursor]?.match(/^\s{2}- id:\s*(.+)$/)?.[1]?.trim() ?? "";
+    if (!taskId) throw new Error("Orchestration plan structure is invalid.");
+    cursor += 1;
+    const agent = orderedField(lines[cursor] ?? "", "agent");
+    cursor += 1;
+    let role: string | undefined;
+    if (/^\s{4}role:\s*/.test(lines[cursor] ?? "")) {
+      role = orderedField(lines[cursor] ?? "", "role");
+      if (!/^[a-z][a-z0-9-]*$/.test(role))
+        throw new Error(`Invalid orchestration task role for ${taskId}: ${role}`);
+      cursor += 1;
+    }
+    const prompt = quotedValue(orderedField(lines[cursor] ?? "", "prompt"), "prompt");
+    cursor += 1;
+    const dependsOn = inlineList(orderedField(lines[cursor] ?? "", "depends_on"));
+    cursor += 1;
     if (!/^TASK-\d+$/.test(taskId)) throw new Error(`Invalid orchestration task id: ${taskId}`);
     if (!ORCHESTRATION_AGENTS.includes(agent as OrchestrationAgent))
       throw new Error(`Unsupported orchestration agent for ${taskId}: ${agent}`);
@@ -388,8 +405,16 @@ export function parseOrchestrationPlan(content: string): OrchestrationPlan {
     if ([...prompt].some(isControl))
       throw new Error(`Orchestration task prompt contains unsupported characters: ${taskId}`);
     if (prompt.length > 8000) throw new Error(`Orchestration task prompt is too long: ${taskId}`);
-    return { id: taskId, agent: agent as OrchestrationAgent, prompt, dependsOn };
-  });
+    tasks.push({
+      id: taskId,
+      agent: agent as OrchestrationAgent,
+      ...(role ? { role } : {}),
+      prompt,
+      dependsOn,
+    });
+  }
+  if (tasks.length === 0) throw new Error("Orchestration plan structure is invalid.");
+  if (tasks.length > 64) throw new Error("Orchestration plan cannot exceed 64 tasks.");
   assertPlanGraph(tasks);
   return { schema: 1, id, tasks };
 }
@@ -569,7 +594,7 @@ function isPlanLine(line: string): boolean {
     /^(?:schema|id): .+$/.test(line) ||
     line === "tasks:" ||
     /^\s{2}- id: .+$/.test(line) ||
-    /^\s{4}(?:agent|prompt|depends_on): .+$/.test(line)
+    /^\s{4}(?:agent|role|prompt|depends_on): .+$/.test(line)
   );
 }
 

@@ -76,7 +76,8 @@ export function createCliOrchestrator(options: {
     async run(task: OrchestrationTask): Promise<{ success: boolean; detail: string }> {
       const harness = harnesses[task.agent];
       const cwd = task.worktree ?? options.root;
-      const result = await exec(harness.command, harness.buildArgs(task.prompt), {
+      const effectivePrompt = task.role ? `[Role: ${task.role}] ${task.prompt}` : task.prompt;
+      const result = await exec(harness.command, harness.buildArgs(effectivePrompt), {
         cwd,
         timeoutMs,
       });

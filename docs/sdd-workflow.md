@@ -38,6 +38,20 @@ npx @multileaf/ai-workflow task start --issue=42 --auto
 npx @multileaf/ai-workflow task start --ticket=TEAM-7 --lane=light --lane-reason="small doc fix"
 ```
 
+## Role-based agent delegation across SDD stages
+
+AI Workflow models agents as **neutral SDD roles** (`resources/agents/*.md`) that each target adapter compiles into native harness subagents (with least-privilege `read-only` enforcement for reviewers and investigators). `aiw next`, `aiw workflow summary`, `aiw ui`, and `aiw orchestrate --from-plan` actively route stages and tasks to their owning roles:
+
+| SDD Stage(s)                                             | Primary Role Agent(s)                                                              | Access      |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------- |
+| `brainstorming`, `product-requirements`, `specification` | `requirements-analyst`                                                             | `write`     |
+| `diagnosis`                                              | `bugfix-investigator`                                                              | `read-only` |
+| `technical-design`, `plan`                               | `technical-architect` (+ `test-engineer`)                                          | `write`     |
+| `implementation`                                         | `typescript-engineer` / `frontend-engineer` / `adapter-engineer` + `test-engineer` | `write`     |
+| `verification`                                           | `test-engineer`                                                                    | `write`     |
+| `review`                                                 | `quality-reviewer`, `security-reviewer`                                            | `read-only` |
+| `traceability`, `pr`                                     | `documentation-writer` (+ `requirements-analyst` / `security-reviewer`)            | `write`     |
+
 ## Driving the flow with `aiw next`
 
 `aiw next` inspects active workflow state and tells you (or runs) the exact next step:
