@@ -10,7 +10,7 @@ import {
   type CostAttribution,
   summarizeTaskUsage,
   type TaskUsageSummary,
-} from "../cost-attribution.js";
+} from "../observability/cost-attribution.js";
 import {
   createApprovalLedger,
   effectiveLane,
@@ -30,7 +30,7 @@ import {
 import { assessRisk, collectWorkingTreeChanges, hasCoveringTest } from "../risk-assess.js";
 import { parseTraceabilityGraph } from "../traceability.js";
 import type { CommandResult, FileSystem, HumanApprovalStage } from "../types.js";
-import { parseUsageSidecar, USAGE_SIDECAR_PATH } from "../usage-sidecar.js";
+import { parseUsageSidecar, USAGE_SIDECAR_PATH } from "../observability/usage-sidecar.js";
 import { listWorkflowSessions, resolveWorkflowFiles } from "../workflow-scope.js";
 import { stateMismatch } from "./shared.js";
 import type { LightEvidence, ObserveDecisionEntry } from "./types.js";

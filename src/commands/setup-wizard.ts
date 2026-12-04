@@ -1,19 +1,19 @@
 import { join } from "node:path";
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
-import { detectTarget, isTarget, normalizeTarget } from "../adapter.js";
+import { detectTarget, isTarget, normalizeTarget } from "../adapters/adapter.js";
 import {
   inspectHarnessHooks,
   installHarnessHooks,
   normalizeHookTarget,
-} from "../hook-installer.js";
+} from "../adapters/hook-installer.js";
 import { parseManifest } from "../manifest.js";
-import { inspectMcpConfig, installMcpConfig, normalizeMcpTarget } from "../mcp.js";
+import { inspectMcpConfig, installMcpConfig, normalizeMcpTarget } from "../mcp/server.js";
 import { configureOptionalModels } from "../model-onboarding.js";
 import { parseProjectProfile, profileProject, type ProjectProfile } from "../profile.js";
 import { recommendCapabilities } from "../recommendations.js";
 import { loadSemanticConfig } from "../semantic.js";
-import { offerTelemetryConsent } from "../telemetry.js";
+import { offerTelemetryConsent } from "../observability/telemetry.js";
 import type { CommandResult, Target } from "../types.js";
 import type { CommandContext, CommandHandler } from "./types.js";
 

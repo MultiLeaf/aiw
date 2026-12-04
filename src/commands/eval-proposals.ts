@@ -1,7 +1,7 @@
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
-import { detectTarget } from "../adapter.js";
+import { detectTarget } from "../adapters/adapter.js";
 import { loadBundledResources } from "../bundled-resources.js";
 import { renderBrief } from "../eval/brief.js";
 import { validateGeneratedResources } from "../eval/generated.js";

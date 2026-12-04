@@ -1,5 +1,5 @@
-import type { CostAttribution, TaskUsageSummary } from "./cost-attribution.js";
-import { serializeCostAttribution, serializeTaskUsage } from "./cost-attribution.js";
+import type { CostAttribution, TaskUsageSummary } from "./observability/cost-attribution.js";
+import { serializeCostAttribution, serializeTaskUsage } from "./observability/cost-attribution.js";
 import type { ApprovalLedger, WorkflowSession } from "./human-approval.js";
 
 export type CompletionReportInput = {

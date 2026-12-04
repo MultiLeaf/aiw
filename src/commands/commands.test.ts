@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { nodeFileSystem } from "../files.js";
-import { TELEMETRY_COMMANDS } from "../telemetry.js";
+import { TELEMETRY_COMMANDS } from "../observability/telemetry.js";
 import { HELP_OUTPUT, REGISTERED_COMMANDS, runCommand } from "../workflow.js";
 import {
   containsCredential,

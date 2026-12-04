@@ -10,8 +10,8 @@ import type { PackageSourceLoader } from "./providers.js";
 import type { PrivateRegistryClient } from "./team-configuration.js";
 import type { PolicyTracking } from "./policy-gate.js";
 import type { DecisionProvider } from "./decision.js";
-import type { TelemetryClient } from "./telemetry.js";
-import type { DashboardHandle } from "./dashboard.js";
+import type { TelemetryClient } from "./observability/telemetry.js";
+import type { DashboardHandle } from "./ui/dashboard.js";
 import type { AgentOrchestrator } from "./orchestration.js";
 import type { GitHubBridgeClient } from "./github-bridge.js";
 

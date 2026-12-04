@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { nodeFileSystem } from "../../../src/files.js";
-import { inspectHarnessHooks } from "../../../src/hook-installer.js";
-import { inspectMcpConfig } from "../../../src/mcp.js";
+import { inspectHarnessHooks } from "../../../src/adapters/hook-installer.js";
+import { inspectMcpConfig } from "../../../src/mcp/server.js";
 import { runCommand } from "../../../src/workflow.js";
 
 function createDemoRepo(pkg: Record<string, unknown>): string {

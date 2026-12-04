@@ -2,9 +2,9 @@
 import { nodeFileSystem } from "./files.js";
 import { runCommand, type WorkflowServices } from "./workflow.js";
 import type { CommandResult } from "./types.js";
-import { extractBlockingReasonCode, recordConfiguredTelemetry } from "./telemetry.js";
+import { extractBlockingReasonCode, recordConfiguredTelemetry } from "./observability/telemetry.js";
 import { join } from "node:path";
-import { startDashboard } from "./dashboard.js";
+import { startDashboard } from "./ui/dashboard.js";
 
 function readActiveTarget(aiwPath: string): string | undefined {
   const manifestPath = join(aiwPath, "manifest.yml");

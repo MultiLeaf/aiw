@@ -1,4 +1,4 @@
-import type { AdapterResourceType, AdapterSupport } from "../adapter.js";
+import type { AdapterResourceType, AdapterSupport } from "../adapters/adapter.js";
 import type { Target } from "../types.js";
 
 export type AdapterContractFixture = {

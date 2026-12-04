@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildCompletionReport } from "./completion-report.js";
-import type { TaskUsageSummary } from "./cost-attribution.js";
-import type { CostAttribution } from "./cost-attribution.js";
+import type { TaskUsageSummary } from "./observability/cost-attribution.js";
+import type { CostAttribution } from "./observability/cost-attribution.js";
 import type { ApprovalLedger, WorkflowSession } from "./human-approval.js";
 
 const session: WorkflowSession = {

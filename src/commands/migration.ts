@@ -7,7 +7,7 @@ import {
   renderAiInit,
   renderAiInitPath,
   renderResourcePath,
-} from "../adapter.js";
+} from "../adapters/adapter.js";
 import { loadBundledResources } from "../bundled-resources.js";
 import { debugLog } from "../debug.js";
 import { assertSafeProjectPath } from "../files.js";

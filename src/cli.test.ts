@@ -6,7 +6,7 @@ import { run } from "./cli.js";
 import { nodeFileSystem } from "./files.js";
 import { runCommand } from "./workflow.js";
 import type { FileSystem } from "./types.js";
-import type { DashboardHandle } from "./dashboard.js";
+import type { DashboardHandle } from "./ui/dashboard.js";
 import { parseOwnership } from "./ownership.js";
 import { project, syncCapabilities, syncWithApproval } from "./fixtures/cli-test-helpers.js";
 

@@ -10,14 +10,14 @@ import {
   readTelemetryBuffer,
   serializeTelemetryMapping,
   summarizeTelemetryEvents,
-} from "../telemetry.js";
+} from "../observability/telemetry.js";
 import type { CommandResult } from "../types.js";
 import {
   USAGE_SIDECAR_PATH,
   parseUsageSidecar,
   serializeUsageSidecarSummary,
   summarizeUsageSidecar,
-} from "../usage-sidecar.js";
+} from "../observability/usage-sidecar.js";
 import { installationRequired } from "./shared.js";
 import type { CommandContext } from "./types.js";
 

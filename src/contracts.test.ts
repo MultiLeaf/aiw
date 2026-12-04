@@ -14,8 +14,8 @@ import {
   V1_SCHEMA_VERSIONS,
   verifyV1McpSurface,
 } from "./contracts.js";
-import { MCP_RESOURCES, MCP_TOOLS } from "./mcp.js";
-import { TELEMETRY_COMMANDS } from "./telemetry.js";
+import { MCP_RESOURCES, MCP_TOOLS } from "./mcp/server.js";
+import { TELEMETRY_COMMANDS } from "./observability/telemetry.js";
 import { REGISTERED_COMMANDS, REMOVED_V0_ALIASES } from "./workflow.js";
 
 describe("frozen v1.x public contracts, exports, and removed CLI aliases", () => {

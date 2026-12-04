@@ -1,5 +1,5 @@
 import { basename, dirname, join, resolve } from "node:path";
-import { isTarget } from "../adapter.js";
+import { isTarget } from "../adapters/adapter.js";
 import { APPROVAL_STAGES, authorizeRetry, serializeApprovalLedger } from "../human-approval.js";
 import { parseLock, resolvePackage, serializeLock } from "../lockfile.js";
 import { parseManifest } from "../manifest.js";

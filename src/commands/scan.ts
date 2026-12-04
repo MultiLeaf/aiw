@@ -25,14 +25,18 @@ import {
   type SemanticIndexBuildStats,
 } from "../semantic.js";
 import { readFactOverrides } from "../settings.js";
-import { parseTokenUsage, recordTokenUsage, serializeTokenUsage } from "../token-usage.js";
+import {
+  parseTokenUsage,
+  recordTokenUsage,
+  serializeTokenUsage,
+} from "../observability/token-usage.js";
 import type { CommandResult } from "../types.js";
 import {
   appendUsageSidecarEntry,
   parseUsageSidecar,
   serializeUsageSidecar,
   USAGE_SIDECAR_PATH,
-} from "../usage-sidecar.js";
+} from "../observability/usage-sidecar.js";
 import { installationRequired } from "./shared.js";
 import type { CommandContext } from "./types.js";
 

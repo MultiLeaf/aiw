@@ -8,7 +8,7 @@ import {
   createSemanticIndexCache,
   handleMcpRequest,
   type McpServerContext,
-} from "../../../src/mcp.js";
+} from "../../../src/mcp/server.js";
 import type { EmbeddingProvider } from "../../../src/semantic.js";
 import { runCommand } from "../../../src/workflow.js";
 

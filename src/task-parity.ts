@@ -5,9 +5,9 @@ import {
   CONTEXT_LAYERS,
   type ContextLayer,
   type ContextStore,
-} from "./context-store.js";
-import { retrieveTaskContext } from "./context-retrieval.js";
-import { estimateTokens } from "./context-benchmark.js";
+} from "./context/context-store.js";
+import { retrieveTaskContext } from "./context/context-retrieval.js";
+import { estimateTokens } from "./context/context-benchmark.js";
 
 /**
  * Task parity suite (deterministic, offline, zero API cost).

@@ -8,28 +8,28 @@ import {
   compareContextBench,
   parseContextBench,
   serializeContextBench,
-} from "../context-benchmark.js";
+} from "../context/context-benchmark.js";
 import {
   createSummaryCache,
   isSummaryFresh,
   parseSummaryCache,
   serializeSummaryCache,
-} from "../context-cache.js";
-import { measureContextQuality, serializeContextQuality } from "../context-quality.js";
-import { loadContextDelta, retrieveTaskContext } from "../context-retrieval.js";
+} from "../context/context-cache.js";
+import { measureContextQuality, serializeContextQuality } from "../context/context-quality.js";
+import { loadContextDelta, retrieveTaskContext } from "../context/context-retrieval.js";
 import {
   composeContext,
   CONTEXT_LAYERS,
   readContextStore,
   writeContextLayer,
   type ContextLayer,
-} from "../context-store.js";
+} from "../context/context-store.js";
 import {
   computeCostAttribution,
   serializeCostAttribution,
   serializeTaskUsage,
   summarizeTaskUsage,
-} from "../cost-attribution.js";
+} from "../observability/cost-attribution.js";
 import { digestFreshness, formatDigestLine } from "../digest.js";
 import { parseWorkflowSession, processStages } from "../human-approval.js";
 import {
@@ -37,7 +37,7 @@ import {
   recordTokenUsage,
   serializeTokenUsage,
   summarizeUsageByModel,
-} from "../token-usage.js";
+} from "../observability/token-usage.js";
 import { parseTraceabilityGraph } from "../traceability.js";
 import type { CommandResult } from "../types.js";
 import {
@@ -50,7 +50,7 @@ import {
   summarizeImport,
   type ImportResult,
   type ImportSource,
-} from "../usage-import.js";
+} from "../observability/usage-import.js";
 import {
   appendUsageSidecarEntry,
   parseUsageSidecar,
@@ -60,7 +60,7 @@ import {
   USAGE_SIDECAR_PATH,
   USAGE_TIERS,
   type UsageSidecarEntry,
-} from "../usage-sidecar.js";
+} from "../observability/usage-sidecar.js";
 import { installationRequired, parseNamedOptions, safeProjectFile } from "./shared.js";
 import type { CommandContext, CommandHandler } from "./types.js";
 import {

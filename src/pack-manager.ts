@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { renderResourcePath } from "./adapter.js";
+import { renderResourcePath } from "./adapters/adapter.js";
 import type { BootstrapResource } from "./bundled-resources.js";
 import { parseLock, resolvePackage, serializeLock, type LockedPackage } from "./lockfile.js";
 import {
