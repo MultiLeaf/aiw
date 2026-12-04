@@ -89,6 +89,7 @@ export const TELEMETRY_COMMANDS: ReadonlySet<string> = new Set([
   "assess",
   "brainstorm",
   "capabilities",
+  "ci",
   "confirm",
   "context",
   "decision",

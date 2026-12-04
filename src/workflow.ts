@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { BlockingError, blockingResultToJson } from "./blocking-reasons.js";
+import { ciCommands } from "./commands/ci.js";
 import { contextUsageCommands } from "./commands/context-usage.js";
 import { evalProposalsCommands } from "./commands/eval-proposals.js";
 import { generationCommands } from "./commands/generation.js";
@@ -27,6 +28,7 @@ const COMMAND_HANDLERS: Record<string, CommandHandler> = {
   ...sddArtifactsCommands,
   ...setupCommands,
   ...setupWizardCommands,
+  ...ciCommands,
   ...migrationCommands,
   ...intelligenceCommands,
   ...generationCommands,
@@ -85,6 +87,7 @@ export const HELP_OUTPUT = [
   "  aiw status | doctor [--fix] | repair | uninstall [--dry-run]",
   "  aiw target <target> [--dry-run] | rollback | migrate [--dry-run|--rollback]",
   "  aiw capabilities [--target=target]",
+  "  aiw ci init [--out=.github/workflows/ai-workflow-ci.yml] [--node=20,22,24] [--with-policy|--no-policy] [--with-verify] [--dry-run] [--force] [--json]",
   "",
   "SDD workflow & gates:",
   "  aiw next [--run [--dry-run]] [--json]",
