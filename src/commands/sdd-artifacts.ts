@@ -11,6 +11,7 @@ import {
   loadDecisionConfig,
   parseReviewFindings,
 } from "../decision.js";
+import { composeWorkflowPrSummary, nodeGitHubBridge } from "../github-bridge.js";
 import { digestFreshness, formatDigestLine } from "../digest.js";
 import {
   APPROVAL_STAGES,
@@ -73,11 +74,42 @@ function handlePrd({ args, aiw, fs }: CommandContext): CommandResult {
   return { exitCode: 0, output: `Product requirements artifact created: ${path}` };
 }
 
-function handlePr({ args, aiw, fs }: CommandContext): CommandResult {
+function handlePr({ args, root, aiw, fs, services }: CommandContext): CommandResult {
   if (!fs.exists(join(aiw, "manifest.yml"))) return installationRequired();
+  const explicitTitle = args.find((argument) => argument.startsWith("--title="))?.slice(8);
+  const openPr = args.includes("--open");
+  if (openPr) {
+    const base = args.find((argument) => argument.startsWith("--base="))?.slice(7);
+    const draft = args.includes("--draft");
+    const dryRun = args.includes("--dry-run");
+    const summary = composeWorkflowPrSummary(fs, root, aiw, explicitTitle);
+    if (dryRun) {
+      return {
+        exitCode: 0,
+        output:
+          `PR dry-run preview (not sent to GitHub):\n` +
+          `Title: ${summary.title}\n` +
+          (base ? `Base: ${base}\n` : "") +
+          (draft ? "Draft: true\n" : "") +
+          `\n${summary.body}`,
+      };
+    }
+    const result = (services.github ?? nodeGitHubBridge).openOrUpdatePr(
+      {
+        title: summary.title,
+        body: summary.body,
+        ...(base ? { base } : {}),
+        ...(draft ? { draft: true } : {}),
+      },
+      root,
+    );
+    return {
+      exitCode: 0,
+      output: `GitHub PR ${result.action}: ${result.url}`,
+    };
+  }
   assertStageReady(aiw, fs, "pr");
-  const title =
-    args.find((argument) => argument.startsWith("--title="))?.slice(8) || "Pull Request";
+  const title = explicitTitle || "Pull Request";
   const path = stageArtifactWritePath(fs, aiw, "pr");
   fs.write(
     path,
@@ -85,7 +117,7 @@ function handlePr({ args, aiw, fs }: CommandContext): CommandResult {
   );
   return {
     exitCode: 0,
-    output: `PR readiness artifact created: ${path}. Host-side steps (the CLI never runs these): push the branch (git push -u origin <branch>), open the PR (gh pr create --base <base> --title <title>), watch CI (gh pr checks), resolve review comments (triage: auto-fixable may be automated; judgment-required surface to the human), re-check conflicts (aiw orchestrate integrate or the forge's update-branch), then fill the report and run aiw gate pr.`,
+    output: `PR readiness artifact created: ${path}. Host-side steps (the CLI never runs these): push the branch (git push -u origin <branch>), open the PR (gh pr create --base <base> --title <title> or opt in with aiw pr --open), watch CI (gh pr checks), resolve review comments (triage: auto-fixable may be automated; judgment-required surface to the human), re-check conflicts (aiw orchestrate integrate or the forge's update-branch), then fill the report and run aiw gate pr.`,
   };
 }
 
