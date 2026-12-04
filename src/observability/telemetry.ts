@@ -211,12 +211,28 @@ export function serializeTelemetryConfig(config: TelemetryConfig): string {
 const ALLOWED_REASON_CODES: ReadonlySet<string> = new Set(BLOCKING_REASON_CODES);
 const ALLOWED_TARGETS: ReadonlySet<string> = new Set(TARGETS);
 
-/** Safely extract an allowlisted blocking reason code from a command error string. */
-export function extractBlockingReasonCode(errorText: string | undefined): string | undefined {
-  if (!errorText) return undefined;
-  const match = errorText.match(/\[reason:\s*([a-z0-9_]+)\]/);
-  const code = match?.[1];
-  return code && ALLOWED_REASON_CODES.has(code) ? code : undefined;
+/** Safely extract an allowlisted blocking reason code from a command error or JSON blocking output. */
+export function extractBlockingReasonCode(text: string | undefined): string | undefined {
+  if (!text) return undefined;
+  const bracketMatch = text.match(/\[reason:\s*([a-z0-9_]+)\]/);
+  const bracketCode = bracketMatch?.[1];
+  if (bracketCode && ALLOWED_REASON_CODES.has(bracketCode)) return bracketCode;
+  const trimmed = text.trim();
+  if (trimmed.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(trimmed) as { reason_code?: unknown; reasonCode?: unknown };
+      const jsonCode =
+        typeof parsed.reason_code === "string"
+          ? parsed.reason_code
+          : typeof parsed.reasonCode === "string"
+            ? parsed.reasonCode
+            : undefined;
+      if (jsonCode && ALLOWED_REASON_CODES.has(jsonCode)) return jsonCode;
+    } catch {
+      // Ignore non-JSON payloads.
+    }
+  }
+  return undefined;
 }
 
 export function createTelemetryEvent(
@@ -233,7 +249,7 @@ export function createTelemetryEvent(
   const candidateReason =
     meta?.reasonCode ??
     (meta !== undefined && result.exitCode !== 0
-      ? extractBlockingReasonCode(result.error)
+      ? extractBlockingReasonCode(result.error ?? result.output)
       : undefined);
   const reasonCode =
     candidateReason && ALLOWED_REASON_CODES.has(candidateReason) ? candidateReason : undefined;
@@ -259,6 +275,14 @@ export type TelemetryCommandStats = {
   failure: number;
   failureRate: number;
   avgMs?: number;
+  maxMs?: number;
+};
+
+export type TelemetryTargetStats = {
+  target: string;
+  total: number;
+  success: number;
+  failure: number;
 };
 
 export type TelemetryLatencySummary = {
@@ -278,11 +302,13 @@ export type TelemetrySummary = {
   cap: number;
   success: number;
   failure: number;
+  unrecordedOutcome: number;
   successRate: number;
   latency?: TelemetryLatencySummary;
   topBlockers: TelemetryBlockerStats[];
   topCommands: TelemetryCommandStats[];
   friction: TelemetryCommandStats[];
+  byTarget: TelemetryTargetStats[];
 };
 
 export function telemetryBufferPath(aiwPath: string): string {
@@ -342,26 +368,40 @@ function percentile(sorted: number[], p: number): number {
 export function summarizeTelemetryEvents(events: TelemetryEvent[]): TelemetrySummary {
   const byCommand = new Map<
     string,
-    { success: number; failure: number; totalMs: number; timedCount: number }
+    {
+      total: number;
+      success: number;
+      failure: number;
+      totalMs: number;
+      timedCount: number;
+      maxMs: number;
+    }
   >();
+  const targetCounts = new Map<string, { total: number; success: number; failure: number }>();
   const blockers = new Map<string, number>();
   const durations: number[] = [];
   let totalSuccess = 0;
   let totalFailure = 0;
+  let unrecordedOutcome = 0;
   for (const event of events) {
     const command = event.command ?? "unknown";
     const entry = byCommand.get(command) ?? {
+      total: 0,
       success: 0,
       failure: 0,
       totalMs: 0,
       timedCount: 0,
+      maxMs: 0,
     };
+    entry.total += 1;
     if (event.outcome === "failure") {
       entry.failure += 1;
       totalFailure += 1;
-    } else {
+    } else if (event.outcome === "success") {
       entry.success += 1;
       totalSuccess += 1;
+    } else {
+      unrecordedOutcome += 1;
     }
     if (
       typeof event.durationMs === "number" &&
@@ -370,22 +410,35 @@ export function summarizeTelemetryEvents(events: TelemetryEvent[]): TelemetrySum
     ) {
       entry.totalMs += event.durationMs;
       entry.timedCount += 1;
+      if (event.durationMs > entry.maxMs) entry.maxMs = event.durationMs;
       durations.push(event.durationMs);
     }
     if (event.reasonCode && ALLOWED_REASON_CODES.has(event.reasonCode)) {
       blockers.set(event.reasonCode, (blockers.get(event.reasonCode) ?? 0) + 1);
     }
+    if (event.target && ALLOWED_TARGETS.has(event.target)) {
+      const targetEntry = targetCounts.get(event.target) ?? { total: 0, success: 0, failure: 0 };
+      targetEntry.total += 1;
+      if (event.outcome === "failure") targetEntry.failure += 1;
+      else if (event.outcome === "success") targetEntry.success += 1;
+      targetCounts.set(event.target, targetEntry);
+    }
     byCommand.set(command, entry);
   }
   const stats: TelemetryCommandStats[] = [...byCommand.entries()].map(([command, counts]) => {
-    const total = counts.success + counts.failure;
+    const decided = counts.success + counts.failure;
     return {
       command,
-      total,
+      total: counts.total,
       success: counts.success,
       failure: counts.failure,
-      failureRate: total > 0 ? Number((counts.failure / total).toFixed(4)) : 0,
-      ...(counts.timedCount > 0 ? { avgMs: Math.round(counts.totalMs / counts.timedCount) } : {}),
+      failureRate: decided > 0 ? Number((counts.failure / decided).toFixed(4)) : 0,
+      ...(counts.timedCount > 0
+        ? {
+            avgMs: Math.round(counts.totalMs / counts.timedCount),
+            maxMs: Math.round(counts.maxMs),
+          }
+        : {}),
     };
   });
   const topCommands = [...stats].sort((a, b) =>
@@ -405,6 +458,9 @@ export function summarizeTelemetryEvents(events: TelemetryEvent[]): TelemetrySum
     .sort((a, b) =>
       b.count !== a.count ? b.count - a.count : a.reasonCode.localeCompare(b.reasonCode),
     );
+  const byTarget: TelemetryTargetStats[] = [...targetCounts.entries()]
+    .map(([target, counts]) => ({ target, ...counts }))
+    .sort((a, b) => (b.total !== a.total ? b.total - a.total : a.target.localeCompare(b.target)));
   durations.sort((a, b) => a - b);
   const latency: TelemetryLatencySummary | undefined =
     durations.length > 0
@@ -416,16 +472,19 @@ export function summarizeTelemetryEvents(events: TelemetryEvent[]): TelemetrySum
         }
       : undefined;
   const total = events.length;
+  const decidedTotal = totalSuccess + totalFailure;
   return {
     total,
     cap: TELEMETRY_BUFFER_CAP,
     success: totalSuccess,
     failure: totalFailure,
-    successRate: total > 0 ? Number((totalSuccess / total).toFixed(4)) : 1,
+    unrecordedOutcome,
+    successRate: decidedTotal > 0 ? Number((totalSuccess / decidedTotal).toFixed(4)) : 1,
     ...(latency ? { latency } : {}),
     topBlockers,
     topCommands,
     friction,
+    byTarget,
   };
 }
 

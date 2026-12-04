@@ -20,7 +20,8 @@ What you can do from the browser:
 - **Inspect stage artifacts**: expand inline previews (`<details>`) or view bounded JSON via `GET /api/artifact?stage=<stage>`.
 - **Drive human gates**: run quality gates (`POST /workflow/gate`), approve (`POST /workflow/approve`), or reject with feedback (`POST /workflow/reject`).
 - **Review and apply sync diffs**: run `POST /sync/preview` to inspect additions, updates, preserved files, and conflicts, then apply with fingerprint verification (`POST /sync/apply`).
-- **Monitor state**: view concurrent workflows, token usage sidecar, local telemetry, harness hooks, MCP configs, semantic index status, profile facts, and traceability.
+- **Analyze telemetry & token usage**: inspect local telemetry status, buffer fill, latency (`p50`/`p95`/`max`), command volume/failure bars, friction hotspots, blocking reasons, target breakdown, and recent events (`GET /api/telemetry`, plus CSRF-protected `POST /telemetry/toggle` and `POST /telemetry/purge`), alongside the 4-tier token usage breakdown (`cache-read`, `fresh-input`, `cache-write`, `output`) by model, harness/provider, and workflow/command.
+- **Monitor state**: view concurrent workflows, harness hooks, MCP configs, semantic index status, profile facts, and traceability.
 - **Migrate targets**: switch agent targets with explicit `MIGRATE` confirmation (`POST /migrate`).
 
 ## Local MCP server (`aiw mcp`)

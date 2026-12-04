@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { REGISTERED_COMMANDS } from "../workflow.js";
 import {
   createTelemetryEvent,
   ensureTelemetryBufferIgnored,
@@ -11,6 +12,7 @@ import {
   serializeTelemetryMapping,
   summarizeTelemetryEvents,
   TELEMETRY_BUFFER_CAP,
+  TELEMETRY_COMMANDS,
   parseTelemetryConfig,
   serializeTelemetryConfig,
   type TelemetryConfig,
@@ -281,5 +283,58 @@ describe("telemetry reason codes and latency summaries", () => {
     ]);
     const gateStats = summary.topCommands.find((c) => c.command === "gate");
     expect(gateStats?.avgMs).toBe(160);
+    expect(gateStats?.maxMs).toBe(200);
+    expect(summary.byTarget).toEqual([{ target: "codex", total: 2, success: 2, failure: 0 }]);
+    expect(summary.unrecordedOutcome).toBe(0);
+  });
+
+  it("extracts allowlisted blocking reason codes from JSON --json error payloads", () => {
+    expect(
+      extractBlockingReasonCode(
+        JSON.stringify({ blocked: true, reason_code: "gate_evidence_missing" }),
+      ),
+    ).toBe("gate_evidence_missing");
+    expect(
+      extractBlockingReasonCode(JSON.stringify({ blocked: true, reason_code: "not_allowed" })),
+    ).toBeUndefined();
+    const event = createTelemetryEvent(
+      "gate",
+      {
+        exitCode: 1,
+        output: JSON.stringify({ blocked: true, reason_code: "approval_gate_missing" }),
+      },
+      enabled,
+      { durationMs: 15, target: "claude" },
+    );
+    expect(event).toEqual({
+      schema: 1,
+      command: "gate",
+      outcome: "failure",
+      durationMs: 15,
+      reasonCode: "approval_gate_missing",
+      target: "claude",
+    });
+  });
+
+  it("tracks excluded outcomes honestly without inflating success count and pins TELEMETRY_COMMANDS", () => {
+    const summary = summarizeTelemetryEvents([
+      { schema: 1, command: "status", target: "claude" },
+      { schema: 1, command: "status", outcome: "failure", target: "claude" },
+      { schema: 1, command: "scan", outcome: "success", target: "codex" },
+    ]);
+    expect(summary.total).toBe(3);
+    expect(summary.success).toBe(1);
+    expect(summary.failure).toBe(1);
+    expect(summary.unrecordedOutcome).toBe(1);
+    expect(summary.successRate).toBe(0.5);
+    expect(summary.byTarget).toEqual([
+      { target: "claude", total: 2, success: 0, failure: 1 },
+      { target: "codex", total: 1, success: 1, failure: 0 },
+    ]);
+    const statusStats = summary.topCommands.find((c) => c.command === "status");
+    expect(statusStats).toMatchObject({ total: 2, success: 0, failure: 1, failureRate: 1 });
+
+    const missing = REGISTERED_COMMANDS.filter((cmd) => !TELEMETRY_COMMANDS.has(cmd));
+    expect(missing).toEqual([]);
   });
 });

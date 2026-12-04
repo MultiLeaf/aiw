@@ -11,8 +11,12 @@ import { parseProjectProfile } from "../intelligence/profile.js";
 import { inspectMcpConfig, MCP_TARGETS, type McpInstallStatus } from "../mcp/server.js";
 import { loadSemanticConfig, parseSemanticIndex, SEMANTIC_INDEX_PATH } from "../models/semantic.js";
 import {
+  DEFAULT_TELEMETRY_CONFIG,
+  isTelemetryConfigured,
+  loadTelemetryConfig,
   readTelemetryBuffer,
   summarizeTelemetryEvents,
+  type TelemetryEvent,
   type TelemetrySummary,
 } from "../observability/telemetry.js";
 import {
@@ -74,6 +78,13 @@ export type DashboardSyncPreview = {
   generatedAt: string;
 };
 export type DashboardUsage = UsageSidecarSummary & { totalTokens: number };
+export type DashboardTelemetryState = {
+  enabled: boolean;
+  configured: boolean;
+  includeCommand: boolean;
+  includeOutcome: boolean;
+  recentEvents: TelemetryEvent[];
+};
 export type DashboardIntegrations = {
   hooks: HarnessHookStatus[];
   mcp: McpInstallStatus[];
@@ -104,6 +115,7 @@ export type DashboardModel = {
   workflows?: DashboardWorkflowListItem[];
   usage?: DashboardUsage;
   telemetry?: TelemetrySummary;
+  telemetryState?: DashboardTelemetryState;
   integrations?: DashboardIntegrations;
 };
 export type DashboardCommand = (
@@ -370,7 +382,23 @@ export function buildDashboardModel(root: string, fs: FileSystem): DashboardMode
   }
   const totalTokens = USAGE_TIERS.reduce((sum, tier) => sum + usageSummary.tiers[tier], 0);
   const usage: DashboardUsage = { ...usageSummary, totalTokens };
-  const telemetry = summarizeTelemetryEvents(readTelemetryBuffer(fs, aiw));
+  const telemetryBuffer = readTelemetryBuffer(fs, aiw);
+  const telemetry = summarizeTelemetryEvents(telemetryBuffer);
+  let telemetryConfig = DEFAULT_TELEMETRY_CONFIG;
+  let telemetryConfigured = false;
+  try {
+    telemetryConfigured = isTelemetryConfigured(fs, aiw);
+    telemetryConfig = loadTelemetryConfig(fs, aiw);
+  } catch {
+    // Malformed telemetry settings degrade safely to defaults.
+  }
+  const telemetryState: DashboardTelemetryState = {
+    enabled: telemetryConfig.enabled,
+    configured: telemetryConfigured,
+    includeCommand: telemetryConfig.includeCommand,
+    includeOutcome: telemetryConfig.includeOutcome,
+    recentEvents: telemetryBuffer.slice(-20).reverse(),
+  };
 
   const hooks = HOOK_HARNESS_TARGETS.map((hookTarget) => inspectHarnessHooks(fs, root, hookTarget));
   const seenMcpPaths = new Set<string>();
@@ -408,6 +436,7 @@ export function buildDashboardModel(root: string, fs: FileSystem): DashboardMode
     workflows,
     usage,
     telemetry,
+    telemetryState,
     integrations: {
       hooks,
       mcp,

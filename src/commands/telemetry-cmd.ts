@@ -58,13 +58,20 @@ export function handleTelemetry({ args, aiw, fs }: CommandContext): CommandResul
       };
     }
     const pct = (rate: number): string => `${(rate * 100).toFixed(1)}%`;
+    const unrecordedSuffix =
+      summary.unrecordedOutcome > 0 ? `, ${summary.unrecordedOutcome} unrecorded` : "";
     const lines = [
       `Telemetry summary (${telemetryConfig.enabled ? "enabled" : "disabled"}): ${summary.total}/${summary.cap} events`,
-      `Outcomes: ${summary.success} success, ${summary.failure} failure (success rate ${pct(summary.successRate)})`,
+      `Outcomes: ${summary.success} success, ${summary.failure} failure${unrecordedSuffix} (success rate ${pct(summary.successRate)})`,
     ];
     if (summary.latency) {
       lines.push(
         `Latency (${summary.latency.count} timed): p50 ${summary.latency.p50Ms}ms · p95 ${summary.latency.p95Ms}ms · max ${summary.latency.maxMs}ms`,
+      );
+    }
+    if (summary.byTarget.length > 0) {
+      lines.push(
+        `By target: ${summary.byTarget.map((item) => `${item.target} (${item.total})`).join(", ")}`,
       );
     }
     if (summary.topCommands.length > 0) {

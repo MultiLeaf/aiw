@@ -347,4 +347,106 @@ describe("dashboard", () => {
     expect(html).toContain("&lt;script&gt;alert(2)&lt;/script&gt;");
     expect(html).not.toContain("Apply sync plan");
   });
+
+  it("renders rich telemetry and multi-tier usage charts and enforces CSRF on telemetry controls", async () => {
+    const fs = memoryFileSystem({
+      "/project/.aiw/manifest.yml":
+        "schema: 1\nproject:\n  name: metrics-ui\ntarget:\n  active: claude\n",
+      "/project/.aiw/settings.yml":
+        "schema: 1\ntelemetry:\n  enabled: true\n  include_command: true\n  include_outcome: true\n",
+      "/project/.aiw/telemetry-buffer.jsonl":
+        [
+          JSON.stringify({
+            schema: 1,
+            command: "status",
+            outcome: "success",
+            durationMs: 14,
+            target: "claude",
+          }),
+          JSON.stringify({
+            schema: 1,
+            command: "gate",
+            outcome: "failure",
+            durationMs: 88,
+            target: "claude",
+            reasonCode: "gate_evidence_missing",
+          }),
+        ].join("\n") + "\n",
+    });
+    const execute = vi.fn(async () => ({ exitCode: 0, output: "done" }));
+    const dashboard = await startDashboard("/project", fs, execute);
+    try {
+      const apiRes = await fetch(`${dashboard.url}/api/telemetry`);
+      expect(apiRes.status).toBe(200);
+      const apiJson = (await apiRes.json()) as {
+        enabled: boolean;
+        recentEvents: { command?: string }[];
+        summary: { total: number; byTarget: { target: string; total: number }[] };
+      };
+      expect(apiJson.enabled).toBe(true);
+      expect(apiJson.summary.total).toBe(2);
+      expect(apiJson.summary.byTarget).toEqual([
+        { target: "claude", total: 2, success: 1, failure: 1 },
+      ]);
+      expect(apiJson.recentEvents[0]?.command).toBe("gate");
+
+      const html = await (await fetch(dashboard.url)).text();
+      expect(html).toContain("Command Volume &amp; Outcomes");
+      expect(html).toContain("Friction Hotspots");
+      expect(html).toContain("Top Blocking Reasons");
+      expect(html).toContain("By Target");
+      expect(html).toContain("Recent buffered events (2 shown of 2)");
+      expect(html).toContain('action="/telemetry/toggle"');
+      expect(html).toContain('action="/telemetry/purge"');
+
+      const badAction = await fetch(`${dashboard.url}/telemetry/toggle`, {
+        method: "POST",
+        headers: {
+          Origin: dashboard.url,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ csrf: dashboard.csrfToken, action: "drop-table" }),
+        redirect: "manual",
+      });
+      expect(badAction.status).toBe(400);
+
+      const badCsrf = await fetch(`${dashboard.url}/telemetry/purge`, {
+        method: "POST",
+        headers: {
+          Origin: dashboard.url,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ csrf: "f".repeat(64) }),
+        redirect: "manual",
+      });
+      expect(badCsrf.status).toBe(403);
+      expect(execute).not.toHaveBeenCalled();
+
+      const disableRes = await fetch(`${dashboard.url}/telemetry/toggle`, {
+        method: "POST",
+        headers: {
+          Origin: dashboard.url,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ csrf: dashboard.csrfToken, action: "disable" }),
+        redirect: "manual",
+      });
+      expect(disableRes.status).toBe(303);
+      expect(execute).toHaveBeenCalledWith(["telemetry", "disable"]);
+
+      const purgeRes = await fetch(`${dashboard.url}/telemetry/purge`, {
+        method: "POST",
+        headers: {
+          Origin: dashboard.url,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ csrf: dashboard.csrfToken }),
+        redirect: "manual",
+      });
+      expect(purgeRes.status).toBe(303);
+      expect(execute).toHaveBeenCalledWith(["telemetry", "purge"]);
+    } finally {
+      await dashboard.close();
+    }
+  });
 });

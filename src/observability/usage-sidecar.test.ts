@@ -58,7 +58,7 @@ describe("usage sidecar", () => {
 
   it("summarizes tiers, cache hit rate, and attribution with pessimistic labels", () => {
     const ledger = [
-      { ...entry, seq: 1 },
+      { ...entry, workflow: "WF-1", seq: 1 },
       {
         command: "scan.embedding",
         label: "estimated" as const,
@@ -77,7 +77,15 @@ describe("usage sidecar", () => {
       tokens: 1000,
       label: "estimated",
     });
-    expect(serializeUsageSidecarSummary(summary)).toContain("cache_hit_rate: 36%");
+    expect(summary.byCommand).toEqual([
+      { command: "scan.interpreter", tokens: 1500, label: "measured" },
+      { command: "scan.embedding", tokens: 1000, label: "estimated" },
+    ]);
+    expect(summary.byWorkflow).toEqual([{ workflow: "WF-1", tokens: 1500, label: "measured" }]);
+    const rendered = serializeUsageSidecarSummary(summary);
+    expect(rendered).toContain("cache_hit_rate: 36%");
+    expect(rendered).toContain("by workflow:");
+    expect(rendered).toContain("WF-1");
     expect(serializeUsageSidecarSummary(summarizeUsageSidecar([]))).toBe(
       "No usage sidecar entries recorded.",
     );

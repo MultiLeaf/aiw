@@ -28,8 +28,16 @@ Rejected telemetry administration commands never produce telemetry events, even 
 When telemetry is enabled but no host application provides a telemetry client, events accumulate in a rotated local buffer at `.aiw/telemetry-buffer.jsonl` (one JSON event per line, retention cap of 200 events — the oldest events are dropped first). This introduces no network transport: the buffer is written only to the local `.aiw/` directory.
 
 - `aiw telemetry status --verbose` displays the number of buffered events, the retention cap, and each buffered event verbatim.
+- `aiw telemetry purge` empties the local buffer without disabling collection (and never re-populates the buffer with a self-event).
 - `aiw telemetry disable` purges the buffer.
 - When a host client is present, events go to the client and the local buffer stays untouched.
+- Excluded outcomes (`--outcomes=exclude`) are tracked separately (`unrecordedOutcome`) rather than counted as successes.
+- Blocking reason codes are captured consistently from both plain-text `[reason: ...]` errors and `--json` blocking responses.
+
+## Local visualization (`aiw ui` and CLI)
+
+- **`aiw telemetry summary`** prints outcomes, latency percentiles (`p50`/`p95`/`max`), target distribution (`byTarget`), top commands (`avgMs`/`maxMs`), friction hotspots, and top blocking reasons (plus optional `--with-usage` and `--json`).
+- **`aiw ui`** exposes a dedicated **Local Telemetry** analytics panel (with CSRF-protected `Enable`/`Disable` and `Purge buffer` controls, command volume/outcome bars, friction hotspots, blocker bars, target distribution, recent events table, and `GET /api/telemetry`) alongside the **Usage & Tokens** 4-tier breakdown (`cache-read`, `fresh-input`, `cache-write`, `output`, by model, harness/provider, and workflow/command).
 
 ## Data contract
 
