@@ -12,7 +12,7 @@ import {
   DEFAULT_SEMANTIC_CONFIG,
   SEMANTIC_INDEX_PATH,
   serializeSemanticIndex,
-} from "../../../src/semantic.js";
+} from "../../../src/models/semantic.js";
 import { TELEMETRY_BUFFER_FILE } from "../../../src/observability/telemetry.js";
 import { runCommand } from "../../../src/workflow.js";
 

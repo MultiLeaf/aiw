@@ -4,8 +4,8 @@ import {
   buildSemanticRerankRequest,
   createOllamaDecisionProvider,
   loadDecisionConfig,
-} from "../decision.js";
-import { scanProject } from "../scanner.js";
+} from "../models/decision.js";
+import { scanProject } from "../intelligence/scanner.js";
 import {
   buildSemanticIndex,
   createOllamaEmbeddingProvider,
@@ -24,7 +24,7 @@ import {
   type SemanticIndexBuildStats,
   type SemanticQueryArgs,
   type SemanticQueryMode,
-} from "../semantic.js";
+} from "../models/semantic.js";
 import {
   buildLexicalChunksFromFiles,
   filterBySearchPath,
@@ -32,7 +32,7 @@ import {
   queryLexicalChunks,
   type HybridSemanticMatch,
   type SearchFilterOptions,
-} from "../semantic-search.js";
+} from "../models/semantic-search.js";
 import type { SemanticIndexCache } from "../mcp/cache.js";
 import type { CommandContext } from "./types.js";
 

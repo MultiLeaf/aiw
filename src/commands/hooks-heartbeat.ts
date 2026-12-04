@@ -1,7 +1,7 @@
 import { join, relative, sep } from "node:path";
 import { stdin } from "node:process";
 import { debugLog } from "../debug.js";
-import { resolveWorkflowFiles } from "../workflow-scope.js";
+import { resolveWorkflowFiles } from "../sdd/workflow-scope.js";
 import { harvestApprovalObservations, monitorSession } from "../eval/monitor.js";
 import { createEmptyStore, parseProposalStore, serializeProposalStore } from "../eval/proposals.js";
 import {

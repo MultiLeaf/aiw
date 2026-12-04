@@ -1,8 +1,8 @@
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
-import { assessRisk, collectWorkingTreeChanges, hasCoveringTest } from "../risk-assess.js";
+import { assessRisk, collectWorkingTreeChanges, hasCoveringTest } from "../sdd/risk-assess.js";
 import type { CommandResult, FileSystem, HumanApprovalStage } from "../types.js";
-import { resolveNextStep, type NextStepAdvice } from "../workflow-lifecycle.js";
+import { resolveNextStep, type NextStepAdvice } from "../sdd/workflow-lifecycle.js";
 import type { CommandContext } from "./types.js";
 import { readWorkflowState } from "./workflow-state.js";
 

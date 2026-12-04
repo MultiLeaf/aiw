@@ -9,10 +9,14 @@ import {
 } from "../adapters/hook-installer.js";
 import { parseManifest } from "../manifest.js";
 import { inspectMcpConfig, installMcpConfig, normalizeMcpTarget } from "../mcp/server.js";
-import { configureOptionalModels } from "../model-onboarding.js";
-import { parseProjectProfile, profileProject, type ProjectProfile } from "../profile.js";
-import { recommendCapabilities } from "../recommendations.js";
-import { loadSemanticConfig } from "../semantic.js";
+import { configureOptionalModels } from "../models/model-onboarding.js";
+import {
+  parseProjectProfile,
+  profileProject,
+  type ProjectProfile,
+} from "../intelligence/profile.js";
+import { recommendCapabilities } from "../intelligence/recommendations.js";
+import { loadSemanticConfig } from "../models/semantic.js";
 import { offerTelemetryConsent } from "../observability/telemetry.js";
 import type { CommandResult, Target } from "../types.js";
 import type { CommandContext, CommandHandler } from "./types.js";

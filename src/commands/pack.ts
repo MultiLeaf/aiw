@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { assertKnownPermissions, assertPermissions } from "../package-audit.js";
+import { assertKnownPermissions, assertPermissions } from "../packages/package-audit.js";
 import {
   DEFAULT_CURATED_REGISTRY_URL,
   installCuratedPack,
@@ -8,8 +8,8 @@ import {
   resolvePackDescriptor,
   updateInstalledPacks,
   type InstalledPackInfo,
-} from "../pack-manager.js";
-import { validateRemoteRegistryUrl } from "../registry.js";
+} from "../packages/pack-manager.js";
+import { validateRemoteRegistryUrl } from "../packages/registry.js";
 import type { CommandResult } from "../types.js";
 import {
   enforceConfiguredOrganizationPolicy,

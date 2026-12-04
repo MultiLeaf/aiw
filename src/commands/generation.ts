@@ -1,33 +1,37 @@
 import { join } from "node:path";
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
-import type { FactOverride } from "../confirmation.js";
+import type { FactOverride } from "../intelligence/confirmation.js";
 import { debugLog } from "../debug.js";
 import {
   buildRecommendationRankingRequest,
   createOllamaDecisionProvider,
   loadDecisionConfig,
-} from "../decision.js";
-import { detectDrift } from "../drift.js";
-import { generateProjectResources } from "../generator.js";
-import { parseProjectProfile, profileProject } from "../profile.js";
+} from "../models/decision.js";
+import { detectDrift } from "../intelligence/drift.js";
+import { generateProjectResources } from "../intelligence/generator.js";
+import { parseProjectProfile, profileProject } from "../intelligence/profile.js";
 import {
   rankRecommendations,
   recommendCapabilities,
   serializeRecommendations,
   type RankedRecommendations,
-} from "../recommendations.js";
-import { selectRecommendations } from "../selection.js";
-import { semanticRetrievalAvailable } from "../semantic.js";
+} from "../intelligence/recommendations.js";
+import { selectRecommendations } from "../intelligence/selection.js";
+import { semanticRetrievalAvailable } from "../models/semantic.js";
 import { saveSettingOverrides } from "../settings.js";
-import { extractStandards, parseStandardsIndex, type StandardStatus } from "../standards.js";
+import {
+  extractStandards,
+  parseStandardsIndex,
+  type StandardStatus,
+} from "../intelligence/standards.js";
 import {
   parseTokenUsage,
   recordTokenUsage,
   serializeTokenUsage,
 } from "../observability/token-usage.js";
 import type { CommandResult } from "../types.js";
-import { installVercelSkill, nodeCommandExecutor } from "../vercel-skills.js";
+import { installVercelSkill, nodeCommandExecutor } from "../packages/vercel-skills.js";
 import {
   enforceConfiguredOrganizationPolicy,
   installationRequired,

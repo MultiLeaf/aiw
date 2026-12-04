@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { ResourceType } from "../package-contract.js";
+import type { ResourceType } from "../packages/package-contract.js";
 import type { FileSystem } from "../types.js";
 
 export type GeminiResourceType = ResourceType | "context";

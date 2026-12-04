@@ -1,35 +1,35 @@
 import { basename, dirname, join, resolve } from "node:path";
 import { isTarget } from "../adapters/adapter.js";
-import { APPROVAL_STAGES, authorizeRetry, serializeApprovalLedger } from "../human-approval.js";
+import { APPROVAL_STAGES, authorizeRetry, serializeApprovalLedger } from "../sdd/human-approval.js";
 import { parseLock, resolvePackage, serializeLock } from "../lockfile.js";
 import { parseManifest } from "../manifest.js";
-import { resolveWorkflowFiles } from "../workflow-scope.js";
+import { resolveWorkflowFiles } from "../sdd/workflow-scope.js";
 import {
   POLICY_DECISIONS,
   parseOrganizationPolicy,
   serializeOrganizationPolicy,
   type PackagePolicySubject,
-} from "../organization-policy.js";
+} from "../packages/organization-policy.js";
 import {
   assertKnownPermissions,
   assertPackagePermissions,
   assertPermissions,
   serializePermissionReview,
-} from "../package-audit.js";
-import { validatePackageContract } from "../package-contract.js";
+} from "../packages/package-audit.js";
+import { validatePackageContract } from "../packages/package-contract.js";
 import {
   checksumPackage,
   checksumPackageSnapshot,
   verifyPackageProvenance,
-} from "../package-integrity.js";
-import { planPackageUpdate } from "../package-updates.js";
+} from "../packages/package-integrity.js";
+import { planPackageUpdate } from "../packages/package-updates.js";
 import {
   changeFingerprint,
   isPathApproved,
   parsePolicyApprovals,
   policyApprovalsPath,
   recordPolicyApproval,
-} from "../policy-approvals.js";
+} from "../packages/policy-approvals.js";
 import {
   applyAutomatedResult,
   changedPaths,
@@ -38,24 +38,32 @@ import {
   resolvePolicy,
   type PolicyDecision,
   type PolicyRule,
-} from "../policy-gate.js";
-import { nodePackageSourceLoader, requiresExternalNetwork, resolveProvider } from "../providers.js";
+} from "../packages/policy-gate.js";
+import {
+  nodePackageSourceLoader,
+  requiresExternalNetwork,
+  resolveProvider,
+} from "../packages/providers.js";
 import {
   DEFAULT_CURATED_REGISTRY_URL,
   fetchCuratedRemoteRegistry,
   searchRegistry,
   serializeRegistry,
   validateRemoteRegistryUrl,
-} from "../registry.js";
+} from "../packages/registry.js";
 import {
   fetchPrivateRegistryClient,
   parsePrivateRegistries,
   parseTeamPreset,
   serializePrivateRegistries,
   serializeTeamPreset,
-} from "../team-configuration.js";
+} from "../packages/team-configuration.js";
 import type { CommandResult, HumanApprovalStage } from "../types.js";
-import { executeVercelSkills, installVercelSkill, nodeCommandExecutor } from "../vercel-skills.js";
+import {
+  executeVercelSkills,
+  installVercelSkill,
+  nodeCommandExecutor,
+} from "../packages/vercel-skills.js";
 import {
   containsCredential,
   enforceConfiguredOrganizationPolicy,

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { run } from "./cli.js";
-import { checksumPackage } from "./package-integrity.js";
-import type { LoadedPackageSource } from "./providers.js";
+import { checksumPackage } from "./packages/package-integrity.js";
+import type { LoadedPackageSource } from "./packages/providers.js";
 import { advanceWorkflowTo, project } from "./fixtures/cli-test-helpers.js";
 
 describe("AI Workflow CLI — packages, policy, and context", () => {

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { run } from "../../../src/cli.js";
-import type { EmbeddingProvider } from "../../../src/semantic.js";
+import type { EmbeddingProvider } from "../../../src/models/semantic.js";
 
 describe("semantic CLI indexing and filtered query integration", () => {
   it("indexes schema:2 binary vectors and outputs file:startLine-endLine with --path and --exclude-tests", async () => {

@@ -1,5 +1,5 @@
 import { USAGE_TIERS, type UsageLabel, type UsageSidecarEntry } from "./usage-sidecar.js";
-import type { TraceabilityGraph } from "../traceability.js";
+import type { TraceabilityGraph } from "../sdd/traceability.js";
 
 /**
  * Cost attribution per verified requirement — the outcome-denominated cost

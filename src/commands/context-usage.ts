@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { resolveStageArtifact } from "../artifact-paths.js";
-import { resolveWorkflowFiles } from "../workflow-scope.js";
+import { resolveStageArtifact } from "../sdd/artifact-paths.js";
+import { resolveWorkflowFiles } from "../sdd/workflow-scope.js";
 import { BlockingError, describeBlockingReason } from "../blocking-reasons.js";
 import {
   collectContextBench,
@@ -30,15 +30,15 @@ import {
   serializeTaskUsage,
   summarizeTaskUsage,
 } from "../observability/cost-attribution.js";
-import { digestFreshness, formatDigestLine } from "../digest.js";
-import { parseWorkflowSession, processStages } from "../human-approval.js";
+import { digestFreshness, formatDigestLine } from "../sdd/digest.js";
+import { parseWorkflowSession, processStages } from "../sdd/human-approval.js";
 import {
   parseTokenUsage,
   recordTokenUsage,
   serializeTokenUsage,
   summarizeUsageByModel,
 } from "../observability/token-usage.js";
-import { parseTraceabilityGraph } from "../traceability.js";
+import { parseTraceabilityGraph } from "../sdd/traceability.js";
 import type { CommandResult } from "../types.js";
 import {
   mergeImportedEvents,

@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { parse as parseYaml, stringify } from "yaml";
-import { resolveStageArtifact, stageArtifactPaths } from "../artifact-paths.js";
+import { resolveStageArtifact, stageArtifactPaths } from "../sdd/artifact-paths.js";
 import { BlockingError, describeBlockingReason } from "../blocking-reasons.js";
-import { buildCompletionReport } from "../completion-report.js";
+import { buildCompletionReport } from "../sdd/completion-report.js";
 import { debugLog } from "../debug.js";
 import {
   computeCostAttribution,
@@ -26,12 +26,12 @@ import {
   type ApprovalLedger,
   type WorkflowProcess,
   type WorkflowSession,
-} from "../human-approval.js";
-import { assessRisk, collectWorkingTreeChanges, hasCoveringTest } from "../risk-assess.js";
-import { parseTraceabilityGraph } from "../traceability.js";
+} from "../sdd/human-approval.js";
+import { assessRisk, collectWorkingTreeChanges, hasCoveringTest } from "../sdd/risk-assess.js";
+import { parseTraceabilityGraph } from "../sdd/traceability.js";
 import type { CommandResult, FileSystem, HumanApprovalStage } from "../types.js";
 import { parseUsageSidecar, USAGE_SIDECAR_PATH } from "../observability/usage-sidecar.js";
-import { listWorkflowSessions, resolveWorkflowFiles } from "../workflow-scope.js";
+import { listWorkflowSessions, resolveWorkflowFiles } from "../sdd/workflow-scope.js";
 import { stateMismatch } from "./shared.js";
 import type { LightEvidence, ObserveDecisionEntry } from "./types.js";
 

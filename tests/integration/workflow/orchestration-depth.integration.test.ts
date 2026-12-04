@@ -9,7 +9,7 @@ import {
   executeOrchestrationPlan,
   forecastIntegration,
   type OrchestrationPlan,
-} from "../../../src/orchestration.js";
+} from "../../../src/orchestration/engine.js";
 
 function gitRepo(): { root: string; aiw: string; git: (args: string[]) => string } {
   const root = mkdtempSync(join(tmpdir(), "aiw-opp017-"));

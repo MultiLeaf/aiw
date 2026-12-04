@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
-import { DEFAULT_CI_WORKFLOW_PATH } from "../../../src/ci-init.js";
+import { DEFAULT_CI_WORKFLOW_PATH } from "../../../src/intelligence/ci-init.js";
 import { nodeFileSystem } from "../../../src/files.js";
 import { runCommand } from "../../../src/workflow.js";
 

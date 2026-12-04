@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { run } from "../../../src/cli.js";
-import { digestPath, extractDigest, serializeDigest } from "../../../src/digest.js";
+import { digestPath, extractDigest, serializeDigest } from "../../../src/sdd/digest.js";
 import { nodeFileSystem } from "../../../src/files.js";
-import { stageFingerprint } from "../../../src/human-approval.js";
+import { stageFingerprint } from "../../../src/sdd/human-approval.js";
 import {
   createSemanticIndexCache,
   handleMcpRequest,
@@ -19,7 +19,7 @@ import {
   SEMANTIC_INDEX_PATH,
   serializeSemanticIndex,
   type EmbeddingProvider,
-} from "../../../src/semantic.js";
+} from "../../../src/models/semantic.js";
 import { runCommand } from "../../../src/workflow.js";
 
 function createTestContext(

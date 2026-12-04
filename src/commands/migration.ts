@@ -8,7 +8,7 @@ import {
   renderAiInitPath,
   renderResourcePath,
 } from "../adapters/adapter.js";
-import { loadBundledResources } from "../bundled-resources.js";
+import { loadBundledResources } from "../packages/bundled-resources.js";
 import { debugLog } from "../debug.js";
 import { assertSafeProjectPath } from "../files.js";
 import {
@@ -17,7 +17,7 @@ import {
   planLegacyMigration,
   rollbackMigration,
   type ManagedCandidate,
-} from "../legacy-migration.js";
+} from "../intelligence/legacy-migration.js";
 import { parseManifest, serializeManifest } from "../manifest.js";
 import {
   parseMigrationCheckpoint,
@@ -30,9 +30,9 @@ import {
   type MigrationDiagnostic,
   type MigrationSnapshot,
   type ResourceMigration,
-} from "../migration.js";
+} from "../intelligence/migration.js";
 import { createOwnedFile, parseOwnership, serializeOwnership } from "../ownership.js";
-import { checksumPackage } from "../package-integrity.js";
+import { checksumPackage } from "../packages/package-integrity.js";
 import type { CommandResult } from "../types.js";
 import {
   applyProjectFileChanges,

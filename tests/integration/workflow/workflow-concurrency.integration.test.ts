@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { run } from "../../../src/cli.js";
 import { nodeFileSystem } from "../../../src/files.js";
-import { planCheckpointPrune } from "../../../src/workflow-lifecycle.js";
-import { detectWorkflowScope } from "../../../src/workflow-scope.js";
+import { planCheckpointPrune } from "../../../src/sdd/workflow-lifecycle.js";
+import { detectWorkflowScope } from "../../../src/sdd/workflow-scope.js";
 
 function initGitRepo(cwd: string): void {
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd });

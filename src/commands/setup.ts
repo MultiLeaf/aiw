@@ -1,7 +1,7 @@
 import { join, relative, resolve, sep } from "node:path";
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
-import { resolveWorkflowFiles } from "../workflow-scope.js";
+import { resolveWorkflowFiles } from "../sdd/workflow-scope.js";
 import {
   detectTarget,
   isTarget,
@@ -35,20 +35,20 @@ import {
   serializeApprovalLedger,
   stageDefinition,
   type StageListDrift,
-} from "../human-approval.js";
-import { detectLegacyState } from "../legacy-migration.js";
+} from "../sdd/human-approval.js";
+import { detectLegacyState } from "../intelligence/legacy-migration.js";
 import { parseManifest } from "../manifest.js";
-import { configureOptionalModels } from "../model-onboarding.js";
-import { listManagedWorktrees } from "../orchestration.js";
+import { configureOptionalModels } from "../models/model-onboarding.js";
+import { listManagedWorktrees } from "../orchestration/engine.js";
 import {
   createOwnedFile,
   parseOwnership,
   serializeOwnership,
   type OwnershipMetadata,
 } from "../ownership.js";
-import { checksumPackage } from "../package-integrity.js";
-import { loadSemanticConfig, parseSemanticIndex, SEMANTIC_INDEX_PATH } from "../semantic.js";
-import { parsePrivateRegistries, parseTeamPreset } from "../team-configuration.js";
+import { checksumPackage } from "../packages/package-integrity.js";
+import { loadSemanticConfig, parseSemanticIndex, SEMANTIC_INDEX_PATH } from "../models/semantic.js";
+import { parsePrivateRegistries, parseTeamPreset } from "../packages/team-configuration.js";
 import {
   loadTelemetryConfig,
   maybeOfferTelemetryConsent,

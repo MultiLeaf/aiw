@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { run } from "../../../src/cli.js";
 import { nodeFileSystem } from "../../../src/files.js";
-import { resolveWorkflowFiles } from "../../../src/workflow-scope.js";
+import { resolveWorkflowFiles } from "../../../src/sdd/workflow-scope.js";
 
 async function gitProject(): Promise<string> {
   const cwd = await mkdtemp(join(tmpdir(), "aiw-digest-int-"));

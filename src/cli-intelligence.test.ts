@@ -8,12 +8,12 @@ import { run } from "./cli.js";
 import { nodeFileSystem } from "./files.js";
 import { runCommand } from "./workflow.js";
 import type { FileSystem } from "./types.js";
-import type { AiProvider, Interpreter } from "./interpreter.js";
-import type { DecisionAnswer, DecisionProvider } from "./decision.js";
-import type { EmbeddingProvider } from "./semantic.js";
-import { checksumPackage } from "./package-integrity.js";
+import type { AiProvider, Interpreter } from "./models/interpreter.js";
+import type { DecisionAnswer, DecisionProvider } from "./models/decision.js";
+import type { EmbeddingProvider } from "./models/semantic.js";
+import { checksumPackage } from "./packages/package-integrity.js";
 import { parseOwnership, serializeOwnership } from "./ownership.js";
-import { parseProjectProfile } from "./profile.js";
+import { parseProjectProfile } from "./intelligence/profile.js";
 import { project, syncWithApproval, writeArtifact } from "./fixtures/cli-test-helpers.js";
 
 describe("AI Workflow CLI — intelligence, recommend, and sync", () => {

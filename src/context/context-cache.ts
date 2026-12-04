@@ -1,4 +1,4 @@
-import { checksumPackage } from "../package-integrity.js";
+import { checksumPackage } from "../packages/package-integrity.js";
 
 export type ContextSummaryCache = { sourceChecksum: string; summary: string };
 
