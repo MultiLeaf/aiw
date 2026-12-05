@@ -103,3 +103,12 @@
 - [x] **V140-002** Review telemetry capture/visualization end-to-end and upgrade `aiw ui` to display rich telemetry & usage analytics (command frequency, latency distribution, top blockers, and token trends).
 - [x] **V140-003** Build real benchmarks for embedding and decision models to measure token consumption and SDD impact; optimize token-bearing workflows (embeddings, heartbeat, checkpoints, digests) and evaluate CLI-first guidance vs MCP tool-schema overhead.
 - [x] **V140-004** Actively integrate agents into SDD stages by modeling neutral role-based agents that each target adapter compiles into specialized native harness agents.
+
+## Version 1.4.1 — Benchmark-Driven Efficiency & Low-Overhead Defaults
+
+Derived from the 37-run empirical benchmark on `@multileaf/ai-workflow@1.4.0` ([Embedding & AIW Benchmark Report](embedding-benchmark-v1.4.md)):
+
+- [ ] **V141-001** Scope `aiw semantic index` to code paths by default (exclude non-code markdown/doc/registry directories such as `docs/`, `CHANGELOG.md`, `resources/`, and `registry/` unless opted in via `--include-docs` / `semantic.includeDocs: true`), cutting index build tokens, latency, and disk size by ~40% while improving code retrieval precision.
+- [ ] **V141-002** Eliminate bare `aiw` CLI assumptions in generated root context files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`), using `npx --no-install aiw` / `npx @multileaf/ai-workflow` so harnesses without a global `aiw` binary never waste turns on `exit=127` recovery errors.
+- [ ] **V141-003** Scope standing rules with tighter `globs` (especially `documentation-policy` scoped to `docs/**`, `README.md`, `CHANGELOG.md`) and slim standing root context for small/localized tasks so thorough agents do not incur unprompted doc/changelog churn or token overhead on code-only tasks.
+- [ ] **V141-004** Position local embeddings explicitly as an advanced opt-in for large repositories (>300–500 source files) or opaque legacy codebases, defaulting medium/small repos to zero-cost BM25 lexical search + native harness search while guiding clear `light` vs `full` lane proportionality.

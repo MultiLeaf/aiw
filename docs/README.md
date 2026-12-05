@@ -23,6 +23,7 @@ AI Workflow is a portable, spec-driven development system for AI coding agents. 
 ## Efficiency, quality & governance
 
 - [Token Efficiency](token-efficiency.md) — standing-context benchmarks, usage sidecar, heartbeat cache-TTL, and cost attribution.
+- [Embedding & AIW Empirical Benchmark (`v1.4.0`)](embedding-benchmark-v1.4.md) — 37-run cross-model evaluation (`GLM 5.4`, `Claude Sonnet 5.5`, `GPT 6 Luna`) comparing baseline, AIW+BM25, and AIW+embeddings.
 - [Token Efficiency Research](token-efficiency-research.md) & [Study Notes](token-efficiency-study-notes.md) — empirical background.
 - [Quality & Testing](quality.md) — unit vs integration test layout, command-evidence ratchet, friction budget, and behavioral evals.
 - [Telemetry & Privacy](telemetry.md) — opt-in local telemetry, latency/blocker metrics, and strict privacy bounds.
