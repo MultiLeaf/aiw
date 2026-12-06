@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { run } from "../cli.js";
 import { DEFAULT_SEMANTIC_CONFIG, type EmbeddingProvider, type SemanticIndex } from "./semantic.js";
 import {
+  buildLexicalChunksFromFiles,
   filterBySearchPath,
   queryHybridSemanticIndex,
   queryLexicalChunks,
@@ -184,5 +185,39 @@ describe("hybrid BM25 + vector search", () => {
     expect(filterBySearchPath(items, { excludeTests: true }).map((i) => i.file)).not.toContain(
       "src/auth/login.test.ts",
     );
+  });
+
+  it("scopes offline lexical chunking to code files by default unless includeDocs or a doc --path filter is set", async () => {
+    const files: Record<string, string> = {
+      "src/auth.ts": "export function checkToken() { return true; }",
+      "docs/auth.md": "# Auth guide mentioning checkToken",
+      "CHANGELOG.md": "Added checkToken",
+      "package-lock.json": '{"name": "checkToken"}',
+    };
+    const defaultChunks = await buildLexicalChunksFromFiles(
+      Object.keys(files),
+      async (f) => files[f],
+      { chunkChars: 1200, excludeLockfiles: true, includeDocs: false },
+    );
+    expect(defaultChunks.map((c) => c.file)).toEqual(["src/auth.ts"]);
+
+    const explicitDocsPath = await buildLexicalChunksFromFiles(
+      Object.keys(files),
+      async (f) => files[f],
+      { chunkChars: 1200, excludeLockfiles: true, includeDocs: false },
+      { pathFilter: "docs" },
+    );
+    expect(explicitDocsPath.map((c) => c.file)).toEqual(["docs/auth.md"]);
+
+    const includeDocsEnabled = await buildLexicalChunksFromFiles(
+      Object.keys(files),
+      async (f) => files[f],
+      { chunkChars: 1200, excludeLockfiles: true, includeDocs: true },
+    );
+    expect(includeDocsEnabled.map((c) => c.file)).toEqual([
+      "src/auth.ts",
+      "docs/auth.md",
+      "CHANGELOG.md",
+    ]);
   });
 });

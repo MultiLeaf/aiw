@@ -3,9 +3,9 @@ import { debugLog } from "../core/debug.js";
 import type { FileSystem } from "../core/types.js";
 import {
   createOllamaEmbeddingProvider,
-  isExcludedIndexFile,
   loadSemanticConfig,
   SEMANTIC_INDEX_PATH,
+  shouldExcludeSemanticFile,
   type DecisionReranker,
   type EmbeddingProvider,
   type RerankedMatch,
@@ -315,7 +315,7 @@ export async function inspectSemanticIndexFreshness(
   let changedFiles = 0;
   const currentFiles = new Set<string>();
   for (const file of files) {
-    if (config.excludeLockfiles && isExcludedIndexFile(file)) continue;
+    if (shouldExcludeSemanticFile(file, config)) continue;
     const content = await readContent(file);
     if (content === undefined) continue;
     currentFiles.add(file);

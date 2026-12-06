@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import {
-  isExcludedIndexFile,
+  shouldExcludeSemanticFile,
   type BuildSemanticIndexOptions,
   type EmbeddingProvider,
   type SemanticConfig,
@@ -153,9 +153,13 @@ export async function buildSemanticIndex(
   const fileHashes: Record<string, string> = {};
   let reusedFiles = 0;
   let embeddedFiles = 0;
+  let excludedFiles = 0;
 
   for (const file of files) {
-    if (config.excludeLockfiles && isExcludedIndexFile(file)) continue;
+    if (shouldExcludeSemanticFile(file, config)) {
+      excludedFiles += 1;
+      continue;
+    }
     const content = await readContent(file);
     if (content === undefined) continue;
     const digest = hashFileContent(content);
@@ -197,6 +201,7 @@ export async function buildSemanticIndex(
     embeddedChars: embeddedChunks.reduce((total, chunk) => total + chunk.text.length, 0),
     reusedFiles,
     embeddedFiles,
+    excludedFiles,
   });
   return {
     schema: 2,

@@ -8,6 +8,9 @@ import {
   createOllamaEmbeddingProvider,
   decodeFloat32Base64,
   encodeFloat32Base64,
+  inspectSemanticIndexFreshness,
+  isDocPathFilter,
+  isNonCodeDocFile,
   normalizeVectorFloat32,
   parseSemanticMapping,
   DEFAULT_SEMANTIC_CONFIG,
@@ -16,7 +19,9 @@ import {
   parseSemanticQueryArgs,
   querySemanticIndex,
   rerankSemanticMatches,
+  serializeSemanticConfig,
   serializeSemanticIndex,
+  shouldExcludeSemanticFile,
   suggestSemanticContext,
   type EmbeddingProvider,
   type SemanticConfig,
@@ -604,5 +609,102 @@ describe("semantic engine v2 binary vectors, line ranges, and query arg parsing"
       excludeTests: true,
     });
     expect(parseSemanticQueryArgs(["login", "--path="])).toBeUndefined();
+  });
+
+  it("excludes non-code documentation, resource, and registry paths by default and supports includeDocs opt-in", async () => {
+    expect(isNonCodeDocFile("docs/architecture.md")).toBe(true);
+    expect(isNonCodeDocFile("resources/skills/foo/SKILL.md")).toBe(true);
+    expect(isNonCodeDocFile("registry/packs/nestjs/pack.yml")).toBe(true);
+    expect(isNonCodeDocFile("CHANGELOG.md")).toBe(true);
+    expect(isNonCodeDocFile("README.md")).toBe(true);
+    expect(isNonCodeDocFile("LICENSE")).toBe(true);
+    expect(isNonCodeDocFile(".context/notes.md")).toBe(true);
+    expect(isNonCodeDocFile("src/resources/users.ts")).toBe(false);
+    expect(isNonCodeDocFile("src/core/config.ts")).toBe(false);
+    expect(isDocPathFilter("docs")).toBe(true);
+    expect(isDocPathFilter("docs/guide.md")).toBe(true);
+    expect(isDocPathFilter("src/auth")).toBe(false);
+
+    expect(
+      shouldExcludeSemanticFile("docs/guide.md", { excludeLockfiles: true, includeDocs: false }),
+    ).toBe(true);
+    expect(
+      shouldExcludeSemanticFile("docs/guide.md", { excludeLockfiles: true, includeDocs: true }),
+    ).toBe(false);
+    expect(
+      shouldExcludeSemanticFile("package-lock.json", { excludeLockfiles: true, includeDocs: true }),
+    ).toBe(true);
+
+    const parsedDefault = parseSemanticMapping({
+      enabled: true,
+      model: "embeddinggemma-2:latest",
+      baseUrl: "http://localhost:11434",
+    });
+    expect(parsedDefault.includeDocs).toBe(false);
+
+    const parsedOptIn = parseSemanticMapping({
+      enabled: true,
+      model: "embeddinggemma-2:latest",
+      baseUrl: "http://localhost:11434",
+      includeDocs: true,
+    });
+    expect(parsedOptIn.includeDocs).toBe(true);
+    expect(parseSemanticConfig(serializeSemanticConfig(parsedOptIn)).includeDocs).toBe(true);
+    expect(parseSemanticConfig(serializeSemanticConfig(parsedDefault)).includeDocs).toBe(false);
+    expect(() =>
+      parseSemanticMapping({
+        enabled: true,
+        model: "embeddinggemma-2:latest",
+        baseUrl: "http://localhost:11434",
+        includeDocs: "yes",
+      }),
+    ).toThrow(/includeDocs/);
+
+    const repoFiles: Record<string, string> = {
+      "src/auth.ts": "export function verifyAuth() { return true; }",
+      "src/resources/users.ts": "export const usersResource = 'users';",
+      "docs/architecture.md": "# Architecture overview",
+      "resources/skills/a/SKILL.md": "# Skill instructions",
+      "registry/packs/nestjs/pack.yml": "name: nestjs",
+      "CHANGELOG.md": "# Changelog",
+      "package-lock.json": '{"lockfileVersion": 3}',
+    };
+    const allPaths = Object.keys(repoFiles);
+    let codeStats: SemanticIndexBuildStats | undefined;
+    const codeOnlyIndex = await buildSemanticIndex(
+      allPaths,
+      async (file) => repoFiles[file],
+      fakeProvider(new Map()),
+      parsedDefault,
+      { onStats: (s) => (codeStats = s) },
+    );
+    expect(codeOnlyIndex.chunks.map((c) => c.file)).toEqual([
+      "src/auth.ts",
+      "src/resources/users.ts",
+    ]);
+    expect(codeStats?.excludedFiles).toBe(5);
+
+    const freshness = await inspectSemanticIndexFreshness(
+      codeOnlyIndex,
+      allPaths,
+      async (file) => repoFiles[file],
+      parsedDefault,
+    );
+    expect(freshness.totalStale).toBe(0);
+
+    const withDocsIndex = await buildSemanticIndex(
+      allPaths,
+      async (file) => repoFiles[file],
+      fakeProvider(new Map()),
+      parsedOptIn,
+    );
+    expect(withDocsIndex.chunks.map((c) => c.file)).toEqual([
+      "src/auth.ts",
+      "src/resources/users.ts",
+      "docs/architecture.md",
+      "resources/skills/a/SKILL.md",
+      "registry/packs/nestjs/pack.yml",
+      "CHANGELOG.md",
+    ]);
   });
 });

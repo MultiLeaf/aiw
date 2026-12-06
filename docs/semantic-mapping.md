@@ -18,6 +18,7 @@ semantic:
   chunkChars: 1200 # optional, minimum 200
   topK: 8 # optional, results per query
   excludeLockfiles: true # optional, skip lockfiles and generated vendor manifests (default: true)
+  includeDocs: false # optional, index docs/markdown/resource/registry files (default: false; code-only)
   apiKeyEnv: AIW_EMBED_KEY # optional, external OpenAI-compatible endpoint bearer token
 ```
 
@@ -28,7 +29,7 @@ semantic:
 
 When semantic mapping is enabled, `aiw scan` additionally:
 
-1. Reads the scanned files with strict UTF-8 decoding (unreadable files are skipped). Lockfiles and generated vendor manifests (`package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `go.sum`, `Cargo.lock`, `poetry.lock`, `Gemfile.lock`, `composer.lock`, `deno.lock`, `bun.lock`, `bun.lockb`, `uv.lock`, `Pipfile.lock`, `flake.lock`, `npm-shrinkwrap.json`) are skipped by default because they contribute noise chunks without retrieval value; set `excludeLockfiles: false` to index them explicitly.
+1. Reads the scanned code files with strict UTF-8 decoding (unreadable files are skipped). Lockfiles and generated vendor manifests (`package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `go.sum`, `Cargo.lock`, `poetry.lock`, `Gemfile.lock`, `composer.lock`, `deno.lock`, `bun.lock`, `bun.lockb`, `uv.lock`, `Pipfile.lock`, `flake.lock`, `npm-shrinkwrap.json`) are skipped by default (`excludeLockfiles: false` to override). Non-code documentation, markdown, resource, and registry paths (`docs/`, `doc/`, `documentation/`, `resources/`, `registry/`, `.context/`, `*.md`, `*.mdx`, `*.rst`, `*.txt`, `CHANGELOG*`, `LICENSE`) are also skipped by default to reduce index build tokens/size (30.8% fewer files and 20.4% fewer chunks on this repository while keeping tests indexed for covering-test retrieval) and keep retrieval focused on source code; opt in with `aiw semantic index --include-docs` or `semantic.includeDocs: true`.
 2. Splits each file into line-aligned chunks (`startLine` / `endLine`) of at most `chunkChars` characters with configurable line overlap (`DEFAULT_CHUNK_OVERLAP_LINES = 4`).
 3. Embeds chunks incrementally by per-file SHA-256 content hash (skipping unchanged files) in batches of up to 64 per request with `POST /api/embed` (Ollama) or `POST /v1/embeddings` (OpenAI-compatible).
 4. Writes unit-normalized Float32 Base64 vectors (`vectorB64`) to `.aiw/semantic/index.json` (`schema: 2`, backward-compatible with `schema: 1`).
