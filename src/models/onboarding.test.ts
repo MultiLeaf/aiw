@@ -50,6 +50,8 @@ describe("telemetry consent", () => {
       });
       expect(enabled).toBe(false); // explicit default of No
       expect(questions.length).toBeGreaterThanOrEqual(2);
+      expect(questions[0]).toContain("advanced opt-in for large >300-500 file");
+      expect(questions[0]).toContain("zero-cost BM25");
       const consentQuestion = questions.at(-1);
       expect(consentQuestion).toContain("[y/N]");
       expect(consentQuestion).toContain("command name");

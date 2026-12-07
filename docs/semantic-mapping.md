@@ -1,6 +1,11 @@
 # Semantic Mapping
 
-AI Workflow can build a semantic index of the scanned project with a local embedding model such as `embeddinggemma-2` served by Ollama. Semantic mapping is opt-in and flag-gated: it activates only when a valid configuration exists, and every scan and flow query re-reads the flag. Configuration lives in the local user settings file `.aiw/settings.yml` under the `semantic` section; the legacy `.aiw/semantic.yml` file is still read when `settings.yml` does not exist.
+AI Workflow can build a semantic index of the scanned project with a local embedding model such as `embeddinggemma-2` served by Ollama. Semantic mapping is an **advanced opt-in**, flag-gated capability: it activates only when a valid configuration exists, and every scan and flow query re-reads the flag. Configuration lives in the local user settings file `.aiw/settings.yml` under the `semantic` section; the legacy `.aiw/semantic.yml` file is still read when `settings.yml` does not exist.
+
+## When to enable local embeddings
+
+- **Small & medium repositories (<300–500 source files)**: keep embeddings **disabled** (the default). Offline BM25 lexical search (`aiw semantic query <terms> --mode=lexical`) combined with your harness's native `rg`/`grep`/glob tools achieves high accuracy at **0 embedding tokens** and **0 index disk/latency overhead**.
+- **Large (>300–500 code files) or opaque legacy codebases**: enable local embeddings (`embeddinggemma-2:latest` via Ollama) to improve conceptual recall (`Hit@1 100%` vs `87.5%` lexical in our [v1.4.0 empirical benchmark](embedding-benchmark-v1.4.md)) and cut exploratory file reads when domain concepts do not match literal symbol names.
 
 The provider can be Ollama (default, `http://localhost:11434`) or any OpenAI-compatible embeddings endpoint: set `apiKeyEnv` to the name of the environment variable holding the bearer token, and requests go to `<baseUrl>/v1/embeddings` with `Authorization: Bearer <token>` instead of Ollama's `/api/embed`. The token is read from the environment at call time and never stored in settings.
 

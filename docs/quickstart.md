@@ -14,7 +14,7 @@ npx @multileaf/ai-workflow setup --target claude
 2. `scan` — detects languages, frameworks, package manager, scripts, linters, and tests.
 3. `recommend` — suggests evidence-backed capabilities and curated stack packs.
 4. `sync` — previews and applies drift-safe target files (never overwrites manual edits).
-5. Optional `mcp install`, `hooks install`, and `semantic index`.
+5. Optional `hooks install` (enabled by default), plus opt-in `mcp install` (CLI-first default: 0 standing tokens) and `semantic index` (advanced opt-in for large >300–500 file or opaque legacy repos; small/medium repos default to zero-cost BM25 + native search).
 6. `doctor` — verifies project health.
 
 Useful flags:
