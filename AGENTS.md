@@ -13,4 +13,4 @@ Before completing changes, run the project quality commands listed above. Follow
 
 ## Context recovery (managed by AI Workflow)
 
-After any context compaction, reset, resume, or handoff: run `aiw task status`, read the stage artifacts this workflow declares under `.aiw/generated/`, and do not rely on compacted chat as the source of project state.
+After any context compaction, reset, resume, or handoff: run `npx --yes --package=@multileaf/ai-workflow -- aiw task status`, read the stage artifacts this workflow declares under `.aiw/generated/`, and do not rely on compacted chat as the source of project state.

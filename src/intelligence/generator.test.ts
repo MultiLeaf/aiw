@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateProjectResources, type ResourceWriter } from "./generator.js";
+import { AIW_CLI_INVOCATION, generateProjectResources, type ResourceWriter } from "./generator.js";
 import type { ProjectProfile } from "./profile.js";
 
 const profile: ProjectProfile = {
@@ -67,12 +67,16 @@ describe("project resource generator", () => {
     );
     const rule = files.get("generated/rules/semantic-retrieval.md");
     expect(rule).toBeDefined();
-    expect(rule).toContain("aiw semantic query");
+    expect(rule).toContain(`${AIW_CLI_INVOCATION} semantic query "<terms>"`);
+    expect(rule).not.toContain("`aiw ");
     expect(rule).toContain("--refresh");
     expect(rule).toMatch(/grep|rg/);
     const rootContext = files.get("generated/context/root-context.md");
     expect(rootContext).toContain("## Semantic search (managed by AI Workflow)");
-    expect(rootContext).toContain('aiw semantic query "<terms>"');
+    expect(rootContext).toContain(`${AIW_CLI_INVOCATION} task status`);
+    expect(rootContext).toContain(`${AIW_CLI_INVOCATION} mcp install`);
+    expect(rootContext).toContain(`${AIW_CLI_INVOCATION} semantic query "<terms>"`);
+    expect(rootContext).not.toContain("`aiw ");
     expect(rootContext).toContain("--refresh");
   });
 

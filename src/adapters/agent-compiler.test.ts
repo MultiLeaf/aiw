@@ -109,6 +109,10 @@ describe("role-based agent compiler", () => {
         if (target === "claude" && parsed.metadata.access === "read-only") {
           expect(rendered).toContain("disallowedTools: Edit, Write, MultiEdit");
         }
+        if (target === "codex") {
+          expect(rendered).toContain("npx --yes --package=@multileaf/ai-workflow -- aiw gate");
+          expect(rendered).not.toContain("`aiw ");
+        }
       }
     }
   });

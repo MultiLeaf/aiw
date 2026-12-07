@@ -256,7 +256,11 @@ describe("semantic retrieval ergonomics", () => {
 
       const agentsMd = await readFile(join(cwd, "AGENTS.md"), "utf8");
       expect(agentsMd).toContain("## Semantic search (managed by AI Workflow)");
-      expect(agentsMd).toContain('aiw semantic query "<terms>"');
+      expect(agentsMd).toContain(
+        'npx --yes --package=@multileaf/ai-workflow -- aiw semantic query "<terms>"',
+      );
+      expect(agentsMd).toContain("npx --yes --package=@multileaf/ai-workflow -- aiw task status");
+      expect(agentsMd).not.toContain("`aiw ");
     } finally {
       await rm(cwd, { recursive: true, force: true });
     }
