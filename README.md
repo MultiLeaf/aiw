@@ -25,8 +25,9 @@ Once configured, you work **inside your AI harness** — not manually in the ter
 1. **Start from chat or a skill** in Claude Code, Codex, Cursor, Gemini CLI, Antigravity, or Copilot:
    - Have a ticket or GitHub issue? Use `/ticket` (or ask your agent to work on issue `#42`).
    - Exploring an idea or debugging? Use `/brainstorming`, `/bugfix-diagnosis`, or `/research`.
-2. **Your agent drives `aiw` under the hood** as a deterministic state & verification engine (per-branch ledgers in `.aiw/workflows/<branch>/`, mechanical `aiw gate` checks, risk scoring, TDD verification, traceability, and compact digests for context recovery).
-3. **You review and approve gates** in chat, in the local dashboard (`npx @multileaf/ai-workflow ui`), or via terminal (`aiw approve` / `aiw next`).
+2. **Scale ceremony to risk** (`aiw task start --auto`): use the fast **`light` lane** (or direct harness edits) for small, well-understood fixes; use the **`full` lane** with specifications, plans, and human gates for multi-file features, public contract changes, and high-risk work.
+3. **Your agent drives `aiw` under the hood** as a deterministic state & verification engine (per-branch ledgers in `.aiw/workflows/<branch>/`, mechanical `aiw gate` checks, risk scoring, TDD verification, traceability, and compact digests for context recovery).
+4. **You review and approve gates** in chat, in the local dashboard (`npx @multileaf/ai-workflow ui`), or via terminal (`aiw approve` / `aiw next`).
 
 > Need to inspect state or approve a gate manually? Run `npx @multileaf/ai-workflow next`, `npx @multileaf/ai-workflow ui`, or see the full [SDD Workflow Guide](docs/sdd-workflow.md) for the complete stage and CLI reference.
 

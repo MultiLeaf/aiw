@@ -306,6 +306,7 @@ async function configureCapability(
   options: {
     section: "semantic" | "decision";
     label: string;
+    hint?: string;
     shortLabel: string;
     onlyEmbedding: boolean;
     fallbackModel: string;
@@ -313,7 +314,10 @@ async function configureCapability(
     serialize: (setup: CapabilitySetup) => unknown;
   },
 ): Promise<string[]> {
-  const wants = await askYesNo(answer, `Configure ${options.label}? [y/N] `);
+  const promptText = options.hint
+    ? `Configure ${options.label} (${options.hint})? [y/N] `
+    : `Configure ${options.label}? [y/N] `;
+  const wants = await askYesNo(answer, promptText);
   if (!wants) return [];
   for (;;) {
     const setup = await gatherCapabilitySetup(answer, runtime, options);
@@ -349,6 +353,7 @@ export async function configureOptionalModels(
       ...(await configureCapability(fs, aiwPath, answer, runtime, {
         section: "semantic",
         label: "semantic embedding",
+        hint: "advanced opt-in for large >300-500 file or opaque legacy repos; small/medium repos default to zero-cost BM25 + native search",
         shortLabel: "embedding",
         onlyEmbedding: true,
         fallbackModel: DEFAULT_SEMANTIC_CONFIG.model,

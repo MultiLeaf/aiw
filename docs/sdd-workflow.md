@@ -18,6 +18,13 @@ The CLI reference below documents the exact commands your agent invokes (and tha
 
 ## Risk assessment & lane selection
 
+Match workflow ceremony to task risk so small changes stay fast and high-risk changes stay auditable:
+
+| Task profile                                                                                  | Recommended lane                                                 | Why                                                                                            |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Single-file fix, typo, localized refactor, or isolated unit test                              | **`light` lane** (`--lane=light`) or direct harness edit         | Avoids spec/plan overhead while still recording validation evidence (`aiw task evidence`).     |
+| Multi-file feature, public CLI/API/schema change, auth/security, or cross-module architecture | **`full` lane** (`aiw task start --auto` / `aiw workflow start`) | Enforces traceable requirements, design/plan review, adversarial code review, and human gates. |
+
 Classify current repository changes deterministically (read-only, content-based):
 
 ```bash

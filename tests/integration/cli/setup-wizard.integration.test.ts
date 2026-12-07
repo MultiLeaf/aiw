@@ -40,6 +40,7 @@ describe("guided one-step aiw setup", () => {
       stackPacks: string[];
       mcp: string;
       hooks: string;
+      semantic: string;
     };
     expect(parsed.target).toBe("claude");
     expect(parsed.dryRun).toBe(true);
@@ -48,6 +49,7 @@ describe("guided one-step aiw setup", () => {
     expect(parsed.stackPacks).toContain("multileaf/pack-prisma");
     expect(parsed.mcp).toContain("CLI-first default");
     expect(parsed.hooks).toContain("planned");
+    expect(parsed.semantic).toContain("BM25 + native search default");
   });
 
   it("completes full end-to-end setup in one command with --yes (CLI-first by default; --with-mcp opts into MCP)", async () => {

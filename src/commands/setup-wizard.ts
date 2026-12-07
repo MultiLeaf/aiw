@@ -154,7 +154,7 @@ function formatSetupReport(report: SetupReport): string {
   ];
   if (!report.dryRun && report.applied) {
     lines.push(
-      "Next: start a task with `aiw task start --ticket=TEAM-123` (or `--lane=light --lane-reason=...`) and follow `aiw next`.",
+      "Next: start a task with `aiw task start --auto --ticket=TEAM-123` (or `--lane=light --lane-reason=...` for small localized fixes) and follow `aiw next`.",
     );
   }
   return lines.join("\n");
@@ -255,7 +255,9 @@ async function handleSetup(ctx: CommandContext): Promise<CommandResult> {
             : hookTarget
               ? `planned (${hookTarget})`
               : "unsupported",
-        semantic: parsed.withSemantic ? "planned (--with-semantic)" : "skipped",
+        semantic: parsed.withSemantic
+          ? "planned (--with-semantic)"
+          : "skipped (BM25 + native search default; opt into embeddings for large >300-500 file repos via --with-semantic)",
       };
       return {
         exitCode: 0,
@@ -427,7 +429,8 @@ async function handleSetup(ctx: CommandContext): Promise<CommandResult> {
       await offerTelemetryConsent(fs, aiw, ask);
     }
 
-    let semanticStatus = "skipped";
+    let semanticStatus =
+      "skipped (BM25 + native search default; opt into embeddings for large >300-500 file repos via --with-semantic)";
     const semanticConfigured = Boolean(loadSemanticConfig(fs, aiw)?.enabled);
     if (parsed.withSemantic || semanticConfigured) {
       const idxRes = await runSubcommand(["semantic", "index"]);

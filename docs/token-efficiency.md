@@ -55,6 +55,8 @@ npm run bench:models
 ```
 
 - **Embedding benchmark** (`src/models/model-benchmark.ts`) compares `full-read`, `lexical-bm25` (0 embedding tokens), and `hybrid-rrf` on Recall@K, Hit@1, MRR, index/query tokens, agent context token reduction, latency, and incremental hash-based re-index reuse.
+- **When local embeddings pay off**: our 37-run [v1.4.0 empirical benchmark](embedding-benchmark-v1.4.md) showed that for small and medium repositories (<300–500 source files), zero-cost BM25 (`--mode=lexical`) plus native harness search (`rg`/glob) already keeps token overhead low without paying index build latency or disk space. Reserve local embeddings as an advanced opt-in for large (>300–500 source files) or opaque legacy codebases where conceptual recall reduces multi-file exploration.
+- **Proportional workflow lanes**: keep standing and workflow overhead proportional to task risk — use `aiw task start --auto` (selecting `light` lane for small, well-understood changes and `full` lane for multi-file features, contract changes, or security/migration work).
 - **Decision benchmark** evaluates `evidence-triage`, `findings-triage`, and `lane-scope-watch` ground-truth cases, measuring accuracy, real prompt/completion tokens, p95 latency, and net frontier coding-agent tokens saved.
 - **Decision prompt budgets**: `buildEvidenceTriageRequest` bounds oversized states to 12,000 chars (preserving head + tail verification summaries), and recommendation/rerank builders keep shared profile/query context once in `state` rather than duplicating it per candidate.
 
