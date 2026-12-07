@@ -1,4 +1,4 @@
-import { readdir, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseRuleDocument, renderRuleForTarget } from "./adapter.js";
@@ -123,5 +123,40 @@ describe("file-scoped rule frontmatter and consolidated rule packs", () => {
     expect(recommendedRuleIds).not.toContain("quality-gates");
     expect(recommendedRuleIds).not.toContain("dependency-policy");
     expect(recommendedRuleIds).not.toContain("security-policy");
+  });
+
+  it("scopes documentation-policy strictly to doc paths and keeps generated rules file-scoped", async () => {
+    const docPolicyRaw = await readFile(resolve("resources/rules/documentation-policy.md"), "utf8");
+    const docPolicy = parseRuleDocument(docPolicyRaw);
+    expect(docPolicy.metadata.alwaysApply).toBe(false);
+    expect(docPolicy.metadata.globs).toEqual(["docs/**", "README.md", "CHANGELOG.md"]);
+    expect(docPolicy.metadata.globs).not.toContain("**/*.md");
+
+    const securityLegacyRaw = await readFile(resolve("resources/rules/security-policy.md"), "utf8");
+    const securityLegacy = parseRuleDocument(securityLegacyRaw);
+    expect(securityLegacy.metadata.alwaysApply).toBe(false);
+    expect(securityLegacy.metadata.globs?.length).toBeGreaterThan(0);
+
+    for (const generatedId of ["project-quality", "semantic-retrieval"] as const) {
+      const renderedCursor = renderRuleForTarget(
+        "cursor",
+        generatedId,
+        "# Rule\n\n- Keep clean.\n",
+      );
+      expect(renderedCursor).toContain("alwaysApply: false");
+      expect(renderedCursor).toContain("globs:");
+      const renderedClaude = renderRuleForTarget(
+        "claude",
+        generatedId,
+        "# Rule\n\n- Keep clean.\n",
+      );
+      expect(renderedClaude).toContain("paths:");
+      const renderedAgy = renderRuleForTarget(
+        "antigravity",
+        generatedId,
+        "# Rule\n\n- Keep clean.\n",
+      );
+      expect(renderedAgy).toContain("trigger: glob");
+    }
   });
 });

@@ -21,7 +21,8 @@ export interface ParsedRuleDocument {
 export const DEFAULT_RULE_METADATA: Readonly<Record<string, RuleMetadata>> = {
   "project-quality": {
     description: "Project-specific language, lint, and format quality gates.",
-    alwaysApply: true,
+    globs: ["src/**", "lib/**", "app/**", "packages/**", "tests/**", "test/**", "scripts/**"],
+    alwaysApply: false,
   },
   "tdd-project-policy": {
     description: "Project-specific test-first development policy and test commands.",
@@ -39,7 +40,8 @@ export const DEFAULT_RULE_METADATA: Readonly<Record<string, RuleMetadata>> = {
   },
   "semantic-retrieval": {
     description: "Prefer hybrid semantic search and MCP tools over raw grep when exploring code.",
-    alwaysApply: true,
+    globs: ["src/**", "lib/**", "app/**", "packages/**", "tests/**", "test/**"],
+    alwaysApply: false,
   },
 };
 

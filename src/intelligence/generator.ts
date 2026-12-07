@@ -56,15 +56,20 @@ export function generateProjectResources(
         `# Semantic Retrieval First\n\n- Prefer the \`aiw_semantic_query\` MCP tool (when the \`ai-workflow\` MCP server is connected) or \`${AIW_CLI_INVOCATION} semantic query "<terms>"\` (hybrid BM25 + vector search) over raw grep/rg when exploring unfamiliar context or locating relevant code.\n- Pass \`--refresh\` (or \`refresh: true\`) after code edits to update changed files incrementally before querying, or \`--rerank\` when a decision model is enabled.\n- Still use grep/rg (or git grep) for exact-string matches such as identifiers, error messages, and literal paths.\n- Semantic results are retrieval aids, never confirmed facts; verify against file contents before relying on them.\n`,
       );
     const semanticContextSection = semanticRetrieval
-      ? `\n## Semantic search (managed by AI Workflow)\n\nPrefer the \`aiw_semantic_query\` MCP tool (when connected; configure with \`${AIW_CLI_INVOCATION} mcp install\`) or \`${AIW_CLI_INVOCATION} semantic query "<terms>"\` (hybrid BM25 + vector search; pass \`--refresh\` after edits to update changed files incrementally) over raw \`grep\`/\`rg\` when exploring unfamiliar or conceptual code. Still use \`grep\`/\`rg\` (or \`git grep\`) for exact identifiers, error messages, and literal paths. Semantic results are retrieval aids, never confirmed facts; verify against file contents.\n`
+      ? `\n## Semantic search (managed by AI Workflow)\n\nFor unfamiliar/conceptual code, prefer \`aiw_semantic_query\` (MCP; \`${AIW_CLI_INVOCATION} mcp install\`) or \`${AIW_CLI_INVOCATION} semantic query "<terms>"\` (pass \`--refresh\` after edits); use \`grep\`/\`rg\` for exact symbols/paths. Verify matches against files.\n`
       : "";
+    const stackSummary = [
+      profile.runtime.languages.join(", ") || "none detected",
+      ...(profile.frameworks.length > 0 ? [`frameworks: ${profile.frameworks.join(", ")}`] : []),
+      `pkg: ${profile.packageManager}`,
+    ].join(" | ");
     write(
       resolveGeneratedPath("context/project-profile.md"),
       `# Confirmed Project Profile\n\n- Languages: ${profile.runtime.languages.join(", ") || "none detected"}\n- Frameworks: ${profile.frameworks.join(", ") || "none detected"}\n- Package manager: ${profile.packageManager}\n- All generated content is in English.\n`,
     );
     write(
       resolveGeneratedPath("context/root-context.md"),
-      `# AI Workflow Project Context\n\nThis repository is managed by AI Workflow (\`.aiw/\` holds the neutral project state).\n\n- Languages: ${profile.runtime.languages.join(", ") || "none detected"}\n- Frameworks: ${profile.frameworks.join(", ") || "none detected"}\n- Package manager: ${profile.packageManager}${linterCommand ? `\n- Lint: \`${linterCommand}\`` : ""}${formatterCommand ? `\n- Format: \`${formatterCommand}\`` : ""}${uniqueTestCommands.map(({ scope, command }) => `\n- Tests (${scope}): \`${command}\``).join("")}\n\nBefore completing changes, run the project quality commands listed above. Follow installed AI Workflow skills, rules, and agents; the confirmed profile lives in \`.aiw/profile.yml\` and workflow evidence in \`.aiw/checkpoints/\`.\n\n## Context recovery (managed by AI Workflow)\n\nAfter any context compaction, reset, resume, or handoff: run \`${AIW_CLI_INVOCATION} task status\`, read the stage artifacts this workflow declares under \`.aiw/generated/\`, and do not rely on compacted chat as the source of project state.\n${semanticContextSection}`,
+      `# AI Workflow Project Context\n\nManaged by AI Workflow (\`.aiw/profile.yml\`, \`.aiw/checkpoints/\`).\n\n- Stack: ${stackSummary}${linterCommand ? `\n- Lint: \`${linterCommand}\`` : ""}${formatterCommand ? `\n- Format: \`${formatterCommand}\`` : ""}${uniqueTestCommands.map(({ scope, command }) => `\n- Tests (${scope}): \`${command}\``).join("")}\n\nRun the quality commands above before completing changes. Keep edits proportional: for localized code-only tasks, touch only relevant source and test files (avoid unprompted doc/changelog churn).\n\n## Context recovery (managed by AI Workflow)\n\nAfter compaction/reset/handoff, run \`${AIW_CLI_INVOCATION} task status\` and read active stage artifacts under \`.aiw/generated/\`; do not rely on compacted chat.\n${semanticContextSection}`,
     );
     write(
       resolveGeneratedPath("hooks/quality-check.md"),
