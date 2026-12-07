@@ -4,6 +4,33 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-07
+
+Benchmark-driven efficiency and low-overhead defaults derived from the 37-run empirical benchmark on `v1.4.0` (`docs/embedding-benchmark-v1.4.md`).
+
+### Added
+
+- **Empirical benchmark report (`#85`)**:
+  - Published `docs/embedding-benchmark-v1.4.md` summarizing 37 real coding-agent runs across 3 models (GLM 5.4, Claude Sonnet 5.5, GPT 6 Luna) and 3 conditions (Baseline, AIW BM25, AIW + `embeddinggemma-2:latest`) plus live Ollama retrieval micro-benchmarks.
+- **Code-only default semantic indexing with `--include-docs` opt-in (`V141-001`, `#86`)**:
+  - Added `semantic.includeDocs` (default: `false`), `aiw semantic index --include-docs`, and `isNonCodeDocFile` / `isDocPathFilter` / `shouldExcludeSemanticFile` helpers in `src/models/semantic-config.ts`.
+  - Excluded non-code documentation, markdown, resource, and registry paths (`docs/`, `doc/`, `documentation/`, `resources/`, `registry/`, `.context/`, `*.md`, `*.mdx`, `*.rst`, `*.txt`, `CHANGELOG*`, `LICENSE`) by default across `buildSemanticIndex`, `inspectSemanticIndexFreshness`, and default offline BM25 chunking (`buildLexicalChunksFromFiles`), reducing indexed files by 30.8% and chunks by 20.4% on this repository while preserving tests and explicit doc `--path` filters.
+  - Surfaced active indexing scope (`code-only` vs `code+docs`) in `aiw semantic index` and `aiw semantic status`.
+
+### Changed
+
+- **Tighter rule `globs` and slimmer standing root context (`V141-003`, `#88`)**:
+  - Scoped `resources/rules/documentation-policy.md` strictly to `["docs/**", "README.md", "CHANGELOG.md"]` (removing `"**/*.md"`, which previously fired on `AGENTS.md`, `SKILL.md`, and generated spec files) and explicitly warned against unprompted doc/changelog churn on localized code-only tasks.
+  - Scoped `resources/rules/security-policy.md` and dynamically generated `project-quality` / `semantic-retrieval` rules (`src/adapters/rule-frontmatter.ts`) by code/test/manifest `globs` (`alwaysApply: false`).
+  - Slimmed generated `context/root-context.md` (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) by ~26–30% while adding task-proportionality guidance.
+- **Honest opt-in positioning for local embeddings & lane proportionality (`V141-004`, `#89`)**:
+  - Updated `aiw install` onboarding (`src/models/model-onboarding.ts`), `aiw setup` output/dry-run (`src/commands/setup-wizard.ts`), `README.md`, `docs/semantic-mapping.md`, `docs/token-efficiency.md`, `docs/sdd-workflow.md`, and `docs/quickstart.md` to position local embeddings explicitly as an advanced opt-in for large (>300–500 source files) or opaque legacy repos, defaulting small/medium repos to zero-cost BM25 + native search and guiding `light` vs `full` lane proportionality.
+
+### Fixed
+
+- **Eliminated bare `aiw` CLI assumptions in generated root context & rules (`V141-002`, `#87`)**:
+  - Exported `AIW_CLI_INVOCATION` (`npx --yes --package=@multileaf/ai-workflow -- aiw`) in `src/intelligence/generator.ts` and replaced bare `aiw` commands across generated `AGENTS.md` / `CLAUDE.md` / `GEMINI.md`, `rules/semantic-retrieval.md`, and Codex compiled role contracts (`src/adapters/agent-compiler.ts`) to prevent `exit=127` command-not-found recovery turns.
+
 ## [1.4.0] - 2026-12-04
 
 Modular domain architecture, lean harness-first documentation, rich telemetry & token analytics in `aiw ui`, reproducible embedding & decision model benchmarks, CLI-first MCP defaults, and role-based agents compiled per harness adapter.
