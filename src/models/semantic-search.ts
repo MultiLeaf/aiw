@@ -1,8 +1,9 @@
 import {
   chunkTextWithLines,
   cosineSimilarity,
-  isExcludedIndexFile,
+  isDocPathFilter,
   normalizeVectorFloat32,
+  shouldExcludeSemanticFile,
   type EmbeddingProvider,
   type SemanticConfig,
   type SemanticIndex,
@@ -293,14 +294,18 @@ export async function queryHybridSemanticIndex(
 export async function buildLexicalChunksFromFiles(
   files: string[],
   readContent: (file: string) => Promise<string | undefined>,
-  config: Pick<SemanticConfig, "chunkChars" | "excludeLockfiles">,
+  config: Pick<SemanticConfig, "chunkChars" | "excludeLockfiles" | "includeDocs">,
   filters: SearchFilterOptions = {},
 ): Promise<Pick<SemanticIndexChunk, "file" | "text" | "startLine" | "endLine">[]> {
   const candidateFiles =
     filters.pathFilter || filters.excludeTests ? filterFilesBySearchPath(files, filters) : files;
+  const effectiveConfig =
+    filters.pathFilter && isDocPathFilter(filters.pathFilter)
+      ? { ...config, includeDocs: true }
+      : config;
   const result: Pick<SemanticIndexChunk, "file" | "text" | "startLine" | "endLine">[] = [];
   for (const file of candidateFiles) {
-    if (config.excludeLockfiles && isExcludedIndexFile(file)) continue;
+    if (shouldExcludeSemanticFile(file, effectiveConfig)) continue;
     const content = await readContent(file);
     if (content === undefined) continue;
     for (const chunk of chunkTextWithLines(content, config.chunkChars)) {

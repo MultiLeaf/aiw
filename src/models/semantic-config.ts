@@ -11,6 +11,7 @@ export type SemanticConfig = {
   chunkChars: number;
   topK: number;
   excludeLockfiles: boolean;
+  includeDocs?: boolean;
   apiKeyEnv?: string;
   timeoutMs?: number;
 };
@@ -39,6 +40,7 @@ export type SemanticIndexBuildStats = {
   embeddedChars: number;
   reusedFiles: number;
   embeddedFiles: number;
+  excludedFiles?: number;
 };
 export type BuildSemanticIndexOptions = {
   existingIndex?: SemanticIndex;
@@ -81,6 +83,7 @@ export const DEFAULT_SEMANTIC_CONFIG: SemanticConfig = {
   chunkChars: 1200,
   topK: 8,
   excludeLockfiles: true,
+  includeDocs: false,
 };
 
 export const SEMANTIC_LOCKFILE_NAMES = new Set([
@@ -101,8 +104,62 @@ export const SEMANTIC_LOCKFILE_NAMES = new Set([
   "yarn.lock",
 ]);
 
+/** Top-level non-code documentation, prompt resource, and registry directories excluded by default. */
+export const SEMANTIC_DOC_DIRECTORIES = new Set([
+  "docs",
+  "doc",
+  "documentation",
+  "resources",
+  "registry",
+  ".context",
+]);
+
+/** Prose/documentation file extensions excluded by default unless `includeDocs` is enabled. */
+export const SEMANTIC_DOC_EXTENSIONS = new Set([".md", ".mdx", ".rst", ".txt"]);
+
+/** Extensionless documentation/legal filenames excluded by default unless `includeDocs` is enabled. */
+export const SEMANTIC_DOC_FILENAMES = new Set([
+  "authors",
+  "changelog",
+  "contributors",
+  "copying",
+  "history",
+  "license",
+  "notice",
+]);
+
 export function isExcludedIndexFile(file: string): boolean {
   return SEMANTIC_LOCKFILE_NAMES.has(file.split("/").pop()?.toLowerCase() ?? "");
+}
+
+export function isNonCodeDocFile(file: string): boolean {
+  const normalized = file.replaceAll("\\", "/").replace(/^\.\//, "");
+  const segments = normalized.split("/");
+  const topDir = segments.length > 1 ? segments[0].toLowerCase() : "";
+  if (topDir && SEMANTIC_DOC_DIRECTORIES.has(topDir)) return true;
+  const basename = (segments[segments.length - 1] ?? "").toLowerCase();
+  if (SEMANTIC_DOC_FILENAMES.has(basename)) return true;
+  const dot = basename.lastIndexOf(".");
+  if (dot > 0 && SEMANTIC_DOC_EXTENSIONS.has(basename.slice(dot))) return true;
+  return false;
+}
+
+/** Returns true when a `--path` filter explicitly targets a doc directory or doc file pattern. */
+export function isDocPathFilter(pattern: string): boolean {
+  const normalized = pattern.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "");
+  if (!normalized) return false;
+  const firstSegment = normalized.split("/")[0]?.toLowerCase() ?? "";
+  if (SEMANTIC_DOC_DIRECTORIES.has(firstSegment)) return true;
+  return isNonCodeDocFile(normalized);
+}
+
+export function shouldExcludeSemanticFile(
+  file: string,
+  config: Pick<SemanticConfig, "excludeLockfiles" | "includeDocs">,
+): boolean {
+  if (config.excludeLockfiles && isExcludedIndexFile(file)) return true;
+  if (!config.includeDocs && isNonCodeDocFile(file)) return true;
+  return false;
 }
 
 export function parseSemanticMapping(raw: unknown): SemanticConfig {
@@ -114,13 +171,18 @@ export function parseSemanticMapping(raw: unknown): SemanticConfig {
   const chunkChars = raw2.chunkChars;
   const topK = raw2.topK;
   const rawExclude = raw2.excludeLockfiles;
+  const rawIncludeDocs = raw2.includeDocs;
   const apiKeyEnv = raw2.apiKeyEnv;
   const timeoutMs = raw2.timeoutMs;
   if (typeof enabled !== "boolean") throw new Error("semantic.enabled must be a boolean");
-  const excludeLockfiles = rawExclude === undefined ? true : (rawExclude as boolean);
-  if (!enabled) return { ...DEFAULT_SEMANTIC_CONFIG, enabled: false, excludeLockfiles };
   if (rawExclude !== undefined && typeof rawExclude !== "boolean")
     throw new Error("semantic.excludeLockfiles must be a boolean");
+  if (rawIncludeDocs !== undefined && typeof rawIncludeDocs !== "boolean")
+    throw new Error("semantic.includeDocs must be a boolean");
+  const excludeLockfiles = rawExclude === undefined ? true : rawExclude;
+  const includeDocs = rawIncludeDocs === undefined ? false : rawIncludeDocs;
+  if (!enabled)
+    return { ...DEFAULT_SEMANTIC_CONFIG, enabled: false, excludeLockfiles, includeDocs };
   if (
     apiKeyEnv !== undefined &&
     (typeof apiKeyEnv !== "string" || !/^[A-Z_][A-Z0-9_]*$/.test(apiKeyEnv))
@@ -149,13 +211,14 @@ export function parseSemanticMapping(raw: unknown): SemanticConfig {
     chunkChars: parsedChunk,
     topK: parsedTopK,
     excludeLockfiles,
+    includeDocs,
     ...(apiKeyEnv ? { apiKeyEnv } : {}),
     ...(timeoutMs !== undefined ? { timeoutMs } : {}),
   };
 }
 
 export function serializeSemanticConfig(config: SemanticConfig): string {
-  return `semantic:\n  enabled: ${config.enabled}\n  model: ${config.model}\n  baseUrl: ${config.baseUrl}\n  chunkChars: ${config.chunkChars}\n  topK: ${config.topK}\n  excludeLockfiles: ${config.excludeLockfiles}${config.apiKeyEnv ? `\n  apiKeyEnv: ${config.apiKeyEnv}` : ""}${config.timeoutMs !== undefined ? `\n  timeoutMs: ${config.timeoutMs}` : ""}\n`;
+  return `semantic:\n  enabled: ${config.enabled}\n  model: ${config.model}\n  baseUrl: ${config.baseUrl}\n  chunkChars: ${config.chunkChars}\n  topK: ${config.topK}\n  excludeLockfiles: ${config.excludeLockfiles}${config.includeDocs ? "\n  includeDocs: true" : ""}${config.apiKeyEnv ? `\n  apiKeyEnv: ${config.apiKeyEnv}` : ""}${config.timeoutMs !== undefined ? `\n  timeoutMs: ${config.timeoutMs}` : ""}\n`;
 }
 
 export function loadSemanticConfig(fs: FileSystem, aiwPath: string): SemanticConfig | undefined {

@@ -30,7 +30,7 @@ export { executeSemanticQuery, type SemanticQueryExecutionResult } from "./seman
 export async function handleSemantic(ctx: CommandContext): Promise<CommandResult> {
   const { args, root, aiw, fs, services } = ctx;
   const usage =
-    "Usage: aiw semantic index [--full] | aiw semantic query <query> [--text=<query>] [--mode=hybrid|vector|lexical] [--top-k=N] [--path=prefix|glob] [--exclude-tests] [--rerank] [--refresh] [--json] | aiw semantic bench [--live] [--top-k=N] [--json] | aiw semantic judge-context --paths=a.ts,b.ts [--budget=N] | aiw semantic status";
+    "Usage: aiw semantic index [--full] [--include-docs] | aiw semantic query <query> [--text=<query>] [--mode=hybrid|vector|lexical] [--top-k=N] [--path=prefix|glob] [--exclude-tests] [--rerank] [--refresh] [--json] | aiw semantic bench [--live] [--top-k=N] [--json] | aiw semantic judge-context --paths=a.ts,b.ts [--budget=N] | aiw semantic status";
   const action = args[1];
   const semanticConfig = loadSemanticConfig(fs, aiw);
   if (action === "bench") {
@@ -81,19 +81,27 @@ export async function handleSemantic(ctx: CommandContext): Promise<CommandResult
         error:
           "Semantic mapping is disabled. Set semantic.enabled=true in .aiw/settings.yml to build an index.",
       };
-    const full = args.slice(2).includes("--full");
-    const provider = services.embeddingProvider ?? createOllamaEmbeddingProvider(semanticConfig);
+    const indexArgs = args.slice(2);
+    const allowedIndexFlags = new Set(["--full", "--include-docs"]);
+    if (indexArgs.some((arg) => !allowedIndexFlags.has(arg))) {
+      return { exitCode: 1, error: usage };
+    }
+    const full = indexArgs.includes("--full");
+    const includeDocs = indexArgs.includes("--include-docs");
+    const effectiveConfig = includeDocs ? { ...semanticConfig, includeDocs: true } : semanticConfig;
+    const provider = services.embeddingProvider ?? createOllamaEmbeddingProvider(effectiveConfig);
     if (!(await provider.available()))
       return {
         exitCode: 1,
-        error: `Semantic model ${semanticConfig.model} is not available at ${semanticConfig.baseUrl}.`,
+        error: `Semantic model ${effectiveConfig.model} is not available at ${effectiveConfig.baseUrl}.`,
       };
-    const { index, stats } = await buildAndSaveSemanticIndex(ctx, semanticConfig, provider, full);
+    const { index, stats } = await buildAndSaveSemanticIndex(ctx, effectiveConfig, provider, full);
     const reused = stats?.reusedChunks ?? 0;
     const embedded = stats?.embeddedChunks ?? index.chunks.length;
+    const scope = effectiveConfig.includeDocs ? "code+docs" : "code-only";
     return {
       exitCode: 0,
-      output: `Semantic index updated (${semanticConfig.model}): ${index.chunks.length} total chunks (${reused} reused, ${embedded} embedded).`,
+      output: `Semantic index updated (${effectiveConfig.model}, ${scope}): ${index.chunks.length} total chunks (${reused} reused, ${embedded} embedded).`,
     };
   }
   if (action === "status") {
@@ -134,9 +142,10 @@ export async function handleSemantic(ctx: CommandContext): Promise<CommandResult
       }
       built = lines.join("\n");
     }
+    const scope = config.includeDocs ? "code+docs" : "code-only (default)";
     return {
       exitCode: 0,
-      output: `Semantic mapping ${config.enabled ? "enabled" : "disabled"}: model ${config.model} at ${config.baseUrl}\n${built}`,
+      output: `Semantic mapping ${config.enabled ? "enabled" : "disabled"}: model ${config.model} at ${config.baseUrl} (scope: ${scope})\n${built}`,
     };
   }
   if (action === "judge-context") {
