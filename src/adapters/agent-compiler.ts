@@ -171,7 +171,7 @@ function renderContractBlock(
     target === "antigravity"
       ? "Invoke as an isolated subagent role via `invoke_subagent` with task-scoped context."
       : target === "codex"
-        ? "Delegate this role with bounded task scope and verify outputs via `aiw gate`."
+        ? "Delegate this role with bounded task scope and verify outputs via `npx --yes --package=@multileaf/ai-workflow -- aiw gate`."
         : target === "cursor"
           ? "Reference this role card in Cursor chat/composer when executing its assigned SDD stages."
           : "Use this role contract when delegating SDD stage work.";
