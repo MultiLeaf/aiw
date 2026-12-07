@@ -1,16 +1,14 @@
 # AI Workflow Project Context
 
-This repository is managed by AI Workflow (`.aiw/` holds the neutral project state).
+Managed by AI Workflow (`.aiw/profile.yml`, `.aiw/checkpoints/`).
 
-- Languages: javascript, typescript
-- Frameworks: none detected
-- Package manager: npm
+- Stack: javascript, typescript | pkg: npm
 - Lint: `eslint .`
 - Format: `prettier --write "src/**/*.{ts,js}" "docs/**/*.md" "*.{json,js}"`
 - Tests (project): `vitest run`
 
-Before completing changes, run the project quality commands listed above. Follow installed AI Workflow skills, rules, and agents; the confirmed profile lives in `.aiw/profile.yml` and workflow evidence in `.aiw/checkpoints/`.
+Run the quality commands above before completing changes. Keep edits proportional: for localized code-only tasks, touch only relevant source and test files (avoid unprompted doc/changelog churn).
 
 ## Context recovery (managed by AI Workflow)
 
-After any context compaction, reset, resume, or handoff: run `npx --yes --package=@multileaf/ai-workflow -- aiw task status`, read the stage artifacts this workflow declares under `.aiw/generated/`, and do not rely on compacted chat as the source of project state.
+After compaction/reset/handoff, run `npx --yes --package=@multileaf/ai-workflow -- aiw task status` and read active stage artifacts under `.aiw/generated/`; do not rely on compacted chat.

@@ -78,6 +78,8 @@ describe("project resource generator", () => {
     expect(rootContext).toContain(`${AIW_CLI_INVOCATION} semantic query "<terms>"`);
     expect(rootContext).not.toContain("`aiw ");
     expect(rootContext).toContain("--refresh");
+    expect(rootContext).toContain("avoid unprompted doc/changelog churn");
+    expect((rootContext ?? "").length).toBeLessThan(1050);
   });
 
   it("omits the semantic-retrieval rule and root-context section when semantic mapping is disabled", () => {
@@ -86,9 +88,9 @@ describe("project resource generator", () => {
       filesDefault.set(path, content),
     );
     expect(filesDefault.has("generated/rules/semantic-retrieval.md")).toBe(false);
-    expect(filesDefault.get("generated/context/root-context.md")).not.toContain(
-      "## Semantic search",
-    );
+    const defaultRoot = filesDefault.get("generated/context/root-context.md") ?? "";
+    expect(defaultRoot).not.toContain("## Semantic search");
+    expect(defaultRoot.length).toBeLessThan(680);
     const filesDisabled = new Map<string, string>();
     generateProjectResources(
       profile,
