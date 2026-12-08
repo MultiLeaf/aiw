@@ -8,10 +8,14 @@ import {
   parseWorkflowSession,
   processStages,
   stageDefinition,
+  type AcknowledgedScope,
   type ApprovalLedger,
   type EffectiveWorkflowLane,
+  type PendingScopeEscalation,
   type WorkflowSession,
 } from "./human-approval.js";
+import { evaluateDeterministicScope, loadAdaptiveScopeConfig } from "./adaptive-scope.js";
+import { collectWorkingTreeChanges, hasCoveringTest } from "./risk-assess.js";
 import type { FileSystem, HumanApprovalStage } from "../core/types.js";
 import { getStageRoleAssignment, resolveStageRoles } from "./stage-roles.js";
 
@@ -264,6 +268,8 @@ export type WorkflowSummaryModel = {
   historicalCheckpoints: number;
   stages: WorkflowStageOverview[];
   nextAction: string;
+  pendingEscalation?: PendingScopeEscalation;
+  acknowledgedScope?: AcknowledgedScope;
 };
 
 export function buildWorkflowSummary(
@@ -316,6 +322,8 @@ export function buildWorkflowSummary(
     historicalCheckpoints: prunePreview.prunedGroups.length,
     stages: overview,
     nextAction,
+    ...(ledger.pendingEscalation ? { pendingEscalation: ledger.pendingEscalation } : {}),
+    ...(ledger.acknowledgedScope ? { acknowledgedScope: ledger.acknowledgedScope } : {}),
   };
 }
 
@@ -328,6 +336,12 @@ export function formatWorkflowSummary(model: WorkflowSummaryModel): string {
     lines.push(`Ticket: ${model.ticket ?? "none"}${model.title ? ` — ${model.title}` : ""}`);
   }
   lines.push(`Progress: ${model.resolvedStages}/${model.totalStages} stages resolved`);
+  if (model.pendingEscalation) {
+    const esc = model.pendingEscalation;
+    lines.push(
+      `Pending scope escalation (${esc.zone}, ${esc.evaluator}): ${esc.reasons.join("; ")} — proposed stages: ${esc.suggestedStages.join(", ") || "plan review"}`,
+    );
+  }
   lines.push("Stages:");
   for (const item of model.stages) {
     const extras: string[] = [];
@@ -347,6 +361,7 @@ export function formatWorkflowSummary(model: WorkflowSummaryModel): string {
 export type NextStepState =
   | "not-installed"
   | "no-active-workflow"
+  | "scope-escalation-pending"
   | "light-evidence-needed"
   | "ready-to-complete"
   | "stage-escalated"
@@ -435,6 +450,43 @@ export function resolveNextStep(fs: FileSystem, root: string, aiw: string): Next
   const ledger = parseApprovalLedger(fs.read(ledgerPath));
   const lane = effectiveLane(session);
   const processName = ledger.process ?? "feature";
+  if (ledger.pendingEscalation) {
+    const esc = ledger.pendingEscalation;
+    return {
+      state: "scope-escalation-pending",
+      workflowId: session.workflowId,
+      process: processName,
+      lane,
+      command: 'aiw scope accept  # or: aiw scope keep --reason="<why current plan suffices>"',
+      reason: `Scope escalation proposed (${esc.phase}, zone=${esc.zone}, risk=${esc.riskTier}): ${esc.reasons.join("; ")}. Proposed stages: ${esc.suggestedStages.join(", ") || "plan review"}.`,
+    };
+  }
+  if (lane === "adaptive") {
+    const liveChanges = collectWorkingTreeChanges(root) ?? [];
+    if (liveChanges.length > 0) {
+      const scopeEval = evaluateDeterministicScope(
+        {
+          phase: "post-edit",
+          title: session.title,
+          files: liveChanges,
+          hasCoveringTest: hasCoveringTest(root, fs),
+          currentActiveStages: processStages(ledger),
+          acknowledgedScope: ledger.acknowledgedScope,
+        },
+        loadAdaptiveScopeConfig(fs, aiw),
+      );
+      if (scopeEval.zone === "red" && scopeEval.suggestedStages.length > 0) {
+        return {
+          state: "scope-escalation-pending",
+          workflowId: session.workflowId,
+          process: processName,
+          lane,
+          command: "aiw scope check --phase=post-edit",
+          reason: `Live diff exceeded adaptive thresholds (${scopeEval.reasons.join("; ")}). Run \`aiw scope check\` to review and accept or keep the current plan.`,
+        };
+      }
+    }
+  }
   if (lane === "light") {
     const evidencePath = join(aiw, `checkpoints/task-light-${session.workflowId}.yml`);
     const hasEvidence =

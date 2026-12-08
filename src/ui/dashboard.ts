@@ -205,6 +205,48 @@ export async function startDashboard(
       return;
     }
 
+    if (request.method === "POST" && pathname === "/workflow/scope-accept") {
+      await runPostAction(response, async () => {
+        assertSameOriginPost(request, expectedOrigin, "Scope accept");
+        const params = parseStrictForm(
+          await requestBody(request),
+          ["csrf"],
+          ["csrf"],
+          "Scope accept",
+        );
+        verifyCsrfToken(csrfToken, params.csrf);
+        const result = await execute(["scope", "accept"]);
+        return {
+          ok: result.exitCode === 0,
+          notice: result.output ?? result.error ?? "Scope escalation accepted.",
+        };
+      });
+      return;
+    }
+
+    if (request.method === "POST" && pathname === "/workflow/scope-keep") {
+      await runPostAction(response, async () => {
+        assertSameOriginPost(request, expectedOrigin, "Scope keep");
+        const params = parseStrictForm(
+          await requestBody(request),
+          ["csrf", "reason"],
+          ["csrf", "reason"],
+          "Scope keep",
+        );
+        verifyCsrfToken(csrfToken, params.csrf);
+        const reason = params.reason.trim();
+        if (!reason || reason.length > 500 || /[\r\n]/.test(reason)) {
+          throw new HttpRouteError(400, "Keep reason must be a single line up to 500 characters.");
+        }
+        const result = await execute(["scope", "keep", `--reason=${reason}`]);
+        return {
+          ok: result.exitCode === 0,
+          notice: result.output ?? result.error ?? "Current scope plan kept.",
+        };
+      });
+      return;
+    }
+
     if (request.method === "POST" && pathname === "/workflow/gate") {
       await runPostAction(response, async () => {
         assertSameOriginPost(request, expectedOrigin, "Workflow gate");

@@ -53,7 +53,7 @@ export function parseBatchSkipStages(rawSkip: string | undefined): {
 export function handleTask({ args, root, aiw, fs, services }: CommandContext): CommandResult {
   if (!fs.exists(join(aiw, "manifest.yml"))) return installationRequired();
   const usage =
-    "Usage: aiw task start --ticket=TEAM-123 [--title=text] [--id=workflow-id] [--auto | --lane=light --lane-reason=text] [--skip=s1,s2 --skip-reason=text] | aiw task start --issue=<number> [...] | aiw task start [--no-ticket] [--title=text] ... | aiw task status | aiw task escalate --reason=text | aiw task evidence --validation=text";
+    "Usage: aiw task start --ticket=TEAM-123 [--title=text] [--id=workflow-id] [--auto | --lane=adaptive | --lane=light --lane-reason=text] [--skip=s1,s2 --skip-reason=text] | aiw task start --issue=<number> [...] | aiw task start [--no-ticket] [--title=text] ... | aiw task status | aiw task escalate --reason=text | aiw task evidence --validation=text";
   const action = args[1];
   const { sessionPath } = resolveWorkflowFiles(aiw, fs, { root });
   if (action === "start") {
@@ -100,16 +100,28 @@ export function handleTask({ args, root, aiw, fs, services }: CommandContext): C
           error: "The feature process is the default; omit --process for it.",
         };
     }
-    if (options.lane !== undefined && options.lane !== "light")
-      return { exitCode: 1, error: "Only --lane=light exists; omit it for the full lane." };
+    if (options.lane !== undefined && options.lane !== "light" && options.lane !== "adaptive")
+      return {
+        exitCode: 1,
+        error: "Supported --lane values are light and adaptive; omit it for the full lane.",
+      };
     const autoTitleSignal = [resolvedTitle, ...(importedIssue?.labels ?? [])]
       .filter(Boolean)
       .join(" ");
     const autoDecision = autoLane ? classifyAutoLane(root, fs, autoTitleSignal) : undefined;
-    const effectiveRequestedLane =
-      options.lane === "light" || autoDecision?.lane === "light" ? ("light" as const) : undefined;
+    const effectiveRequestedLane: "light" | "adaptive" | undefined =
+      options.lane === "light" || autoDecision?.lane === "light"
+        ? "light"
+        : options.lane === "adaptive" || autoDecision?.lane === "adaptive"
+          ? "adaptive"
+          : undefined;
     const laneReason =
-      options["lane-reason"] ?? (autoDecision?.lane === "light" ? autoDecision.reason : undefined);
+      options["lane-reason"] ??
+      (autoDecision?.lane === "light" || autoDecision?.lane === "adaptive"
+        ? autoDecision.reason
+        : effectiveRequestedLane === "adaptive"
+          ? "adaptive: starts lightweight and scales stages on real scope/risk evidence"
+          : undefined);
     if (effectiveRequestedLane === "light") {
       if (!laneReason)
         return {
@@ -134,7 +146,7 @@ export function handleTask({ args, root, aiw, fs, services }: CommandContext): C
       ...(options.id ? { id: options.id } : {}),
       ticket: resolvedTicket,
       ...(resolvedTitle ? { title: resolvedTitle } : {}),
-      ...(lane ? { lane, laneReason: laneReason! } : {}),
+      ...(lane ? { lane, ...(laneReason ? { laneReason } : {}) } : {}),
       ...(processName ? { process: processName } : {}),
       ...(parsedSkips.stages ? { skipStages: parsedSkips.stages } : {}),
       ...(options["skip-reason"] ? { skipReason: options["skip-reason"] } : {}),
@@ -154,7 +166,7 @@ export function handleTask({ args, root, aiw, fs, services }: CommandContext): C
       ? `Auto-lane decision: ${autoDecision.lane} (${autoDecision.reason})\n`
       : "";
     const title = resolvedTitle ? ` titled "${resolvedTitle}"` : "";
-    if (lane)
+    if (lane === "light")
       return {
         exitCode: 0,
         output:
@@ -165,6 +177,17 @@ export function handleTask({ args, root, aiw, fs, services }: CommandContext): C
           "Resume test: this work is small when it is understood, risk is contained, and the work could be resumed from your request plus `git diff`.\n" +
           `Rationale recorded: ${laneReason}\n` +
           'No durable spec/plan artifacts are required. Record validation with `aiw task evidence --validation="<command and result>"`, then complete with `aiw workflow complete`. If scope grows, escalate with `aiw task escalate --reason=...`.',
+      };
+    if (lane === "adaptive")
+      return {
+        exitCode: 0,
+        output:
+          `Task started for ticket ${resolvedTicket}${title} (adaptive lane): ${result.output}\n` +
+          issueArtifactNote +
+          autoSummary +
+          (advisory ? `${advisory}\n` : "") +
+          "Initial active stages: implementation -> verification.\n" +
+          "Next steps: explore the affected files, then run `aiw scope check --files=<a.ts,b.ts>` before editing so AIW can keep the lightweight path or pause to propose plan/design/review escalation on real evidence. Follow `aiw next` throughout.",
       };
     return {
       exitCode: 0,
@@ -183,10 +206,10 @@ export function handleTask({ args, root, aiw, fs, services }: CommandContext): C
     if (!fs.exists(sessionPath))
       return { exitCode: 1, error: "No SDD workflow is active. Start one first." };
     const { session } = readWorkflowState(aiw, fs);
-    if (session.lane !== "light")
+    if (session.lane !== "light" && session.lane !== "adaptive")
       return {
         exitCode: 1,
-        error: "Only light-lane workflows escalate; this one already runs the full lane.",
+        error: "Only light or adaptive workflows escalate; this one already runs the full lane.",
       };
     if (session.laneEscalatedAt)
       return {

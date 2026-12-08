@@ -21,6 +21,7 @@ import {
   stageArtifactWritePath,
 } from "../sdd/workflow-state.js";
 import { runNextStep } from "./next-runner.js";
+import { handleScope } from "./scope-cmd.js";
 import { parseNamedOptions } from "./shared.js";
 import { handleTask } from "./task-cmd.js";
 import type { CommandContext, CommandHandler } from "./types.js";
@@ -148,6 +149,7 @@ async function handleNext(ctx: CommandContext): Promise<CommandResult> {
 
 export const sddLifecycleCommands: Record<string, CommandHandler> = {
   next: handleNext,
+  scope: handleScope,
   task: handleTask,
   workflow: handleWorkflow,
   approve: (ctx: CommandContext): CommandResult => handleApprovalDecision("approve", ctx),

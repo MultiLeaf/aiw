@@ -224,12 +224,15 @@ export function deriveModuleKey(filePath: string): string {
   return segments[0];
 }
 
+const AIW_MANAGED_PATH_PATTERN =
+  /^(?:\.aiw|\.agents|\.claude|\.cursor|\.gemini)\/|^\.context\/adrs\/INDEX\.md$/;
+
 function normalizeFiles(files: readonly string[]): string[] {
   return [
     ...new Set(
       files
         .map((file) => file.trim().replaceAll("\\", "/").replace(/^\.\//, ""))
-        .filter((file) => file.length > 0 && !file.startsWith(".aiw/")),
+        .filter((file) => file.length > 0 && !AIW_MANAGED_PATH_PATTERN.test(file)),
     ),
   ].sort();
 }

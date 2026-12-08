@@ -21,12 +21,15 @@ import {
 import {
   APPROVAL_STAGES,
   beginStageApproval,
+  effectiveLane,
   processStages,
+  recordPendingScopeEscalation,
   serializeApprovalLedger,
   stageDefinition,
   stageFingerprint,
   validateTaskTicket,
 } from "../sdd/human-approval.js";
+import { evaluateDeterministicScope, loadAdaptiveScopeConfig } from "../sdd/adaptive-scope.js";
 import {
   forecastIntegration,
   parseOrchestrationPlan,
@@ -37,7 +40,7 @@ import {
   triageAdvisories,
   type QualityGateStage,
 } from "../sdd/quality-gates.js";
-import { runRiskAssess } from "../sdd/risk-assess.js";
+import { collectWorkingTreeChanges, hasCoveringTest, runRiskAssess } from "../sdd/risk-assess.js";
 import { serializeSelfValidationEvidence, validateTicketId } from "../sdd/self-validation.js";
 import { suggestSemanticContext } from "../models/semantic.js";
 import { buildTraceabilityGraph, serializeTraceabilityGraph } from "../sdd/traceability.js";
@@ -367,7 +370,15 @@ async function handleGate({
   const observe = args.slice(2).includes("--observe");
   const triageRequested = args.slice(2).includes("--triage");
   if (!observe) assertStageReady(aiw, fs, workflowStage);
-  const { ledger: gateLedger } = readActiveWorkflow(aiw, fs);
+  const { session: gateSession, ledger: gateLedger } = readActiveWorkflow(aiw, fs);
+  if (gateLedger.pendingEscalation && !observe) {
+    throw new BlockingError(
+      describeBlockingReason("lane_escalation_required", {
+        stage,
+        detail: `Adaptive scope escalation awaits human decision (${gateLedger.pendingEscalation.reasons.join("; ")}). Run \`aiw scope accept\` to apply proposed stages (${gateLedger.pendingEscalation.suggestedStages.join(", ")}) or \`aiw scope keep --reason="..."\` to continue on the current plan.`,
+      }),
+    );
+  }
   const stageRecord = gateLedger.stages[workflowStage];
   if (stageRecord?.escalated && !observe)
     throw new BlockingError(
@@ -537,11 +548,54 @@ async function handleGate({
       }
     }
   }
-  const updated = beginStageApproval(ledger, workflowStage, {
+  let updated = beginStageApproval(ledger, workflowStage, {
     artifactHash: stageFingerprint(artifactContent),
     qualityGate: hasQualityGate ? "passed" : "not-applicable",
     updatedAt: new Date().toISOString(),
   });
+  if (
+    effectiveLane(gateSession) === "adaptive" &&
+    (workflowStage === "implementation" || workflowStage === "verification")
+  ) {
+    const liveChanges = collectWorkingTreeChanges(root) ?? [];
+    if (liveChanges.length > 0) {
+      const postEval = evaluateDeterministicScope(
+        {
+          phase: "post-edit",
+          title: gateSession.title,
+          files: liveChanges,
+          hasCoveringTest: hasCoveringTest(root, fs),
+          currentActiveStages: processStages(updated),
+          acknowledgedScope: updated.acknowledgedScope,
+        },
+        loadAdaptiveScopeConfig(fs, aiw),
+      );
+      if (postEval.zone === "red" && postEval.suggestedStages.length > 0) {
+        const now = new Date().toISOString();
+        updated = recordPendingScopeEscalation(updated, {
+          proposedAt: now,
+          phase: "post-edit",
+          zone: "red",
+          evaluator: "deterministic",
+          files: postEval.files,
+          modules: postEval.modules,
+          riskTier: postEval.riskTier,
+          riskCategories: postEval.riskCategories,
+          reasons: postEval.reasons,
+          suggestedStages: postEval.suggestedStages,
+          reviewDepth: postEval.reviewDepth,
+          requiresPlanRevision: postEval.requiresPlanRevision,
+        });
+        advisories.push(
+          `Adaptive scope escalation proposed (risk=${postEval.riskTier}, review=${postEval.reviewDepth}): ${postEval.reasons.join("; ")}. Run \`aiw scope accept\` to add [${postEval.suggestedStages.join(", ")}] or \`aiw scope keep --reason="..."\` to keep the current plan.`,
+        );
+      } else if (postEval.reviewDepth !== "none") {
+        advisories.push(
+          `Adaptive review guidance: risk=${postEval.riskTier} -> ${postEval.reviewDepth} review.`,
+        );
+      }
+    }
+  }
   fs.write(resolveWorkflowFiles(aiw, fs).ledgerPath, serializeApprovalLedger(updated));
   return {
     exitCode: 0,
