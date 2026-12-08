@@ -12,6 +12,7 @@ import {
   parseReviewFindings,
 } from "../models/decision.js";
 import { composeWorkflowPrSummary, nodeGitHubBridge } from "../intelligence/github-bridge.js";
+import { suggestRepoMapContext } from "../intelligence/repo-map.js";
 import {
   computeDigestSavings,
   digestFreshness,
@@ -186,13 +187,15 @@ async function handlePlan({ args, aiw, fs, services }: CommandContext): Promise<
   const title =
     args.find((arg) => arg.startsWith("--title="))?.slice(8) || "Untitled Implementation Plan";
   const skipSemantic = args.includes("--no-semantic");
+  const skipMap = args.includes("--no-map");
   const path = stageArtifactWritePath(fs, aiw, "plan");
   const contextSection = skipSemantic
     ? undefined
     : await suggestSemanticContext(fs, aiw, title, services.embeddingProvider);
+  const mapSection = skipMap ? undefined : suggestRepoMapContext(fs, aiw, title);
   fs.write(
     path,
-    `# ${title}\n\n## Linked Requirements\n\n- REQ-001: Link to the specification requirement.\n\n## Tasks\n\n- [ ] TASK-001: Implement the first increment.\n  - Requirement: REQ-001\n  - Code: src/\n  - Tests: src/**/*.test.ts\n  - Validation: npm test → exit 0\n  - Regression: <optional — touched existing behavior → the test proving it holds>\n  - Evidence: Record the passing command output and changed files.\n\n## Validation Commands\n\n- npm run check\n\n## Risks and Dependencies\n\n- Dependencies: List prerequisite tasks, packages, or decisions.\n- Risks: Record delivery, compatibility, and validation risks with mitigations.\n\n## Completion Evidence\n\n- TASK-001: Link code changes, test results, and validation output.\n\n${contextSection ?? ""}`,
+    `# ${title}\n\n## Linked Requirements\n\n- REQ-001: Link to the specification requirement.\n\n## Tasks\n\n- [ ] TASK-001: Implement the first increment.\n  - Requirement: REQ-001\n  - Code: src/\n  - Tests: src/**/*.test.ts\n  - Validation: npm test → exit 0\n  - Regression: <optional — touched existing behavior → the test proving it holds>\n  - Evidence: Record the passing command output and changed files.\n\n## Validation Commands\n\n- npm run check\n\n## Risks and Dependencies\n\n- Dependencies: List prerequisite tasks, packages, or decisions.\n- Risks: Record delivery, compatibility, and validation risks with mitigations.\n\n## Completion Evidence\n\n- TASK-001: Link code changes, test results, and validation output.\n\n${contextSection ?? ""}${mapSection ?? ""}`,
   );
   return { exitCode: 0, output: `Implementation plan created: ${path}` };
 }
@@ -322,13 +325,15 @@ async function handleDiagnosis({
   const title =
     args.find((argument) => argument.startsWith("--title="))?.slice(8) || "Untitled Diagnosis";
   const skipSemantic = args.includes("--no-semantic");
+  const skipMap = args.includes("--no-map");
   const path = stageArtifactWritePath(fs, aiw, "diagnosis");
   const contextSection = skipSemantic
     ? undefined
     : await suggestSemanticContext(fs, aiw, title, services.embeddingProvider);
+  const mapSection = skipMap ? undefined : suggestRepoMapContext(fs, aiw, title);
   fs.write(
     path,
-    `# ${title}\n\n## Reproduction\n\n- Command: \`<command that reproduces the bug>\`\n- Observed: <what actually happens>\n\n## Expected\n\n- <the correct behavior>\n\n## Root Cause\n\n- <evidence-backed cause, file:line when known>\n\n## Scope\n\n- In scope: <files and behavior this fix touches>\n- Out of scope: <explicitly excluded>\n${contextSection ?? ""}`,
+    `# ${title}\n\n## Reproduction\n\n- Command: \`<command that reproduces the bug>\`\n- Observed: <what actually happens>\n\n## Expected\n\n- <the correct behavior>\n\n## Root Cause\n\n- <evidence-backed cause, file:line when known>\n\n## Scope\n\n- In scope: <files and behavior this fix touches>\n- Out of scope: <explicitly excluded>\n${contextSection ?? ""}${mapSection ?? ""}`,
   );
   return { exitCode: 0, output: `Diagnosis artifact created: ${path}` };
 }
