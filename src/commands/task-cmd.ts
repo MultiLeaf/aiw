@@ -279,12 +279,33 @@ export function handleTask({ args, root, aiw, fs, services }: CommandContext): C
     };
   }
   if (action === "status") {
+    const compact = args.slice(2).includes("--compact");
     if (!fs.exists(sessionPath))
       return {
         exitCode: 0,
-        output: "No SDD workflow is active. Start one with `aiw task start --ticket=TEAM-123`.",
+        output: compact
+          ? "wf=none | cmd: aiw task start --auto"
+          : "No SDD workflow is active. Start one with `aiw task start --ticket=TEAM-123`.",
       };
     const { session, ledger } = readWorkflowState(aiw, fs, false);
+    if (compact) {
+      const stages = processStages(ledger);
+      const lane = effectiveLane(session);
+      const compactStages = stages
+        .map((stage) => `${stage}:${ledger.stages[stage]?.status ?? "not-started"}`)
+        .join(",");
+      const header = [
+        `wf=${session.workflowId}`,
+        `status=${session.status}`,
+        `lane=${lane}`,
+        ...(session.ticket ? [`ticket=${session.ticket}`] : []),
+        ...(ledger.pendingEscalation ? ["escalation=pending"] : []),
+      ].join(" | ");
+      return {
+        exitCode: 0,
+        output: `${header}\nstages=${compactStages}`,
+      };
+    }
     const lane =
       session.lane === "light"
         ? [

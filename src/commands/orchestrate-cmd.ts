@@ -1,5 +1,6 @@
 import { join, resolve } from "node:path";
 import { resolveStageArtifact } from "../sdd/artifact-paths.js";
+import { buildStageDigestContext, UPSTREAM_DIGEST_STAGES } from "../sdd/digest.js";
 import { BlockingError, describeBlockingReason } from "../core/blocking-reasons.js";
 import { assertSafeProjectPath } from "../core/files.js";
 import {
@@ -24,7 +25,7 @@ import {
 import type { CommandResult } from "../core/types.js";
 import { installationRequired, parseNamedOptions, safeProjectFile } from "./shared.js";
 import type { CommandContext } from "./types.js";
-import { activeWorkflowId } from "../sdd/workflow-state.js";
+import { activeWorkflowId, approvalArtifactPath } from "../sdd/workflow-state.js";
 
 export async function handleOrchestrate({
   args,
@@ -81,15 +82,18 @@ export async function handleOrchestrate({
   const fromPlan = args.includes("--from-plan");
   if (fromPlan) {
     const force = args.includes("--force");
+    const noDigests = args.includes("--no-digests");
     const fromPlanNamed = parseNamedOptions(
-      args.slice(1).filter((arg) => arg !== "--from-plan" && arg !== "--force"),
+      args
+        .slice(1)
+        .filter((arg) => arg !== "--from-plan" && arg !== "--force" && arg !== "--no-digests"),
       ["source", "out", "agent", "id"],
     );
     if (!fromPlanNamed) {
       return {
         exitCode: 1,
         error:
-          "Usage: aiw orchestrate --from-plan [--source=path] [--out=path] [--agent=codex|claude|gemini|antigravity] [--id=plan-id] [--force]",
+          "Usage: aiw orchestrate --from-plan [--source=path] [--out=path] [--agent=codex|claude|gemini|antigravity] [--id=plan-id] [--no-digests] [--force]",
       };
     }
     const workflowId = activeWorkflowId(fs, aiw);
@@ -121,11 +125,26 @@ export async function handleOrchestrate({
     const planId = fromPlanNamed.id
       ? sanitizeOrchestrationPlanId(fromPlanNamed.id)
       : sanitizeOrchestrationPlanId(workflowId ? `plan-${workflowId}` : "from-plan");
+    const digestContext = noDigests
+      ? undefined
+      : buildStageDigestContext(
+          aiw,
+          fs,
+          UPSTREAM_DIGEST_STAGES.implementation ?? [
+            "specification",
+            "technical-design",
+            "plan",
+            "diagnosis",
+          ],
+          (stage) => approvalArtifactPath(fs, aiw, stage) ?? undefined,
+          480,
+        );
     let drafted;
     try {
       drafted = buildOrchestrationPlanFromMarkdown(fs.read(sourcePath), {
         id: planId,
         agent: requestedAgent as OrchestrationAgent,
+        ...(digestContext ? { upstreamContext: digestContext.inline } : {}),
       });
     } catch (error) {
       return { exitCode: 1, error: error instanceof Error ? error.message : String(error) };

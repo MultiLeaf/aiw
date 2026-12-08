@@ -282,7 +282,7 @@ export function sanitizeOrchestrationPlanId(raw: string): string {
  */
 export function buildOrchestrationPlanFromMarkdown(
   planMarkdown: string,
-  options: { id: string; agent: OrchestrationAgent },
+  options: { id: string; agent: OrchestrationAgent; upstreamContext?: string },
 ): OrchestrationPlan {
   if (!ORCHESTRATION_AGENTS.includes(options.agent)) {
     throw new Error(
@@ -337,7 +337,11 @@ export function buildOrchestrationPlanFromMarkdown(
     }
 
     const baseTitle = current.headline || `Complete ${current.id}`;
-    const prompt = [baseTitle, ...details]
+    const cleanUpstream = options.upstreamContext
+      ?.replace(/[\r\n\t]+/g, " ")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+    const prompt = [baseTitle, ...details, ...(cleanUpstream ? [cleanUpstream] : [])]
       .join(" | ")
       .replace(/[\r\n\t]+/g, " ")
       .replace(/\s{2,}/g, " ")

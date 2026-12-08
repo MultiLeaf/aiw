@@ -263,14 +263,29 @@ async function handleInstall({ args, root, aiw, fs }: CommandContext): Promise<C
   };
 }
 
-function handleStatus({ aiw, fs }: CommandContext): CommandResult {
-  if (!fs.exists(join(aiw, "manifest.yml")))
-    return { exitCode: 0, output: "AI Workflow is not installed." };
+function handleStatus({ args, root, aiw, fs }: CommandContext): CommandResult {
+  const compact = args.slice(1).includes("--compact");
+  const extra = args.slice(1).filter((arg) => arg !== "--compact");
+  if (extra.length > 0) return { exitCode: 1, error: "Usage: aiw status [--compact]" };
+  if (!fs.exists(join(aiw, "manifest.yml"))) {
+    return {
+      exitCode: 0,
+      output: compact ? "installed=false | cmd: aiw setup" : "AI Workflow is not installed.",
+    };
+  }
   try {
     const manifest = fs.read(join(aiw, "manifest.yml"));
-    parseManifest(manifest);
-    const { sessionPath: workflowPath } = resolveWorkflowFiles(aiw, fs);
-    if (!fs.exists(workflowPath)) return { exitCode: 0, output: manifest };
+    const parsedManifest = parseManifest(manifest);
+    const { sessionPath: workflowPath } = resolveWorkflowFiles(aiw, fs, { root });
+    if (!fs.exists(workflowPath)) {
+      if (compact) {
+        return {
+          exitCode: 0,
+          output: `installed=true | target=${parsedManifest.target.active} | wf=none\ncmd: aiw task start --auto`,
+        };
+      }
+      return { exitCode: 0, output: manifest };
+    }
     const { session, ledger } = readWorkflowState(aiw, fs, false);
     const stages = processStages(ledger);
     const resolved = stages.filter(
@@ -279,6 +294,27 @@ function handleStatus({ aiw, fs }: CommandContext): CommandResult {
     ).length;
     const processName = ledger.process ?? "feature";
     const lane = effectiveLane(session);
+    if (compact) {
+      const nextStage = stages.find(
+        (stage) =>
+          ledger.stages[stage]?.status !== "approved" && ledger.stages[stage]?.status !== "skipped",
+      );
+      const header = [
+        `wf=${session.workflowId}`,
+        `status=${session.status}`,
+        `lane=${lane}`,
+        `process=${processName}`,
+        `progress=${resolved}/${stages.length}`,
+        ...(session.ticket ? [`ticket=${session.ticket}`] : []),
+        ...(ledger.pendingEscalation ? ["escalation=pending"] : []),
+      ].join(" | ");
+      const nextLine = ledger.pendingEscalation
+        ? "next: aiw scope accept | aiw scope keep --reason=..."
+        : nextStage
+          ? `stage=${nextStage}(${ledger.stages[nextStage]?.status ?? "not-started"}) | cmd: aiw next --compact`
+          : "stage=complete | cmd: aiw workflow complete";
+      return { exitCode: 0, output: `${header}\n${nextLine}` };
+    }
     const ticketSuffix = session.ticket ? ` · ticket: ${session.ticket}` : "";
     return {
       exitCode: 0,
