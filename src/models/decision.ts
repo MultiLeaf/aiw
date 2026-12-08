@@ -604,3 +604,41 @@ export function buildLaneScopeWatchRequest(changeSummary: string): DecisionReque
     },
   };
 }
+
+/**
+ * V150-001: bounded gray-zone scope triage request for the hybrid adaptive engine.
+ * Evaluates whether ambiguous scope signals warrant pausing for a plan/design/review
+ * escalation vs staying on the current lightweight path.
+ */
+export function buildAdaptiveScopeDecisionRequest(compactEvidence: string): DecisionRequest {
+  const bounded =
+    compactEvidence.length > 4000
+      ? `${compactEvidence.slice(0, 3980)}\n...[truncated]`
+      : compactEvidence;
+  return {
+    state: bounded,
+    questions: {
+      scope_action: {
+        type: "choice",
+        instructions:
+          "Based strictly on the cited task evidence, files, and risk signals, should this task stay on its current lightweight plan or pause to propose a scope escalation?",
+        criteria: {
+          stay: "The change is cohesive, localized, and low-risk enough to continue without adding planning or review gates",
+          escalate:
+            "The change spans coupled responsibilities, introduces non-obvious risk/contract impact, or has ambiguous requirements that merit human plan review",
+          unclear: "The provided evidence is insufficient to decide confidently",
+        },
+      },
+      needs_design: {
+        type: "choice",
+        instructions:
+          "Does the cited evidence imply a public contract, schema, or cross-module architecture decision that merits a brief technical-design/ADR?",
+        criteria: {
+          yes: "Public API, CLI/schema contract, data model, or architectural boundary changes are implicated",
+          no: "Internal implementation change without cross-module contract or architectural shifts",
+          unclear: "Cannot tell from the provided evidence",
+        },
+      },
+    },
+  };
+}

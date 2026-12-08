@@ -9,6 +9,7 @@ import {
   processStages,
   stageDefinition,
   type ApprovalLedger,
+  type EffectiveWorkflowLane,
   type WorkflowSession,
 } from "./human-approval.js";
 import type { FileSystem, HumanApprovalStage } from "../core/types.js";
@@ -254,7 +255,7 @@ export type WorkflowSummaryModel = {
   workflowId: string;
   status: WorkflowSession["status"];
   process: string;
-  lane: "full" | "light";
+  lane: EffectiveWorkflowLane;
   escalatedFromLight: boolean;
   ticket?: string;
   title?: string;
@@ -358,7 +359,7 @@ export type NextStepAdvice = {
   state: NextStepState;
   workflowId?: string;
   process?: string;
-  lane?: "full" | "light";
+  lane?: EffectiveWorkflowLane;
   stage?: HumanApprovalStage;
   artifactPath?: string;
   artifactExists?: boolean;

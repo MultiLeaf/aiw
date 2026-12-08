@@ -29,17 +29,66 @@ export type StageApprovalRecord = {
   /** REQ-002: set once the rejection budget is exhausted; requires explicit human action. */
   escalated?: boolean;
 };
+export type StoredWorkflowLane = "light" | "adaptive";
+export type EffectiveWorkflowLane = "full" | "light" | "adaptive";
+export type AdaptiveScopePhase = "intake" | "pre-edit" | "post-edit";
+export type AdaptiveScopeZone = "green" | "gray" | "red";
+export type AdaptiveScopeEvaluator =
+  "deterministic" | "decision-model" | "fast-subagent" | "human-fallback";
+export type AdaptiveReviewDepth = "none" | "standard" | "adversarial";
+
+export type AcknowledgedScope = {
+  acknowledgedAt: string;
+  files: string[];
+  modules: string[];
+  riskCategories: string[];
+  reason: string;
+};
+
+export type PendingScopeEscalation = {
+  proposedAt: string;
+  phase: AdaptiveScopePhase;
+  zone: "gray" | "red";
+  evaluator: AdaptiveScopeEvaluator;
+  files: string[];
+  modules: string[];
+  riskTier: "passive" | "medium" | "high";
+  riskCategories: string[];
+  reasons: string[];
+  suggestedStages: HumanApprovalStage[];
+  reviewDepth?: AdaptiveReviewDepth;
+  requiresPlanRevision?: boolean;
+};
+
+export type ScopeRevisionEntry = {
+  recordedAt: string;
+  action: "accepted" | "kept";
+  phase: AdaptiveScopePhase;
+  addedStages?: HumanApprovalStage[];
+  reason: string;
+  filesCount: number;
+  modulesCount: number;
+};
+
 export type ApprovalLedger = {
   schema: 1;
   workflowId: string;
   stages: Partial<Record<HumanApprovalStage, StageApprovalRecord>>;
   /** REQ-002: consecutive-rejection budget per stage; default 3 when absent. */
   rejectionBudget?: number;
-  /** Light-lane provenance so audits see the rationale instead of missing approvals. */
-  lane?: "light";
+  /** Lane provenance (`light` or `adaptive`; absent means `full`). */
+  lane?: StoredWorkflowLane;
   laneReason?: string;
   /** OPP-009: which process governs this workflow's stage list; absent means feature. */
   process?: WorkflowProcess;
+  /** V150-001: active subset of stages when running in the adaptive lane. */
+  activeStages?: HumanApprovalStage[];
+  /** V150-001: active escalation proposal awaiting human accept/keep decision. */
+  pendingEscalation?: PendingScopeEscalation;
+  /** V150-001: human-acknowledged scope baseline preventing repeat re-escalation loops. */
+  acknowledgedScope?: AcknowledgedScope;
+  /** V150-001: bounded audit log of accepted escalations and keep-plan overrides. */
+  scopeRevisions?: ScopeRevisionEntry[];
 };
 export type WorkflowSession = {
   schema: 1;
@@ -49,9 +98,9 @@ export type WorkflowSession = {
   updatedAt: string;
   ticket?: string;
   title?: string;
-  /** Light lane marker; absent means the full lane (REQ-OPP-001). */
-  lane?: "light";
-  /** Recorded rationale for using the light lane (the resume-test call). */
+  /** Lane marker (`light` or `adaptive`); absent means the full lane (REQ-OPP-001, V150-001). */
+  lane?: StoredWorkflowLane;
+  /** Recorded rationale for using the light or adaptive lane. */
   laneReason?: string;
   /** Presence means the workflow escalated to the full lane (effective lane: full). */
   laneEscalatedAt?: string;
@@ -64,9 +113,12 @@ export type WorkflowSession = {
   scopeKey?: string;
 };
 
-/** The lane that currently governs stage commands: escalation moves light → full. */
-export function effectiveLane(session: WorkflowSession): "full" | "light" {
-  return session.lane === "light" && !session.laneEscalatedAt ? "light" : "full";
+/** The lane that currently governs stage commands: escalation moves light/adaptive → full. */
+export function effectiveLane(session: WorkflowSession): EffectiveWorkflowLane {
+  if (session.laneEscalatedAt) return "full";
+  if (session.lane === "light") return "light";
+  if (session.lane === "adaptive") return "adaptive";
+  return "full";
 }
 
 export function validateTaskTicket(ticket: string): void {
@@ -113,6 +165,10 @@ const LEDGER_KEYS = new Set([
   "laneReason",
   "process",
   "rejectionBudget",
+  "activeStages",
+  "pendingEscalation",
+  "acknowledgedScope",
+  "scopeRevisions",
 ]);
 const SESSION_KEYS = new Set([
   "schema",
@@ -131,11 +187,22 @@ const SESSION_KEYS = new Set([
   "scopeKey",
 ]);
 
-/** The ordered stage list for the ledger's process (OPP-009); feature when absent. */
-export function processStages(ledger: { process?: WorkflowProcess }): HumanApprovalStage[] {
-  if (!ledger.process || ledger.process === "feature")
-    return [...APPROVAL_STAGES].filter((stage) => stage !== "diagnosis" && stage !== "assessment");
-  return [...PROCESSES[ledger.process].stages] as HumanApprovalStage[];
+/** The ordered stage list for the ledger's process (OPP-009, V150-001); feature when absent. */
+export function processStages(ledger: {
+  process?: WorkflowProcess;
+  lane?: StoredWorkflowLane;
+  activeStages?: HumanApprovalStage[];
+}): HumanApprovalStage[] {
+  const canonical =
+    !ledger.process || ledger.process === "feature"
+      ? [...APPROVAL_STAGES].filter((stage) => stage !== "diagnosis" && stage !== "assessment")
+      : ([...PROCESSES[ledger.process].stages] as HumanApprovalStage[]);
+  if (ledger.lane === "adaptive" && ledger.activeStages && ledger.activeStages.length > 0) {
+    const active = new Set(ledger.activeStages);
+    const ordered = canonical.filter((stage) => active.has(stage));
+    if (ordered.length > 0) return ordered;
+  }
+  return canonical;
 }
 
 export function isWorkflowProcess(value: string): value is WorkflowProcess {
@@ -167,8 +234,8 @@ export function parseWorkflowSession(content: string): WorkflowSession {
     throw new Error("Workflow session title must be a string.");
   if (typeof value.ticket === "string") validateTaskTicket(value.ticket);
   const lane = value.lane === undefined ? undefined : value.lane;
-  if (lane !== undefined && lane !== "light")
-    throw new Error("Workflow session lane must be light when present.");
+  if (lane !== undefined && lane !== "light" && lane !== "adaptive")
+    throw new Error("Workflow session lane must be light or adaptive when present.");
   const laneReason = value.laneReason;
   if (laneReason !== undefined && typeof laneReason !== "string")
     throw new Error("Workflow session lane reason must be a string.");
@@ -244,9 +311,19 @@ export function serializeApprovalLedger(ledger: ApprovalLedger): string {
       stages,
       ...(ledger.lane === "light" && ledger.laneReason
         ? { lane: ledger.lane, laneReason: ledger.laneReason }
-        : {}),
+        : ledger.lane === "adaptive"
+          ? { lane: ledger.lane, ...(ledger.laneReason ? { laneReason: ledger.laneReason } : {}) }
+          : {}),
       ...(ledger.process && ledger.process !== "feature" ? { process: ledger.process } : {}),
       ...(ledger.rejectionBudget !== undefined ? { rejectionBudget: ledger.rejectionBudget } : {}),
+      ...(ledger.activeStages && ledger.activeStages.length > 0
+        ? { activeStages: ledger.activeStages }
+        : {}),
+      ...(ledger.pendingEscalation ? { pendingEscalation: ledger.pendingEscalation } : {}),
+      ...(ledger.acknowledgedScope ? { acknowledgedScope: ledger.acknowledgedScope } : {}),
+      ...(ledger.scopeRevisions && ledger.scopeRevisions.length > 0
+        ? { scopeRevisions: ledger.scopeRevisions }
+        : {}),
     },
     { lineWidth: 0 },
   );
@@ -293,15 +370,31 @@ export function parseApprovalLedger(
     (!Number.isSafeInteger(rejectionBudget) || rejectionBudget < 1)
   )
     throw new Error("Approval ledger rejectionBudget must be an integer of at least 1.");
+  const parsedLane = value.lane === undefined ? undefined : value.lane;
+  if (parsedLane !== undefined && parsedLane !== "light" && parsedLane !== "adaptive")
+    throw new Error("Approval ledger lane must be light or adaptive when present.");
+  const activeStages = parseStageList(value.activeStages, "activeStages");
+  const pendingEscalation = parsePendingEscalation(value.pendingEscalation);
+  const acknowledgedScope = parseAcknowledgedScope(value.acknowledgedScope);
+  const scopeRevisions = parseScopeRevisions(value.scopeRevisions);
   const ledger: ApprovalLedger = {
     schema: 1,
     workflowId: value.workflowId,
     stages,
     ...(process && process !== "feature" ? { process: process as WorkflowProcess } : {}),
     ...(rejectionBudget !== undefined ? { rejectionBudget } : {}),
-    ...(value.lane === "light" && typeof value.laneReason === "string"
+    ...(parsedLane === "light" && typeof value.laneReason === "string"
       ? { lane: "light" as const, laneReason: value.laneReason }
-      : {}),
+      : parsedLane === "adaptive"
+        ? {
+            lane: "adaptive" as const,
+            ...(typeof value.laneReason === "string" ? { laneReason: value.laneReason } : {}),
+          }
+        : {}),
+    ...(activeStages ? { activeStages } : {}),
+    ...(pendingEscalation ? { pendingEscalation } : {}),
+    ...(acknowledgedScope ? { acknowledgedScope } : {}),
+    ...(scopeRevisions ? { scopeRevisions } : {}),
   };
   validateLedger(ledger, { lenientOrder: options.lenientOrder });
   return ledger;
@@ -338,14 +431,14 @@ function validateWorkflowSession(session: WorkflowSession): void {
     throw new Error("Workflow session status must be active, complete, or abandoned.");
   assertTimestamp(session.startedAt);
   assertTimestamp(session.updatedAt);
-  if (session.lane !== undefined && session.lane !== "light")
-    throw new Error("Workflow session lane must be light when present.");
+  if (session.lane !== undefined && session.lane !== "light" && session.lane !== "adaptive")
+    throw new Error("Workflow session lane must be light or adaptive when present.");
   if (session.lane === "light" && !session.laneReason)
     throw new Error("Light-lane sessions require a lane reason.");
   if (session.laneEscalatedAt !== undefined) {
     assertTimestamp(session.laneEscalatedAt);
-    if (session.lane !== "light")
-      throw new Error("Lane escalation is only meaningful on light-lane sessions.");
+    if (session.lane !== "light" && session.lane !== "adaptive")
+      throw new Error("Lane escalation is only meaningful on light or adaptive sessions.");
     if (!session.laneEscalationReason) throw new Error("Lane escalation requires a reason.");
   }
   if (session.status === "abandoned" && !session.abandonedReason)
@@ -432,8 +525,8 @@ function validateLedger(ledger: ApprovalLedger, options: { lenientOrder?: boolea
   if (ledger.schema !== 1 || !isRecord(ledger.stages))
     throw new Error("Approval ledger schema must be version 1 with a stages mapping.");
   assertWorkflowId(ledger.workflowId);
-  if (ledger.lane !== undefined && ledger.lane !== "light")
-    throw new Error("Approval ledger lane must be light when present.");
+  if (ledger.lane !== undefined && ledger.lane !== "light" && ledger.lane !== "adaptive")
+    throw new Error("Approval ledger lane must be light or adaptive when present.");
   if (ledger.lane === "light" && !ledger.laneReason)
     throw new Error("Light-lane ledgers require a lane reason.");
   for (const [stage, record] of Object.entries(ledger.stages)) {
@@ -459,4 +552,129 @@ function validateLedger(ledger: ApprovalLedger, options: { lenientOrder?: boolea
         );
     }
   }
+}
+
+const ADAPTIVE_PHASES = new Set<AdaptiveScopePhase>(["intake", "pre-edit", "post-edit"]);
+const ADAPTIVE_EVALUATORS = new Set<AdaptiveScopeEvaluator>([
+  "deterministic",
+  "decision-model",
+  "fast-subagent",
+  "human-fallback",
+]);
+const ADAPTIVE_REVIEW_DEPTHS = new Set<AdaptiveReviewDepth>(["none", "standard", "adversarial"]);
+const RISK_TIERS = new Set(["passive", "medium", "high"]);
+
+function parseStringArrayField(value: unknown, fieldName: string): string[] {
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string"))
+    throw new Error(`Approval ledger ${fieldName} must be an array of strings.`);
+  return [...value];
+}
+
+function parseStageList(value: unknown, fieldName: string): HumanApprovalStage[] | undefined {
+  if (value === undefined) return undefined;
+  const items = parseStringArrayField(value, fieldName);
+  for (const item of items) {
+    if (!isApprovalStage(item))
+      throw new Error(`Approval ledger ${fieldName} contains unknown stage: ${item}.`);
+  }
+  return items as HumanApprovalStage[];
+}
+
+function parseAcknowledgedScope(value: unknown): AcknowledgedScope | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) throw new Error("Approval ledger acknowledgedScope must be a mapping.");
+  if (typeof value.acknowledgedAt !== "string")
+    throw new Error("Approval ledger acknowledgedScope requires acknowledgedAt.");
+  assertTimestamp(value.acknowledgedAt);
+  if (typeof value.reason !== "string" || !value.reason.trim())
+    throw new Error("Approval ledger acknowledgedScope requires a non-empty reason.");
+  return {
+    acknowledgedAt: value.acknowledgedAt,
+    files: parseStringArrayField(value.files, "acknowledgedScope.files"),
+    modules: parseStringArrayField(value.modules, "acknowledgedScope.modules"),
+    riskCategories: parseStringArrayField(value.riskCategories, "acknowledgedScope.riskCategories"),
+    reason: value.reason,
+  };
+}
+
+function parsePendingEscalation(value: unknown): PendingScopeEscalation | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) throw new Error("Approval ledger pendingEscalation must be a mapping.");
+  if (typeof value.proposedAt !== "string")
+    throw new Error("Approval ledger pendingEscalation requires proposedAt.");
+  assertTimestamp(value.proposedAt);
+  if (typeof value.phase !== "string" || !ADAPTIVE_PHASES.has(value.phase as AdaptiveScopePhase))
+    throw new Error("Approval ledger pendingEscalation has invalid phase.");
+  if (value.zone !== "gray" && value.zone !== "red")
+    throw new Error("Approval ledger pendingEscalation zone must be gray or red.");
+  if (
+    typeof value.evaluator !== "string" ||
+    !ADAPTIVE_EVALUATORS.has(value.evaluator as AdaptiveScopeEvaluator)
+  )
+    throw new Error("Approval ledger pendingEscalation has invalid evaluator.");
+  if (typeof value.riskTier !== "string" || !RISK_TIERS.has(value.riskTier))
+    throw new Error("Approval ledger pendingEscalation has invalid riskTier.");
+  const suggestedStages = parseStageList(
+    value.suggestedStages,
+    "pendingEscalation.suggestedStages",
+  );
+  if (!suggestedStages)
+    throw new Error("Approval ledger pendingEscalation requires suggestedStages.");
+  if (
+    value.reviewDepth !== undefined &&
+    (typeof value.reviewDepth !== "string" ||
+      !ADAPTIVE_REVIEW_DEPTHS.has(value.reviewDepth as AdaptiveReviewDepth))
+  )
+    throw new Error("Approval ledger pendingEscalation has invalid reviewDepth.");
+  if (value.requiresPlanRevision !== undefined && typeof value.requiresPlanRevision !== "boolean")
+    throw new Error("Approval ledger pendingEscalation requiresPlanRevision must be a boolean.");
+  return {
+    proposedAt: value.proposedAt,
+    phase: value.phase as AdaptiveScopePhase,
+    zone: value.zone,
+    evaluator: value.evaluator as AdaptiveScopeEvaluator,
+    files: parseStringArrayField(value.files, "pendingEscalation.files"),
+    modules: parseStringArrayField(value.modules, "pendingEscalation.modules"),
+    riskTier: value.riskTier as "passive" | "medium" | "high",
+    riskCategories: parseStringArrayField(value.riskCategories, "pendingEscalation.riskCategories"),
+    reasons: parseStringArrayField(value.reasons, "pendingEscalation.reasons"),
+    suggestedStages,
+    ...(value.reviewDepth !== undefined
+      ? { reviewDepth: value.reviewDepth as AdaptiveReviewDepth }
+      : {}),
+    ...(value.requiresPlanRevision !== undefined
+      ? { requiresPlanRevision: value.requiresPlanRevision }
+      : {}),
+  };
+}
+
+function parseScopeRevisions(value: unknown): ScopeRevisionEntry[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) throw new Error("Approval ledger scopeRevisions must be a list.");
+  return value.map((item) => {
+    if (!isRecord(item)) throw new Error("Approval ledger scopeRevisions entry must be a mapping.");
+    if (typeof item.recordedAt !== "string")
+      throw new Error("Approval ledger scopeRevisions entry requires recordedAt.");
+    assertTimestamp(item.recordedAt);
+    if (item.action !== "accepted" && item.action !== "kept")
+      throw new Error("Approval ledger scopeRevisions entry action must be accepted or kept.");
+    if (typeof item.phase !== "string" || !ADAPTIVE_PHASES.has(item.phase as AdaptiveScopePhase))
+      throw new Error("Approval ledger scopeRevisions entry has invalid phase.");
+    if (typeof item.reason !== "string" || !item.reason.trim())
+      throw new Error("Approval ledger scopeRevisions entry requires a non-empty reason.");
+    if (typeof item.filesCount !== "number" || !Number.isInteger(item.filesCount))
+      throw new Error("Approval ledger scopeRevisions entry filesCount must be an integer.");
+    if (typeof item.modulesCount !== "number" || !Number.isInteger(item.modulesCount))
+      throw new Error("Approval ledger scopeRevisions entry modulesCount must be an integer.");
+    const addedStages = parseStageList(item.addedStages, "scopeRevisions.addedStages");
+    return {
+      recordedAt: item.recordedAt,
+      action: item.action,
+      phase: item.phase as AdaptiveScopePhase,
+      ...(addedStages && addedStages.length > 0 ? { addedStages } : {}),
+      reason: item.reason,
+      filesCount: item.filesCount,
+      modulesCount: item.modulesCount,
+    };
+  });
 }

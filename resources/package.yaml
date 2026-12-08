@@ -62,6 +62,7 @@ resources:
     - { id: documentation-writer, version: 0.1.0, path: agents/documentation-writer.md }
     - { id: bugfix-investigator, version: 0.1.0, path: agents/bugfix-investigator.md }
     - { id: frontend-engineer, version: 0.1.0, path: agents/frontend-engineer.md }
+    - { id: scope-assessor, version: 0.1.0, path: agents/scope-assessor.md }
   hooks: []
   templates:
     - { id: specification, version: 0.1.0, path: templates/specification.md }
@@ -132,6 +133,7 @@ provides:
       documentation-writer,
       bugfix-investigator,
       frontend-engineer,
+      scope-assessor,
     ]
   hooks: []
   templates:
