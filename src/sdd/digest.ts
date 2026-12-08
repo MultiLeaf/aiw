@@ -170,3 +170,94 @@ export function formatDigestLine(freshness: DigestFreshness): string {
     return `digest(${digest.stage}): STALE — artifact changed after approval; read the full artifact for current content.${decision}`;
   return `digest(${digest.stage}): ${digest.fingerprint.slice(0, 16)}…${summary}${decision}`;
 }
+
+export type StageDigestContext = {
+  /** Markdown section ready to inject into downstream SDD scaffolds. */
+  markdown: string;
+  /** Compact single-line summary ready to attach to subagent briefs. */
+  inline: string;
+  /** Number of upstream digests included (fresh + stale). */
+  count: number;
+  /** Number of stale digests detected (caller/agent should inspect full artifact). */
+  staleCount: number;
+  /** Included stage names in order. */
+  stages: HumanApprovalStage[];
+};
+
+/** Default upstream stages whose approved digests inform each downstream stage. */
+export const UPSTREAM_DIGEST_STAGES: Partial<
+  Record<HumanApprovalStage, readonly HumanApprovalStage[]>
+> = {
+  "product-requirements": ["brainstorming"],
+  specification: ["brainstorming", "product-requirements"],
+  "technical-design": ["brainstorming", "product-requirements", "specification"],
+  plan: ["specification", "technical-design", "diagnosis"],
+  implementation: ["specification", "technical-design", "plan", "diagnosis"],
+  verification: ["specification", "plan", "diagnosis"],
+  review: ["specification", "technical-design", "plan", "verification"],
+  traceability: ["specification", "technical-design", "plan", "verification", "review"],
+  pr: ["specification", "plan", "verification", "review", "traceability"],
+};
+
+function formatCompactDigestToken(
+  freshness: Extract<DigestFreshness, { state: "fresh" | "stale" }>,
+): string {
+  const { digest } = freshness;
+  if (freshness.state === "stale") return `${digest.stage}(STALE)`;
+  const parts: string[] = [];
+  if (digest.requirementIds.length > 0) parts.push(digest.requirementIds.join(","));
+  if (digest.decisionIds.length > 0) parts.push(digest.decisionIds.join(","));
+  if (digest.taskIds.length > 0) parts.push(digest.taskIds.join(","));
+  if (digest.criteriaCount > 0) parts.push(`criteria=${digest.criteriaCount}`);
+  if (digest.decision) parts.push(`decision=${digest.decision.slice(0, 80)}`);
+  const detail = parts.length > 0 ? parts.join("; ") : digest.title.slice(0, 60);
+  return `${digest.stage}(${detail})`;
+}
+
+/**
+ * Collect approved upstream stage digests for automatic injection into
+ * downstream stage scaffolds and subagent briefs.
+ */
+export function buildStageDigestContext(
+  aiw: string,
+  fs: FileSystem,
+  stages: readonly HumanApprovalStage[],
+  resolveArtifactPath?: (stage: HumanApprovalStage) => string | undefined,
+  maxInlineChars = 600,
+): StageDigestContext | undefined {
+  const markdownLines: string[] = [];
+  const inlineParts: string[] = [];
+  const includedStages: HumanApprovalStage[] = [];
+  let staleCount = 0;
+
+  for (const stage of stages) {
+    const artifactPath = resolveArtifactPath?.(stage);
+    const freshness = digestFreshness(aiw, fs, stage, artifactPath);
+    if (freshness.state === "missing") continue;
+    if (freshness.state === "stale") staleCount += 1;
+    includedStages.push(stage);
+    markdownLines.push(`- ${formatDigestLine(freshness)}`);
+    inlineParts.push(formatCompactDigestToken(freshness));
+  }
+
+  if (includedStages.length === 0) return undefined;
+
+  const rawInline = `Upstream digests: ${inlineParts.join(" | ")}`
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  const inline =
+    rawInline.length > maxInlineChars
+      ? `${rawInline.slice(0, Math.max(40, maxInlineChars - 3))}...`
+      : rawInline;
+
+  const markdown = `\n## Upstream Stage Digests (Auto-Injected — Read Full Artifacts Only on Demand)\n\n${markdownLines.join("\n")}\n`;
+
+  return {
+    markdown,
+    inline,
+    count: includedStages.length,
+    staleCount,
+    stages: includedStages,
+  };
+}

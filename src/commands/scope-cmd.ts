@@ -11,6 +11,7 @@ import {
   loadAdaptiveScopeConfig,
   type AdaptiveScopeEvaluation,
 } from "../sdd/adaptive-scope.js";
+import { buildStageDigestContext, UPSTREAM_DIGEST_STAGES } from "../sdd/digest.js";
 import {
   acceptScopeEscalation,
   effectiveLane,
@@ -23,14 +24,46 @@ import {
 } from "../sdd/human-approval.js";
 import { collectWorkingTreeChanges, hasCoveringTest } from "../sdd/risk-assess.js";
 import { resolveWorkflowFiles } from "../sdd/workflow-scope.js";
-import { readActiveWorkflow } from "../sdd/workflow-state.js";
+import { approvalArtifactPath, readActiveWorkflow } from "../sdd/workflow-state.js";
 import { installationRequired, parseNamedOptions } from "./shared.js";
 import type { CommandContext } from "./types.js";
 
 const USAGE =
-  "Usage: aiw scope check [--phase=intake|pre-edit|post-edit] [--files=a.ts,b.ts] [--title=text] [--test-failures=N] [--no-decision] [--no-subagent] [--record] [--json] | aiw scope accept [--reason=text] [--json] | aiw scope keep --reason=text [--json]";
+  "Usage: aiw scope check [--phase=intake|pre-edit|post-edit] [--files=a.ts,b.ts] [--title=text] [--test-failures=N] [--no-decision] [--no-subagent] [--no-digests] [--record] [--compact] [--json] | aiw scope accept [--reason=text] [--json] | aiw scope keep --reason=text [--json]";
 
 const VALID_PHASES = new Set<AdaptiveScopePhase>(["intake", "pre-edit", "post-edit"]);
+
+function formatScopeEvaluationCompact(
+  evaluation: AdaptiveScopeEvaluation,
+  recorded: boolean,
+  blastRadius?: RepoMapBlastRadius,
+): string {
+  const line1 = [
+    `scope=${evaluation.phase}`,
+    `zone=${evaluation.zone}`,
+    `action=${evaluation.action}`,
+    `eval=${evaluation.evaluator}`,
+    `files=${evaluation.nonTestFiles.length}/${evaluation.files.length}`,
+    `mods=${evaluation.modules.length}`,
+    `risk=${evaluation.riskTier}`,
+    `review=${evaluation.reviewDepth}`,
+    ...(blastRadius
+      ? [`blast=${blastRadius.dependentModules.length}m/${blastRadius.dependentFiles.length}f`]
+      : []),
+  ].join(" | ");
+  if (evaluation.action === "propose_escalation") {
+    const line2 = [
+      `escalate=[${evaluation.suggestedStages.join(",")}]`,
+      `recorded=${recorded ? "yes" : "no"}`,
+      'decide: aiw scope accept | aiw scope keep --reason="..."',
+    ].join(" | ");
+    return `${line1}\n${line2}`;
+  }
+  if (evaluation.action === "delegate_fast_assessor" && evaluation.fastAssessor) {
+    return `${line1}\ndelegate=${evaluation.fastAssessor.agentId}(${evaluation.fastAssessor.modelTier}) | fallback=--no-subagent`;
+  }
+  return line1;
+}
 
 function formatScopeEvaluation(
   evaluation: AdaptiveScopeEvaluation,
@@ -79,16 +112,20 @@ export async function handleScope(ctx: CommandContext): Promise<CommandResult> {
   const action = args[1];
   const rest = args.slice(2);
   const jsonOutput = rest.includes("--json");
+  const compactOutput = rest.includes("--compact");
 
   if (action === "check") {
     const noDecision = rest.includes("--no-decision");
     const noSubagent = rest.includes("--no-subagent");
+    const noDigests = rest.includes("--no-digests");
     const forceRecord = rest.includes("--record");
     const namedArgs = rest.filter(
       (arg) =>
         arg !== "--json" &&
+        arg !== "--compact" &&
         arg !== "--no-decision" &&
         arg !== "--no-subagent" &&
+        arg !== "--no-digests" &&
         arg !== "--record",
     );
     const options = parseNamedOptions(namedArgs, [
@@ -166,7 +203,20 @@ export async function handleScope(ctx: CommandContext): Promise<CommandResult> {
     const repoMap = files.length > 0 ? loadRepoMap(fs, aiw) : undefined;
     const blastRadius =
       repoMap && files.length > 0 ? computeBlastRadius(repoMap, files) : undefined;
-    const combinedDiffSummary = [options["diff-summary"], blastRadius?.summary]
+    const digestContext = noDigests
+      ? undefined
+      : buildStageDigestContext(
+          aiw,
+          fs,
+          UPSTREAM_DIGEST_STAGES.implementation ?? ["specification", "technical-design", "plan"],
+          (stage) => approvalArtifactPath(fs, aiw, stage) ?? undefined,
+          360,
+        );
+    const combinedDiffSummary = [
+      options["diff-summary"],
+      blastRadius?.summary,
+      digestContext?.inline,
+    ]
       .filter(Boolean)
       .join("\n");
 
@@ -204,11 +254,18 @@ export async function handleScope(ctx: CommandContext): Promise<CommandResult> {
       exitCode: 0,
       output: jsonOutput
         ? JSON.stringify(
-            { ...evaluation, recorded, ...(blastRadius ? { blastRadius } : {}) },
+            {
+              ...evaluation,
+              recorded,
+              ...(blastRadius ? { blastRadius } : {}),
+              ...(digestContext ? { upstreamDigests: digestContext.stages } : {}),
+            },
             null,
             2,
           )
-        : formatScopeEvaluation(evaluation, recorded, blastRadius),
+        : compactOutput
+          ? formatScopeEvaluationCompact(evaluation, recorded, blastRadius)
+          : formatScopeEvaluation(evaluation, recorded, blastRadius),
     };
   }
 

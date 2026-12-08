@@ -128,8 +128,23 @@ export async function handleWorkflow({
     });
   }
   if (action === "status") {
-    if (!fs.exists(sessionPath)) return { exitCode: 0, output: "No SDD workflow is active." };
+    const compact = args.slice(2).includes("--compact");
+    if (!fs.exists(sessionPath))
+      return {
+        exitCode: 0,
+        output: compact ? "wf=none | cmd: aiw task start --auto" : "No SDD workflow is active.",
+      };
     const { session, ledger } = readWorkflowState(aiw, fs, false);
+    if (compact) {
+      const stages = processStages(ledger);
+      const compactStages = stages
+        .map((stage) => `${stage}:${ledger.stages[stage]?.status ?? "not-started"}`)
+        .join(",");
+      return {
+        exitCode: 0,
+        output: `wf=${session.workflowId} | status=${session.status} | lane=${effectiveLane(session)}${ledger.pendingEscalation ? " | escalation=pending" : ""}\nstages=${compactStages}`,
+      };
+    }
     const stages = processStages(ledger).map(
       (stage) => `- ${stage}: ${ledger.stages[stage]?.status ?? "not-started"}`,
     );

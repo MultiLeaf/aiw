@@ -13,7 +13,11 @@ import {
   skipOptionalStage,
   stageFingerprint,
 } from "../sdd/human-approval.js";
-import { formatNextStep, resolveNextStep } from "../sdd/workflow-lifecycle.js";
+import {
+  formatNextStep,
+  formatNextStepCompact,
+  resolveNextStep,
+} from "../sdd/workflow-lifecycle.js";
 import { resolveWorkflowFiles } from "../sdd/workflow-scope.js";
 import {
   approvalArtifactPath,
@@ -129,13 +133,18 @@ async function handleNext(ctx: CommandContext): Promise<CommandResult> {
   const { args, root, aiw, fs } = ctx;
   const flags = args.slice(1);
   const jsonOutput = flags.includes("--json");
+  const compactOutput = flags.includes("--compact");
   const runFlag = flags.includes("--run");
   const dryRunFlag = flags.includes("--dry-run");
   const extra = flags.filter(
-    (argument) => argument !== "--json" && argument !== "--run" && argument !== "--dry-run",
+    (argument) =>
+      argument !== "--json" &&
+      argument !== "--compact" &&
+      argument !== "--run" &&
+      argument !== "--dry-run",
   );
   if (extra.length > 0 || (dryRunFlag && !runFlag)) {
-    return { exitCode: 1, error: "Usage: aiw next [--run [--dry-run]] [--json]" };
+    return { exitCode: 1, error: "Usage: aiw next [--run [--dry-run]] [--compact] [--json]" };
   }
   if (runFlag) {
     return await runNextStep(ctx, { dryRun: dryRunFlag, json: jsonOutput });
@@ -143,7 +152,11 @@ async function handleNext(ctx: CommandContext): Promise<CommandResult> {
   const advice = resolveNextStep(fs, root, aiw);
   return {
     exitCode: 0,
-    output: jsonOutput ? JSON.stringify(advice, null, 2) : formatNextStep(advice),
+    output: jsonOutput
+      ? JSON.stringify(advice, null, 2)
+      : compactOutput
+        ? formatNextStepCompact(advice)
+        : formatNextStep(advice),
   };
 }
 

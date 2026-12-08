@@ -14,10 +14,12 @@ import {
 import { composeWorkflowPrSummary, nodeGitHubBridge } from "../intelligence/github-bridge.js";
 import { suggestRepoMapContext } from "../intelligence/repo-map.js";
 import {
+  buildStageDigestContext,
   computeDigestSavings,
   digestFreshness,
   digestPath,
   formatDigestLine,
+  UPSTREAM_DIGEST_STAGES,
 } from "../sdd/digest.js";
 import {
   APPROVAL_STAGES,
@@ -74,15 +76,36 @@ function handleBrainstorm({ args, aiw, fs }: CommandContext): CommandResult {
   return { exitCode: 0, output: `Brainstorm artifact created: ${path}` };
 }
 
+function upstreamDigestsSection(
+  aiw: string,
+  fs: CommandContext["fs"],
+  stage: HumanApprovalStage,
+  skipDigests: boolean,
+): string {
+  if (skipDigests) return "";
+  const upstream = UPSTREAM_DIGEST_STAGES[stage];
+  if (!upstream || upstream.length === 0) return "";
+  return (
+    buildStageDigestContext(
+      aiw,
+      fs,
+      upstream,
+      (upstreamStage) => approvalArtifactPath(fs, aiw, upstreamStage) ?? undefined,
+    )?.markdown ?? ""
+  );
+}
+
 function handlePrd({ args, aiw, fs }: CommandContext): CommandResult {
   if (!fs.exists(join(aiw, "manifest.yml"))) return installationRequired();
   assertStageReady(aiw, fs, "product-requirements");
   const title =
     args.find((argument) => argument.startsWith("--title="))?.slice(8) || "Untitled PRD";
+  const skipDigests = args.includes("--no-digests");
   const path = stageArtifactWritePath(fs, aiw, "product-requirements");
+  const digestSection = upstreamDigestsSection(aiw, fs, "product-requirements", skipDigests);
   fs.write(
     path,
-    `# ${title}\n\n## Problem\n\n## Users\n\n## Outcomes\n\n## Non-goals\n\n## Success Signals\n\n`,
+    `# ${title}\n\n## Problem\n\n## Users\n\n## Outcomes\n\n## Non-goals\n\n## Success Signals\n\n${digestSection}`,
   );
   return { exitCode: 0, output: `Product requirements artifact created: ${path}` };
 }
@@ -123,10 +146,12 @@ function handlePr({ args, root, aiw, fs, services }: CommandContext): CommandRes
   }
   assertStageReady(aiw, fs, "pr");
   const title = explicitTitle || "Pull Request";
+  const skipDigests = args.includes("--no-digests");
   const path = stageArtifactWritePath(fs, aiw, "pr");
+  const digestSection = upstreamDigestsSection(aiw, fs, "pr", skipDigests);
   fs.write(
     path,
-    `# ${title}\n\n## PR Reference\n\n<PR number or URL, e.g. #42 or https://github.com/org/repo/pull/42>\n\n## Branch\n\n<feature branch> → <base branch>\n\n## CI Evidence\n\n<command, result, link — e.g. gh pr checks --view compact: all pass>\n\n## Review Comments\n\n<total comments, resolved evidence, and a line: unresolved: 0>\n\n## Conflict Check\n\n<merge state — clean / no conflicts, or conflicts with a resolution plan>\n\n## Merge-Ready Checklist\n\n- [ ] CI green on the PR\n- [ ] All review comments resolved (unresolved: 0)\n- [ ] No merge conflicts with the base branch\n- [ ] Human-only: branch protection and required approvals satisfied\n\n`,
+    `# ${title}\n\n## PR Reference\n\n<PR number or URL, e.g. #42 or https://github.com/org/repo/pull/42>\n\n## Branch\n\n<feature branch> → <base branch>\n\n## CI Evidence\n\n<command, result, link — e.g. gh pr checks --view compact: all pass>\n\n## Review Comments\n\n<total comments, resolved evidence, and a line: unresolved: 0>\n\n## Conflict Check\n\n<merge state — clean / no conflicts, or conflicts with a resolution plan>\n\n## Merge-Ready Checklist\n\n- [ ] CI green on the PR\n- [ ] All review comments resolved (unresolved: 0)\n- [ ] No merge conflicts with the base branch\n- [ ] Human-only: branch protection and required approvals satisfied\n\n${digestSection}`,
   );
   return {
     exitCode: 0,
@@ -140,11 +165,13 @@ function handleSpec({ args, aiw, fs }: CommandContext): CommandResult {
   const title =
     args.find((arg) => arg.startsWith("--title="))?.slice(8) || "Untitled Specification";
   const ticket = args.find((arg) => arg.startsWith("--ticket="))?.slice(9);
+  const skipDigests = args.includes("--no-digests");
   if (ticket !== undefined) validateTaskTicket(ticket);
   const path = stageArtifactWritePath(fs, aiw, "specification");
+  const digestSection = upstreamDigestsSection(aiw, fs, "specification", skipDigests);
   fs.write(
     path,
-    `# ${title}\n${ticket ? `\n> Ticket: ${ticket}\n` : ""}\n## Context\n\n## Requirements\n\n### REQ-001: Requirement title\n\n- **Description:**\n- **Acceptance criteria:**\n  - Given\n  - When\n  - Then\n\n## Non-functional Requirements\n\n## Constraints\n\n## Open Questions\n\n`,
+    `# ${title}\n${ticket ? `\n> Ticket: ${ticket}\n` : ""}\n## Context\n\n## Requirements\n\n### REQ-001: Requirement title\n\n- **Description:**\n- **Acceptance criteria:**\n  - Given\n  - When\n  - Then\n\n## Non-functional Requirements\n\n## Constraints\n\n## Open Questions\n\n${digestSection}`,
   );
   return { exitCode: 0, output: `Specification artifact created: ${path}` };
 }
@@ -161,6 +188,7 @@ async function handleAdr({
   const explicitId = args.find((arg) => arg.startsWith("--id="))?.slice(5);
   const title = args.find((arg) => arg.startsWith("--title="))?.slice(8) || "Untitled Decision";
   const skipSemantic = args.includes("--no-semantic");
+  const skipDigests = args.includes("--no-digests");
   // Unix-time (ms) default: chronological sequence, collision-resistant.
   // A monotonic guard guarantees distinct ids even within the same
   // millisecond; same-ms creations bump until the path is free.
@@ -174,9 +202,10 @@ async function handleAdr({
   const contextSection = skipSemantic
     ? undefined
     : await suggestSemanticContext(fs, aiw, title, services.embeddingProvider);
+  const digestSection = upstreamDigestsSection(aiw, fs, "technical-design", skipDigests);
   fs.write(
     path,
-    `# ADR-${id}: ${title}\n\n- **Status:** proposed\n- **Related artifacts:**\n  - .aiw/generated/specs/\n\n## Context\n\n## Alternatives\n\n1. **Alternative A** — Description and trade-offs.\n2. **Alternative B** — Description and trade-offs.\n\n## Decision\n\n## Rationale\n\n## Consequences\n\n${contextSection ?? ""}`,
+    `# ADR-${id}: ${title}\n\n- **Status:** proposed\n- **Related artifacts:**\n  - .aiw/generated/specs/\n\n## Context\n\n## Alternatives\n\n1. **Alternative A** — Description and trade-offs.\n2. **Alternative B** — Description and trade-offs.\n\n## Decision\n\n## Rationale\n\n## Consequences\n\n${contextSection ?? ""}${digestSection}`,
   );
   return { exitCode: 0, output: `Architecture decision record created: ${path}` };
 }
@@ -188,14 +217,16 @@ async function handlePlan({ args, aiw, fs, services }: CommandContext): Promise<
     args.find((arg) => arg.startsWith("--title="))?.slice(8) || "Untitled Implementation Plan";
   const skipSemantic = args.includes("--no-semantic");
   const skipMap = args.includes("--no-map");
+  const skipDigests = args.includes("--no-digests");
   const path = stageArtifactWritePath(fs, aiw, "plan");
   const contextSection = skipSemantic
     ? undefined
     : await suggestSemanticContext(fs, aiw, title, services.embeddingProvider);
   const mapSection = skipMap ? undefined : suggestRepoMapContext(fs, aiw, title);
+  const digestSection = upstreamDigestsSection(aiw, fs, "plan", skipDigests);
   fs.write(
     path,
-    `# ${title}\n\n## Linked Requirements\n\n- REQ-001: Link to the specification requirement.\n\n## Tasks\n\n- [ ] TASK-001: Implement the first increment.\n  - Requirement: REQ-001\n  - Code: src/\n  - Tests: src/**/*.test.ts\n  - Validation: npm test → exit 0\n  - Regression: <optional — touched existing behavior → the test proving it holds>\n  - Evidence: Record the passing command output and changed files.\n\n## Validation Commands\n\n- npm run check\n\n## Risks and Dependencies\n\n- Dependencies: List prerequisite tasks, packages, or decisions.\n- Risks: Record delivery, compatibility, and validation risks with mitigations.\n\n## Completion Evidence\n\n- TASK-001: Link code changes, test results, and validation output.\n\n${contextSection ?? ""}${mapSection ?? ""}`,
+    `# ${title}\n\n## Linked Requirements\n\n- REQ-001: Link to the specification requirement.\n\n## Tasks\n\n- [ ] TASK-001: Implement the first increment.\n  - Requirement: REQ-001\n  - Code: src/\n  - Tests: src/**/*.test.ts\n  - Validation: npm test → exit 0\n  - Regression: <optional — touched existing behavior → the test proving it holds>\n  - Evidence: Record the passing command output and changed files.\n\n## Validation Commands\n\n- npm run check\n\n## Risks and Dependencies\n\n- Dependencies: List prerequisite tasks, packages, or decisions.\n- Risks: Record delivery, compatibility, and validation risks with mitigations.\n\n## Completion Evidence\n\n- TASK-001: Link code changes, test results, and validation output.\n\n${digestSection}${contextSection ?? ""}${mapSection ?? ""}`,
   );
   return { exitCode: 0, output: `Implementation plan created: ${path}` };
 }
@@ -374,6 +405,7 @@ async function handleGate({
   const workflowStage = stage as HumanApprovalStage;
   const observe = args.slice(2).includes("--observe");
   const triageRequested = args.slice(2).includes("--triage");
+  const compact = args.slice(2).includes("--compact");
   if (!observe) assertStageReady(aiw, fs, workflowStage);
   const { session: gateSession, ledger: gateLedger } = readActiveWorkflow(aiw, fs);
   if (gateLedger.pendingEscalation && !observe) {
@@ -482,7 +514,9 @@ async function handleGate({
     const findings = [...gateIssues, ...pairIssues];
     return {
       exitCode: 0,
-      output: `Observe mode: gate would ${findings.length ? `fail for ${stage} (${findings.length} issue(s))` : `pass for ${stage}`}. No workflow state was changed; run aiw gate ${stage} to record the real decision. Findings logged to ${path}.`,
+      output: compact
+        ? `gate=${stage} | mode=observe | result=${findings.length ? "fail" : "pass"} | issues=${findings.length} | log=${path}`
+        : `Observe mode: gate would ${findings.length ? `fail for ${stage} (${findings.length} issue(s))` : `pass for ${stage}`}. No workflow state was changed; run aiw gate ${stage} to record the real decision. Findings logged to ${path}.`,
     };
   }
   if (gateIssues.length)
@@ -602,6 +636,19 @@ async function handleGate({
     }
   }
   fs.write(resolveWorkflowFiles(aiw, fs).ledgerPath, serializeApprovalLedger(updated));
+  if (compact) {
+    const line1 = [
+      `gate=${stage}`,
+      `result=${hasQualityGate ? "pass" : "recorded"}`,
+      "approval=required",
+      ...(advisories.length ? [`advisories=${advisories.length}`] : []),
+      ...(updated.pendingEscalation ? ["escalation=pending"] : []),
+    ].join(" | ");
+    const line2 = updated.pendingEscalation
+      ? `cmd: aiw scope accept | aiw scope keep --reason="..." (then aiw approve ${stage})`
+      : `cmd: aiw approve ${stage}`;
+    return { exitCode: 0, output: `${line1}\n${line2}` };
+  }
   return {
     exitCode: 0,
     output: `${hasQualityGate ? `Quality gate passed for ${stage}.` : `Evidence recorded for ${stage}; no automated quality gate applies.`} Human approval is still required: run aiw approve ${stage}.${resolveStageArtifact(fs, aiw, workflowStage, activeWorkflowId(fs, aiw)).legacyFallback ? ` Advisory: ${stage} artifact read from the legacy fixed path; new writes go to the workflow-scoped path.` : ""}${advisories.length ? ` ${advisories.join(" ")}` : ""}`,

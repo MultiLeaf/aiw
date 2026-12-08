@@ -270,7 +270,10 @@ export async function runRiskAssess(
   embeddingProvider?: import("../models/semantic.js").EmbeddingProvider,
 ): Promise<CommandResult> {
   const jsonRequested = args.includes("--json");
-  const parsed = parseRiskAssessArgs(args.filter((argument) => argument !== "--json"));
+  const compactRequested = args.includes("--compact");
+  const parsed = parseRiskAssessArgs(
+    args.filter((argument) => argument !== "--json" && argument !== "--compact"),
+  );
   if (!parsed) return { exitCode: 1, error: RISK_ASSESS_USAGE };
 
   const insideWorkTree = gitLines(root, ["rev-parse", "--is-inside-work-tree"]);
@@ -353,6 +356,19 @@ export async function runRiskAssess(
     if (nextCommand) envelope.next_command = nextCommand;
     if (nextAction) envelope.next_action = nextAction;
     return { exitCode: 0, output: JSON.stringify(envelope, null, 2) };
+  }
+
+  if (compactRequested) {
+    const reasonCodes = [...new Set(assessment.reasons.map((reason) => reason.code))];
+    const parts = [
+      `risk=${assessment.tier}`,
+      `paths=${assessment.changedPaths.length}`,
+      `due=${riskDue ? "yes" : "no"}`,
+      ...(reasonCodes.length > 0 ? [`reasons=${reasonCodes.join(",")}`] : []),
+      ...(coveringEvidence.length > 0 ? [`covered=${coveringEvidence.length}`] : []),
+      ...(nextCommand ? [`next=${nextCommand}`] : []),
+    ];
+    return { exitCode: 0, output: parts.join(" | ") };
   }
 
   const lines = [`risk: ${assessment.tier}`];

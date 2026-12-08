@@ -636,3 +636,23 @@ export function formatNextStep(advice: NextStepAdvice): string {
   if (advice.optionalSkipCommand) lines.push(`Optional skip: ${advice.optionalSkipCommand}`);
   return lines.join("\n");
 }
+
+/**
+ * Dense agent-oriented 2-line summary of `aiw next` (~65% fewer tokens than verbose output).
+ */
+export function formatNextStepCompact(advice: NextStepAdvice): string {
+  const header = [
+    `state=${advice.state}`,
+    ...(advice.lane ? [`lane=${advice.lane}`] : []),
+    `stage=${advice.stage ?? "none"}`,
+    `wf=${advice.workflowId ?? "none"}`,
+    ...(advice.recommendedAgents && advice.recommendedAgents.length > 0
+      ? [`agents=${advice.recommendedAgents.join(",")}(${advice.agentAccess ?? "write"})`]
+      : []),
+  ].join(" | ");
+  const cmdLine = [
+    `cmd: ${advice.command}`,
+    ...(advice.optionalSkipCommand ? [`skip: ${advice.optionalSkipCommand}`] : []),
+  ].join(" | ");
+  return `${header}\n${cmdLine}`;
+}
