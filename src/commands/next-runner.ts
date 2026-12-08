@@ -12,18 +12,25 @@ const HIGH_RISK_TITLE_PATTERN =
   /\b(auth|security|secret|token|migration|schema|database|breaking|refactor|architecture|concurrency|payment|billing|deploy|release)\b/i;
 
 export type AutoLaneDecision = {
-  lane: "light" | "full";
+  lane: "light" | "adaptive" | "full";
   reason: string;
   riskTier?: "passive" | "medium" | "high";
   changedPaths: number;
 };
 
+const AIW_MANAGED_PATH_PATTERN =
+  /^(?:\.aiw|\.agents|\.claude|\.cursor|\.gemini)\/|^\.context\/adrs\/INDEX\.md$/;
+
 /**
- * Deterministically selects `light` vs `full` lane for `aiw task start --auto`.
- * Biased toward `full`: only picks `light` when signals are clearly passive/low-risk.
+ * Deterministically selects `light`, `adaptive`, or `full` lane for `aiw task start --auto`.
+ * - Clearly passive/docs/chore -> `light`
+ * - High-risk diff or high-risk title keywords -> `full`
+ * - Clean working tree or medium diff without high-risk signals -> `adaptive` (scales on real evidence)
  */
 export function classifyAutoLane(root: string, fs: FileSystem, title?: string): AutoLaneDecision {
-  const paths = collectWorkingTreeChanges(root) ?? [];
+  const paths = (collectWorkingTreeChanges(root) ?? []).filter(
+    (path) => !AIW_MANAGED_PATH_PATTERN.test(path.replaceAll("\\", "/")),
+  );
   const highRiskTitle = Boolean(title && HIGH_RISK_TITLE_PATTERN.test(title));
   const lowRiskTitle = Boolean(title && LOW_RISK_TITLE_PATTERN.test(title));
 
@@ -44,13 +51,21 @@ export function classifyAutoLane(root: string, fs: FileSystem, title?: string): 
       .slice(0, 2)
       .map((reason) => reason.code)
       .join(", ");
+    if (assessment.tier === "high" || highRiskTitle) {
+      return {
+        lane: "full",
+        riskTier: assessment.tier,
+        changedPaths: paths.length,
+        reason: highRiskTitle
+          ? `auto: high-risk task scope in title (working tree risk tier: ${assessment.tier})`
+          : `auto: working-tree risk tier is ${assessment.tier}${detail ? ` (${detail})` : ""}`,
+      };
+    }
     return {
-      lane: "full",
+      lane: "adaptive",
       riskTier: assessment.tier,
       changedPaths: paths.length,
-      reason: highRiskTitle
-        ? `auto: high-risk task scope in title (working tree risk tier: ${assessment.tier})`
-        : `auto: working-tree risk tier is ${assessment.tier}${detail ? ` (${detail})` : ""}`,
+      reason: `auto: adaptive lane for medium-risk working tree (${paths.length} path(s)); scales stages on evidence`,
     };
   }
 
@@ -62,12 +77,19 @@ export function classifyAutoLane(root: string, fs: FileSystem, title?: string): 
     };
   }
 
+  if (highRiskTitle) {
+    return {
+      lane: "full",
+      changedPaths: 0,
+      reason: "auto: high-risk scope keywords detected in title",
+    };
+  }
+
   return {
-    lane: "full",
+    lane: "adaptive",
     changedPaths: 0,
-    reason: highRiskTitle
-      ? "auto: high-risk scope keywords detected in title"
-      : "auto: default full lane (no passive diff signals; use --lane=light for small changes)",
+    reason:
+      "auto: adaptive lane (starts light and scales stages on real scope/risk evidence via `aiw scope check`)",
   };
 }
 
@@ -175,6 +197,39 @@ export async function runNextStep(
         ...(title ? [`--title=${title}`] : []),
       ];
       return await runSubcommand(startArgs);
+    }
+
+    if (advice.state === "scope-escalation-pending") {
+      if (options.dryRun) {
+        return {
+          exitCode: 0,
+          output: options.json
+            ? JSON.stringify({ ...advice, dryRun: true, requiresHuman: true }, null, 2)
+            : formatRunPreview(advice, undefined, true),
+        };
+      }
+      if (!ask) {
+        return {
+          exitCode: 1,
+          error: `Scope escalation awaits human decision. ${advice.reason}\nRun: ${advice.command}`,
+        };
+      }
+      const decision = (
+        await ask(
+          `Scope growth detected (${advice.reason}). [a]ccept escalation / [k]eep current plan / [q]uit: `,
+        )
+      )
+        .trim()
+        .toLowerCase();
+      if (decision === "a" || decision === "accept") {
+        return await runSubcommand(["scope", "accept"]);
+      }
+      if (decision === "k" || decision === "keep") {
+        const reason = (await ask("Reason for keeping current plan without escalating: ")).trim();
+        if (!reason) return { exitCode: 1, error: "Reason is required to keep current scope." };
+        return await runSubcommand(["scope", "keep", `--reason=${reason}`]);
+      }
+      return { exitCode: 0, output: "No scope decision recorded; workflow unchanged." };
     }
 
     if (advice.state === "light-evidence-needed") {

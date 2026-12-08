@@ -16,11 +16,29 @@ export function escapeHtml(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
+function renderScopeEscalationBanner(
+  active: NonNullable<DashboardModel["workflow"]>,
+  csrfToken?: string,
+): string {
+  const esc = active.pendingEscalation;
+  if (!esc) return "";
+  const reasons = esc.reasons.map((item) => `<li>${escapeHtml(item)}</li>`).join("");
+  const stages = esc.suggestedStages.length ? esc.suggestedStages.join(", ") : "plan review";
+  let actions = "";
+  if (csrfToken && active.status === "active") {
+    const csrfInput = `<input type="hidden" name="csrf" value="${escapeHtml(csrfToken)}">`;
+    const acceptForm = `<form method="post" action="/workflow/scope-accept" class="inline-form">${csrfInput}<button type="submit">Accept escalation &amp; update plan</button></form>`;
+    const keepForm = `<form method="post" action="/workflow/scope-keep" class="inline-form reject-form">${csrfInput}<input name="reason" placeholder="Reason to keep current plan" maxlength="500" required><button type="submit" class="btn-secondary">Keep current plan</button></form>`;
+    actions = `<div class="stage-actions">${acceptForm}${keepForm}</div>`;
+  }
+  return `<div class="stage-card"><div class="stage-card-head"><div><strong>Scope Escalation Proposed</strong> <span class="badge badge-warn">${escapeHtml(esc.zone)} · ${escapeHtml(esc.riskTier)}</span> <span class="badge">${escapeHtml(esc.evaluator)}</span>${esc.reviewDepth ? ` <span class="badge">review: ${escapeHtml(esc.reviewDepth)}</span>` : ""}</div>${actions}</div><p class="wf-next">Footprint: ${esc.files.length} file(s), ${esc.modules.length} module(s). Proposed stages: <code>${escapeHtml(stages)}</code></p><ul class="compact">${reasons}</ul></div>`;
+}
+
 function renderWorkflowSection(model: DashboardModel, csrfToken?: string): string {
   const active = model.workflow ?? null;
   const workflows = model.workflows ?? [];
   const activeBlock = active
-    ? `<div class="wf-head"><div><strong>${escapeHtml(active.workflowId)}</strong> <span class="badge">${escapeHtml(active.status)}</span> <span class="badge">${escapeHtml(active.process)} · ${escapeHtml(active.lane)}</span>${active.branch ? ` <span class="badge">${escapeHtml(active.branch)}</span>` : ""}${active.ticket ? ` <span class="badge">${escapeHtml(active.ticket)}</span>` : ""}</div><small>${active.resolvedStages}/${active.totalStages} stages</small></div><p class="wf-next">${escapeHtml(active.nextAction)}</p><div class="stages">${active.stages
+    ? `<div class="wf-head"><div><strong>${escapeHtml(active.workflowId)}</strong> <span class="badge">${escapeHtml(active.status)}</span> <span class="badge">${escapeHtml(active.process)} · ${escapeHtml(active.lane)}</span>${active.branch ? ` <span class="badge">${escapeHtml(active.branch)}</span>` : ""}${active.ticket ? ` <span class="badge">${escapeHtml(active.ticket)}</span>` : ""}</div><small>${active.resolvedStages}/${active.totalStages} stages</small></div><p class="wf-next">${escapeHtml(active.nextAction)}</p>${renderScopeEscalationBanner(active, csrfToken)}<div class="stages">${active.stages
         .map(
           (stage) =>
             `<span class="stage stage-${escapeHtml(stage.status)}">${escapeHtml(stage.stage)}: ${escapeHtml(stage.status)}</span>`,
@@ -45,7 +63,10 @@ function renderStageControls(
   active: NonNullable<DashboardModel["workflow"]>,
   csrfToken?: string,
 ): string {
-  const interactive = Boolean(csrfToken) && active.status === "active" && active.lane === "full";
+  const interactive =
+    Boolean(csrfToken) &&
+    active.status === "active" &&
+    (active.lane === "full" || active.lane === "adaptive");
   const rows = active.stages
     .filter(
       (stage) =>

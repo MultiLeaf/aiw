@@ -28,9 +28,11 @@ import {
   skipOptionalStage,
   stageFingerprint,
   type ApprovalLedger,
+  type StoredWorkflowLane,
   type WorkflowProcess,
   type WorkflowSession,
 } from "./human-approval.js";
+import { DEFAULT_ADAPTIVE_INITIAL_STAGES } from "./adaptive-scope.js";
 import { assessRisk, collectWorkingTreeChanges, hasCoveringTest } from "./risk-assess.js";
 import { parseTraceabilityGraph } from "./traceability.js";
 import type { CommandResult, FileSystem, HumanApprovalStage } from "../core/types.js";
@@ -187,8 +189,9 @@ export function beginWorkflowSession(
     id?: string;
     ticket?: string;
     title?: string;
-    lane?: "light";
+    lane?: StoredWorkflowLane;
     laneReason?: string;
+    activeStages?: HumanApprovalStage[];
     process?: WorkflowProcess;
     rejectionBudget?: number;
     skipStages?: HumanApprovalStage[];
@@ -238,13 +241,27 @@ export function beginWorkflowSession(
     ...(options.title ? { title: options.title } : {}),
     ...(options.lane === "light" && options.laneReason
       ? { lane: "light" as const, laneReason: options.laneReason }
-      : {}),
+      : options.lane === "adaptive"
+        ? {
+            lane: "adaptive" as const,
+            ...(options.laneReason ? { laneReason: options.laneReason } : {}),
+          }
+        : {}),
     ...(scoped && scope ? { branch: scope.branch, scopeKey: scope.scopeKey } : {}),
   };
   let ledger = createApprovalLedger(workflowId, {
     ...(options.lane === "light" && options.laneReason
       ? { lane: "light" as const, laneReason: options.laneReason }
-      : {}),
+      : options.lane === "adaptive"
+        ? {
+            lane: "adaptive" as const,
+            ...(options.laneReason ? { laneReason: options.laneReason } : {}),
+            activeStages:
+              options.activeStages && options.activeStages.length > 0
+                ? options.activeStages
+                : [...DEFAULT_ADAPTIVE_INITIAL_STAGES],
+          }
+        : {}),
     ...(options.process && options.process !== "feature" ? { process: options.process } : {}),
     ...(options.rejectionBudget !== undefined ? { rejectionBudget: options.rejectionBudget } : {}),
   });
