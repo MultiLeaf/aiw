@@ -56,7 +56,7 @@ export const STAGE_ROLE_MAP: Readonly<Record<HumanApprovalStage, StageRoleAssign
   },
   plan: {
     primary: ["technical-architect"],
-    supporting: ["test-engineer"],
+    supporting: ["test-engineer", "scope-assessor"],
     access: "write",
     guidance: "Break approved requirements into ordered, independently verifiable TASK-### items.",
   },

@@ -143,6 +143,7 @@ const CATALOG: Capability[] = [
     resources: local([
       { type: "skills", id: "implementation-planning" },
       { type: "agents", id: "technical-architect" },
+      { type: "agents", id: "scope-assessor" },
       { type: "templates", id: "implementation-plan" },
     ]),
     requires: ["requirements-specification"],

@@ -27,7 +27,12 @@ import {
   type UsageSidecarSummary,
 } from "../observability/usage-sidecar.js";
 import { resolveStageArtifact } from "../sdd/artifact-paths.js";
-import { effectiveLane, parseApprovalLedger, parseWorkflowSession } from "../sdd/human-approval.js";
+import {
+  effectiveLane,
+  parseApprovalLedger,
+  parseWorkflowSession,
+  type EffectiveWorkflowLane,
+} from "../sdd/human-approval.js";
 import { parseTraceabilityGraph } from "../sdd/traceability.js";
 import { buildWorkflowSummary, type WorkflowSummaryModel } from "../sdd/workflow-lifecycle.js";
 import { listWorkflowSessions, resolveWorkflowFiles } from "../sdd/workflow-scope.js";
@@ -47,7 +52,7 @@ export type DashboardWorkflowListItem = {
   scopeKey: string;
   branch?: string;
   current: boolean;
-  lane: "full" | "light";
+  lane: EffectiveWorkflowLane;
   ticket?: string;
   title?: string;
 };

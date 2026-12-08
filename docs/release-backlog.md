@@ -112,3 +112,13 @@ Derived from the 37-run empirical benchmark on `@multileaf/ai-workflow@1.4.0` ([
 - [x] **V141-002** Eliminate bare `aiw` CLI assumptions in generated root context files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`), using `npx --no-install aiw` / `npx @multileaf/ai-workflow` so harnesses without a global `aiw` binary never waste turns on `exit=127` recovery errors.
 - [x] **V141-003** Scope standing rules with tighter `globs` (especially `documentation-policy` scoped to `docs/**`, `README.md`, `CHANGELOG.md`) and slim standing root context for small/localized tasks so thorough agents do not incur unprompted doc/changelog churn or token overhead on code-only tasks.
 - [x] **V141-004** Position local embeddings explicitly as an advanced opt-in for large repositories (>300–500 source files) or opaque legacy codebases, defaulting medium/small repos to zero-cost BM25 lexical search + native harness search while guiding clear `light` vs `full` lane proportionality.
+
+## Version 1.5.0 — Adaptive Workflow Engine & Structural Context
+
+Replaces static upfront lane guessing with an evidence-driven **adaptive workflow engine**, complemented by zero-Ollama structural context and agent-efficient execution:
+
+- [x] **V150-001** Build the hybrid adaptive scope evaluation engine (`src/sdd/adaptive-scope.ts`), additive `adaptive` ledger/session state (`activeStages`, `pendingEscalation`, `acknowledgedScope`, `scopeRevisions`), gray-zone cascade (`aiw decision` → `scope-assessor` `modelTier: fast` subagent → direct human fallback), and the bundled read-only `resources/agents/scope-assessor.md` agent.
+- [ ] **V150-002** Add `aiw scope <check|accept|keep>` CLI commands and wire adaptive scope re-evaluation across `aiw task start --auto`/`--lane=adaptive`, `aiw next`, `aiw gate`, risk-scaled review depth (`low` → verify only, `medium` → standard review, `high` → adversarial review + traceability), `aiw ui`, and skills (`ai-init`, `ticket`, `tdd-development`).
+- [ ] **V150-003** Add a zero-Ollama structural Repo Map (`aiw map`, `.aiw/repo-map.yml` built during `aiw scan`) extracting module exports, signatures, and cross-module dependencies in `<200ms` to inform `aiw scope check`, `plan`, and `diagnosis` without embedding overhead.
+- [ ] **V150-004** Add `--compact` agent-oriented output mode on high-frequency commands (`next`, `status`, `gate`, `risk assess`, `scope check`) and automatic stage digest injection across scaffolds and subagent briefs to cut multi-stage token usage.
+- [ ] **V150-005** Run Benchmark v2 evaluating Baseline vs AIW `adaptive` vs AIW `full` on ambiguous multi-module features (6–12 files), forced compaction recovery sessions, and seeded bugs/security defects to empirically validate quality gains and token savings.

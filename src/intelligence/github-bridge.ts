@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { resolveStageArtifact } from "../sdd/artifact-paths.js";
-import { effectiveLane, processStages } from "../sdd/human-approval.js";
+import { effectiveLane, processStages, type EffectiveWorkflowLane } from "../sdd/human-approval.js";
 import { assessRisk, collectWorkingTreeChanges, hasCoveringTest } from "../sdd/risk-assess.js";
 import { parseTraceabilityGraph } from "../sdd/traceability.js";
 import type { FileSystem } from "../core/types.js";
@@ -147,7 +147,7 @@ export function composeWorkflowPrSummary(
   let ticket: string | undefined;
   let workflowId: string | undefined;
   let sessionTitle: string | undefined;
-  let lane: "light" | "full" | undefined;
+  let lane: EffectiveWorkflowLane | undefined;
   const stageLines: string[] = [];
   const traceLines: string[] = [];
   const verificationLines: string[] = [];
