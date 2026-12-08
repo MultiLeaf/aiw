@@ -12,6 +12,7 @@ import {
   type AiProviderUsage,
 } from "../models/interpreter.js";
 import { profileProject } from "../intelligence/profile.js";
+import { buildRepoMap, REPO_MAP_PATH, serializeRepoMap } from "../intelligence/repo-map.js";
 import { scanProject } from "../intelligence/scanner.js";
 import {
   buildSemanticIndex,
@@ -64,8 +65,13 @@ export async function handleScan(ctx: CommandContext): Promise<CommandResult> {
     }
   } else interpreterModel = "host-injected";
   const modelUsage: { label: string; tokens: number; detail: string; model: string }[] = [];
+  let cachedScan: Awaited<ReturnType<typeof scanProject>> | undefined;
+  const getScan = async (): Promise<Awaited<ReturnType<typeof scanProject>>> => {
+    cachedScan ??= await (services.scanner?.scan(root) ?? scanProject(root));
+    return cachedScan;
+  };
   if (interpreter) {
-    const scan = await (services.scanner?.scan(root) ?? scanProject(root));
+    const scan = await getScan();
     let scopedFiles = scan.files;
     let priorityFiles: string[] | undefined;
     const contextConfig = loadSemanticConfig(fs, aiw);
@@ -136,6 +142,22 @@ export async function handleScan(ctx: CommandContext): Promise<CommandResult> {
     join(aiw, "profile.yml"),
     `schema: 1\nstatus: scanned\nfacts:\n${evidence}\nruntime:\n  languages: [${profile.runtime.languages.join(", ")}]\nframeworks: [${profile.frameworks.join(", ")}]\npackage_manager: ${profile.packageManager}\nquality:\n  linter: ${profile.quality.linter?.name ?? "unknown"}\n  linter_command: ${profile.quality.linter?.command ?? "unknown"}\n  formatter: ${profile.quality.formatter?.name ?? "unknown"}\n  formatter_command: ${profile.quality.formatter?.command ?? "unknown"}\n  typecheck: ${profile.quality.typecheck?.name ?? "unknown"}\n  typecheck_command: ${profile.quality.typecheck?.command ?? "unknown"}\ntesting: ${profile.testing?.name ?? "unknown"}\ntesting_command: ${profile.testing?.command ?? "unknown"}\nci: [${profile.ci.join(", ")}]\nworkspaces: [${profile.workspaces.join(", ")}]\nproject_modules: ${JSON.stringify(profile.modules ?? [])}\npolicies:\n  artifact_language: en\n`,
   );
+  try {
+    const mapScan = await getScan();
+    const repoMap = await buildRepoMap(mapScan.files, async (file) => {
+      const absolute = join(root, file);
+      try {
+        return new TextDecoder("utf-8", { fatal: true }).decode(
+          fs.readBytes?.(absolute) ?? Buffer.from(fs.read(absolute), "utf8"),
+        );
+      } catch {
+        return undefined;
+      }
+    });
+    fs.write(join(aiw, REPO_MAP_PATH), serializeRepoMap(repoMap));
+  } catch (error) {
+    debugLog("intelligence", "repo map generation skipped during scan", error);
+  }
   const advisories: string[] = [];
   const semanticConfig = loadSemanticConfig(fs, aiw);
   if (semanticConfig?.enabled) {
@@ -160,7 +182,7 @@ export async function handleScan(ctx: CommandContext): Promise<CommandResult> {
           }
         }
         let buildStats: SemanticIndexBuildStats | undefined;
-        const scanFiles = await (services.scanner?.scan(root) ?? scanProject(root));
+        const scanFiles = await getScan();
         const index = await buildSemanticIndex(
           scanFiles.files,
           async (file) => {

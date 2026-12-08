@@ -1,5 +1,10 @@
 import { join } from "node:path";
 import type { CommandResult } from "../core/types.js";
+import {
+  computeBlastRadius,
+  loadRepoMap,
+  type RepoMapBlastRadius,
+} from "../intelligence/repo-map.js";
 import { createOllamaDecisionProvider, loadDecisionConfig } from "../models/decision.js";
 import {
   evaluateAdaptiveScope,
@@ -27,11 +32,16 @@ const USAGE =
 
 const VALID_PHASES = new Set<AdaptiveScopePhase>(["intake", "pre-edit", "post-edit"]);
 
-function formatScopeEvaluation(evaluation: AdaptiveScopeEvaluation, recorded: boolean): string {
+function formatScopeEvaluation(
+  evaluation: AdaptiveScopeEvaluation,
+  recorded: boolean,
+  blastRadius?: RepoMapBlastRadius,
+): string {
   const lines = [
     `Adaptive scope check (${evaluation.phase}): zone=${evaluation.zone} | action=${evaluation.action} | evaluator=${evaluation.evaluator}`,
     `  footprint: ${evaluation.nonTestFiles.length} source file(s) (${evaluation.files.length} total) across ${evaluation.modules.length} module(s)${evaluation.modules.length ? ` [${evaluation.modules.join(", ")}]` : ""}`,
     `  risk: ${evaluation.riskTier}${evaluation.riskCategories.length ? ` (${evaluation.riskCategories.join(", ")})` : ""} | review depth: ${evaluation.reviewDepth}`,
+    ...(blastRadius ? [`  ${blastRadius.summary}`] : []),
   ];
   if (evaluation.reasons.length > 0) {
     lines.push("  reasons:");
@@ -153,12 +163,19 @@ export async function handleScope(ctx: CommandContext): Promise<CommandResult> {
       : (services.decisionProvider ??
         (decisionConfig?.enabled ? createOllamaDecisionProvider(decisionConfig) : undefined));
 
+    const repoMap = files.length > 0 ? loadRepoMap(fs, aiw) : undefined;
+    const blastRadius =
+      repoMap && files.length > 0 ? computeBlastRadius(repoMap, files) : undefined;
+    const combinedDiffSummary = [options["diff-summary"], blastRadius?.summary]
+      .filter(Boolean)
+      .join("\n");
+
     const evaluation = await evaluateAdaptiveScope(
       {
         phase,
         title: options.title ?? activeSessionTitle,
         description: options.description,
-        diffSummary: options["diff-summary"],
+        diffSummary: combinedDiffSummary || undefined,
         files,
         hasCoveringTest: hasCoveringTest(root, fs),
         currentActiveStages,
@@ -186,8 +203,12 @@ export async function handleScope(ctx: CommandContext): Promise<CommandResult> {
     return {
       exitCode: 0,
       output: jsonOutput
-        ? JSON.stringify({ ...evaluation, recorded }, null, 2)
-        : formatScopeEvaluation(evaluation, recorded),
+        ? JSON.stringify(
+            { ...evaluation, recorded, ...(blastRadius ? { blastRadius } : {}) },
+            null,
+            2,
+          )
+        : formatScopeEvaluation(evaluation, recorded, blastRadius),
     };
   }
 

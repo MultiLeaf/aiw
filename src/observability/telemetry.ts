@@ -103,6 +103,7 @@ export const TELEMETRY_COMMANDS: ReadonlySet<string> = new Set([
   "heartbeat",
   "hooks",
   "install",
+  "map",
   "mcp",
   "migrate",
   "next",
