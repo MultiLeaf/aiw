@@ -244,14 +244,22 @@ function computeSuggestedStages(params: {
   riskTier: "passive" | "medium" | "high";
   criticalCategories: string[];
   needsDesign: boolean;
+  repeatedTestFailures?: boolean;
   currentActiveStages: readonly HumanApprovalStage[];
 }): {
   suggestedStages: HumanApprovalStage[];
   reviewDepth: AdaptiveReviewDepth;
   requiresPlanRevision: boolean;
 } {
-  const { phase, nonTestFilesCount, modulesCount, riskTier, criticalCategories, needsDesign } =
-    params;
+  const {
+    phase,
+    nonTestFilesCount,
+    modulesCount,
+    riskTier,
+    criticalCategories,
+    needsDesign,
+    repeatedTestFailures,
+  } = params;
   const active = new Set<HumanApprovalStage>(params.currentActiveStages);
   const candidates = new Set<HumanApprovalStage>();
   let reviewDepth: AdaptiveReviewDepth = "none";
@@ -288,10 +296,22 @@ function computeSuggestedStages(params: {
       candidates.add("traceability");
       reviewDepth = "adversarial";
       if (nonTestFilesCount >= 5 || modulesCount >= 3) requiresPlanRevision = true;
-    } else if (riskTier === "medium" || nonTestFilesCount >= 3 || modulesCount >= 2) {
+    } else if (
+      riskTier === "medium" ||
+      nonTestFilesCount >= 3 ||
+      modulesCount >= 2 ||
+      repeatedTestFailures
+    ) {
       candidates.add("review");
       reviewDepth = "standard";
-      if (nonTestFilesCount >= 5 || modulesCount >= 3) requiresPlanRevision = true;
+      if (nonTestFilesCount >= 5 || modulesCount >= 3 || repeatedTestFailures) {
+        if (repeatedTestFailures) candidates.add("plan");
+        requiresPlanRevision = true;
+      }
+    }
+    if (repeatedTestFailures) {
+      candidates.add("plan");
+      requiresPlanRevision = true;
     }
   }
 
@@ -424,6 +444,7 @@ export function evaluateDeterministicScope(
       riskTier: risk.tier,
       criticalCategories,
       needsDesign: false,
+      repeatedTestFailures: testFailures >= config.maxTestFailuresBeforeEscalate,
       currentActiveStages: activeStages,
     });
     return {
