@@ -10,6 +10,11 @@ import {
   serializeContextBench,
 } from "../context/context-benchmark.js";
 import {
+  auditStaticContext,
+  formatStaticContextAudit,
+  formatStaticContextAuditCompact,
+} from "../context/static-context-audit.js";
+import {
   createSummaryCache,
   isSummaryFresh,
   parseSummaryCache,
@@ -139,9 +144,64 @@ function handleContextBench({ args, root, aiw, fs }: CommandContext): CommandRes
   return { exitCode: 0, output: lines.join("\n") };
 }
 
+function handleContextAudit({ args, root, fs }: CommandContext): CommandResult {
+  const compact = args.includes("--compact");
+  const json = args.includes("--json");
+  const strict = args.includes("--strict");
+  const budgetPctRaw = args.find((arg) => arg.startsWith("--budget-pct="))?.slice(13);
+  const windowRaw = args.find((arg) => arg.startsWith("--window="))?.slice(9);
+
+  let budgetPct: number | undefined;
+  if (budgetPctRaw !== undefined) {
+    budgetPct = Number(budgetPctRaw);
+    if (!Number.isFinite(budgetPct) || budgetPct <= 0 || budgetPct > 100) {
+      return {
+        exitCode: 1,
+        error: "Invalid --budget-pct value: must be a positive number between 0 and 100.",
+      };
+    }
+  }
+
+  let windowTokens: number | undefined;
+  if (windowRaw !== undefined) {
+    windowTokens = Number(windowRaw);
+    if (!Number.isFinite(windowTokens) || windowTokens <= 0) {
+      return {
+        exitCode: 1,
+        error: "Invalid --window value: must be a positive integer token count.",
+      };
+    }
+  }
+
+  const report = auditStaticContext(root, fs, {
+    ...(budgetPct !== undefined ? { budgetPct } : {}),
+    ...(windowTokens !== undefined ? { windowTokens } : {}),
+    aiwMcpTokens: measureMcpToolOverhead().estimatedTokensPerTurn,
+  });
+
+  const output = json
+    ? JSON.stringify(report, null, 2)
+    : compact
+      ? formatStaticContextAuditCompact(report)
+      : formatStaticContextAudit(report);
+
+  if (strict && report.status === "exceeded") {
+    return {
+      exitCode: 1,
+      error: `Static context budget exceeded (${report.totals.fixedStartupTokens} > ${report.budgetTokens} est. tokens).`,
+      output,
+    };
+  }
+
+  return { exitCode: 0, output };
+}
+
 async function handleContext(ctx: CommandContext): Promise<CommandResult> {
   const { args, root, aiw, fs } = ctx;
   const sub = args[1];
+  if (sub === "audit") {
+    return handleContextAudit({ ...ctx, args: ["context-audit", ...args.slice(2)] });
+  }
   if (sub === "bench") {
     return handleContextBench({ ...ctx, args: ["context-bench", ...args.slice(2)] });
   }
@@ -214,7 +274,7 @@ async function handleContext(ctx: CommandContext): Promise<CommandResult> {
   return {
     exitCode: 1,
     error:
-      "Usage: aiw context [get|set|bench|summary|quality|digest] [--layer=project --content=text] [--stage=<name>] [--budget=tokens]",
+      "Usage: aiw context [get|set|audit|bench|summary|quality|digest] [--layer=project --content=text] [--stage=<name>] [--budget=tokens]",
   };
 }
 

@@ -116,7 +116,7 @@ export const HELP_OUTPUT = [
   "  aiw evaluate | proposals <list|show|approve|reject|suppress> | rules-candidates",
   "",
   "Context, usage & runtime:",
-  "  aiw context [get|set|bench|summary|quality|digest] [--layer=name --content=text] [--stage=name]",
+  "  aiw context [get|set|audit|bench|summary|quality|digest] [--layer=name --content=text] [--stage=name] [--budget-pct=N] [--compact] [--json]",
   "  aiw usage <record|import|report|tasks|cost|tokens> [options]",
   "  aiw orchestrate --plan=path [--execute] [--runner=cli] [--timeout-ms=ms] [--isolate] [--cleanup] [--max-parallel=number] | orchestrate --from-plan [--out=path]",
   "  aiw ui [--port=number] | mcp [serve|config|install|status] [--target=target] [--dry-run]",
