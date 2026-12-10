@@ -67,7 +67,8 @@ describe("curated stack packs registry CLI integration", () => {
       nodeFileSystem,
     );
     expect(applied.exitCode).toBe(0);
-    expect(existsSync(join(cwd, ".claude/skills/prisma-data-access/SKILL.md"))).toBe(true);
+    expect(existsSync(join(cwd, ".aiw/resources/skills/prisma-data-access/SKILL.md"))).toBe(true);
+    expect(existsSync(join(cwd, ".claude/skills/prisma-data-access/SKILL.md"))).toBe(false);
     expect(existsSync(join(cwd, ".claude/agents/prisma-engineer.md"))).toBe(true);
     expect(existsSync(join(cwd, ".claude/rules/data-access-policy.md"))).toBe(true);
   });

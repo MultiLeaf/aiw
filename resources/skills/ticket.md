@@ -1,6 +1,13 @@
 ---
 name: ticket
 description: Start a feature directly from a ticket or specific requirement without a brainstorming phase.
+exposure: core
+scope:
+  lanes: [light, adaptive, full]
+permissions:
+  mode: write
+limits:
+  maxTokens: 2000
 ---
 
 # Ticket-Driven Task

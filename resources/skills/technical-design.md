@@ -1,6 +1,14 @@
 ---
 name: technical-design
 description: Design modular technical solutions from approved requirements.
+exposure: on-demand
+scope:
+  lanes: [adaptive, full]
+  stages: [technical-design]
+permissions:
+  mode: write
+limits:
+  maxTokens: 2000
 ---
 
 # Technical Design

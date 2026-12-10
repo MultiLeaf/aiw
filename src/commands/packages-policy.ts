@@ -1,6 +1,27 @@
+import { readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { isTarget } from "../adapters/adapter.js";
-import { APPROVAL_STAGES, authorizeRetry, serializeApprovalLedger } from "../sdd/human-approval.js";
+import { isTarget, type SkillExposure, type SkillLane } from "../adapters/adapter.js";
+import {
+  APPROVAL_STAGES,
+  authorizeRetry,
+  effectiveLane,
+  processStages,
+  serializeApprovalLedger,
+} from "../sdd/human-approval.js";
+import {
+  clearActiveSkillGuard,
+  discoverCatalogSkills,
+  evaluateSkillToolPermission,
+  filterCatalogSkills,
+  formatLoadedSkill,
+  formatSkillList,
+  loadScopedSkill,
+  measureSkillIndexOverhead,
+  parseHookToolPayload,
+  readActiveSkillGuard,
+  writeActiveSkillGuard,
+  type ActiveSkillGuard,
+} from "../sdd/skill-router.js";
 import { parseLock, resolvePackage, serializeLock } from "../packages/lockfile.js";
 import { parseManifest } from "../core/manifest.js";
 import { resolveWorkflowFiles } from "../sdd/workflow-scope.js";
@@ -77,6 +98,27 @@ import { runBundledUpdate } from "./sync-helpers.js";
 import type { CommandContext, CommandHandler } from "./types.js";
 import { readActiveWorkflow } from "../sdd/workflow-state.js";
 
+function activeWorkflowScopeContext(
+  fs: CommandContext["fs"],
+  aiw: string,
+): { lane?: SkillLane; stage?: HumanApprovalStage } {
+  try {
+    const active = readActiveWorkflow(aiw, fs);
+    const lane = effectiveLane(active.session);
+    const stage = processStages(active.ledger).find(
+      (candidate) =>
+        active.ledger.stages[candidate]?.status !== "approved" &&
+        active.ledger.stages[candidate]?.status !== "skipped",
+    );
+    return {
+      lane: lane as SkillLane,
+      ...(stage ? { stage } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
 async function handleSkills({
   args,
   root,
@@ -84,8 +126,175 @@ async function handleSkills({
   fs,
   services,
 }: CommandContext): Promise<CommandResult> {
-  if (!fs.exists(join(aiw, "manifest.yml"))) return installationRequired();
   const action = args[1];
+  if (action === "list") {
+    const stageRaw = args.find((arg) => arg.startsWith("--stage="))?.slice(8);
+    if (stageRaw && !(APPROVAL_STAGES as readonly string[]).includes(stageRaw)) {
+      return { exitCode: 1, error: `Unknown workflow stage: ${stageRaw}` };
+    }
+    const laneRaw = args.find((arg) => arg.startsWith("--lane="))?.slice(7);
+    if (laneRaw && laneRaw !== "light" && laneRaw !== "adaptive" && laneRaw !== "full") {
+      return { exitCode: 1, error: `Unknown lane: ${laneRaw} (expected light, adaptive, or full)` };
+    }
+    const exposureRaw = args.find((arg) => arg.startsWith("--exposure="))?.slice(11);
+    if (
+      exposureRaw &&
+      exposureRaw !== "core" &&
+      exposureRaw !== "on-demand" &&
+      exposureRaw !== "all"
+    ) {
+      return {
+        exitCode: 1,
+        error: `Unknown exposure: ${exposureRaw} (expected core, on-demand, or all)`,
+      };
+    }
+    const pathArg =
+      args.find((arg) => arg.startsWith("--path="))?.slice(7) ??
+      args.find((arg) => arg.startsWith("--paths="))?.slice(8);
+    const paths = pathArg
+      ? pathArg
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean)
+      : undefined;
+    const query = args.find((arg) => arg.startsWith("--query="))?.slice(8);
+    const installedOnly = args.includes("--installed");
+    const compact = args.includes("--compact");
+    const json = args.includes("--json");
+
+    const catalog = discoverCatalogSkills(fs, aiw, { includeBundled: !installedOnly });
+    const filtered = filterCatalogSkills(catalog, {
+      ...(stageRaw ? { stage: stageRaw as HumanApprovalStage } : {}),
+      ...(laneRaw ? { lane: laneRaw as SkillLane } : {}),
+      ...(paths ? { paths } : {}),
+      ...(exposureRaw ? { exposure: exposureRaw as SkillExposure | "all" } : {}),
+      ...(query ? { query } : {}),
+    });
+    const overhead = measureSkillIndexOverhead(catalog);
+    if (json) {
+      return {
+        exitCode: 0,
+        output: JSON.stringify(
+          {
+            overhead,
+            skills: filtered.map((item) => ({
+              id: item.id,
+              name: item.name,
+              description: item.description,
+              exposure: item.exposure,
+              ...(item.scope ? { scope: item.scope } : {}),
+              ...(item.permissions ? { permissions: item.permissions } : {}),
+              ...(item.limits ? { limits: item.limits } : {}),
+              source: item.source,
+              path: item.path,
+              estimatedTokens: item.estimatedTokens,
+            })),
+          },
+          null,
+          2,
+        ),
+      };
+    }
+    return {
+      exitCode: 0,
+      output: formatSkillList(filtered, overhead, compact),
+    };
+  }
+
+  if (action === "load") {
+    const skillFlag = args.find((arg) => arg.startsWith("--skill="))?.slice(8);
+    const positional = args.slice(2).find((arg) => !arg.startsWith("-"));
+    const skillName = skillFlag ?? positional;
+    if (!skillName) {
+      return {
+        exitCode: 1,
+        error:
+          "Usage: aiw skills load <name> [--stage=<stage>] [--lane=<lane>] [--path=<file>] [--compact] [--json] [--no-activate]",
+      };
+    }
+    const stageRaw = args.find((arg) => arg.startsWith("--stage="))?.slice(8);
+    if (stageRaw && !(APPROVAL_STAGES as readonly string[]).includes(stageRaw)) {
+      return { exitCode: 1, error: `Unknown workflow stage: ${stageRaw}` };
+    }
+    const laneRaw = args.find((arg) => arg.startsWith("--lane="))?.slice(7);
+    if (laneRaw && laneRaw !== "light" && laneRaw !== "adaptive" && laneRaw !== "full") {
+      return { exitCode: 1, error: `Unknown lane: ${laneRaw} (expected light, adaptive, or full)` };
+    }
+    const pathArg =
+      args.find((arg) => arg.startsWith("--path="))?.slice(7) ??
+      args.find((arg) => arg.startsWith("--paths="))?.slice(8);
+    const paths = pathArg
+      ? pathArg
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean)
+      : undefined;
+    const compact = args.includes("--compact");
+    const json = args.includes("--json");
+    const noActivate = args.includes("--no-activate");
+
+    const activeCtx = activeWorkflowScopeContext(fs, aiw);
+    const loaded = loadScopedSkill(fs, aiw, skillName, {
+      lane: (laneRaw as SkillLane | undefined) ?? activeCtx.lane,
+      stage: (stageRaw as HumanApprovalStage | undefined) ?? activeCtx.stage,
+      ...(paths ? { paths } : {}),
+    });
+    if (!loaded) {
+      const available = discoverCatalogSkills(fs, aiw, { includeBundled: true })
+        .map((s) => s.id)
+        .join(", ");
+      return {
+        exitCode: 1,
+        error: `Skill not found: ${skillName}. Available skills: ${available}`,
+      };
+    }
+
+    let guard: ActiveSkillGuard | undefined;
+    if (!noActivate && fs.exists(join(aiw, "manifest.yml"))) {
+      guard = writeActiveSkillGuard(fs, aiw, loaded.skill);
+    }
+    if (json) {
+      return {
+        exitCode: 0,
+        output: JSON.stringify(
+          {
+            skill: {
+              id: loaded.skill.id,
+              name: loaded.skill.name,
+              description: loaded.skill.description,
+              exposure: loaded.skill.exposure,
+              source: loaded.skill.source,
+              path: loaded.skill.path,
+              scope: loaded.skill.scope,
+              permissions: loaded.skill.permissions,
+              limits: loaded.skill.limits,
+              estimatedTokens: loaded.skill.estimatedTokens,
+            },
+            withinBudget: loaded.withinBudget,
+            scopeWarnings: loaded.scopeWarnings,
+            permissionSummary: loaded.permissionSummary,
+            activatedGuard: Boolean(guard),
+            body: loaded.skill.body,
+          },
+          null,
+          2,
+        ),
+      };
+    }
+    return { exitCode: 0, output: formatLoadedSkill(loaded, compact) };
+  }
+
+  if (action === "clear") {
+    const cleared = clearActiveSkillGuard(fs, aiw);
+    return {
+      exitCode: 0,
+      output: cleared
+        ? "Cleared active scoped skill guardrail."
+        : "No active scoped skill guardrail was set.",
+    };
+  }
+
+  if (!fs.exists(join(aiw, "manifest.yml"))) return installationRequired();
   const executor = services.externalSkills ?? nodeCommandExecutor;
   const approvedPermissions = parseApprovedPermissions(args);
   assertKnownPermissions(approvedPermissions);
@@ -145,7 +354,7 @@ async function handleSkills({
   }
   return {
     exitCode: 1,
-    error: "Usage: aiw skills <search|inspect|install|check|update> [options]",
+    error: "Usage: aiw skills <list|load|clear|search|inspect|install|check|update> [options]",
   };
 }
 
@@ -431,11 +640,104 @@ function handlePolicy(ctx: CommandContext): CommandResult {
   if (action === "check") {
     return handlePolicyCheck({ ...ctx, args: ["policy-check", ...args.slice(2)] });
   }
+  if (action === "check-tool") {
+    const fromHook = args.includes("--from-hook");
+    const json = args.includes("--json");
+    const skillName = args.find((arg) => arg.startsWith("--skill="))?.slice(8);
+    const modeRaw = args.find((arg) => arg.startsWith("--mode="))?.slice(7);
+    if (modeRaw && modeRaw !== "read" && modeRaw !== "write") {
+      return { exitCode: 1, error: `Invalid --mode value: ${modeRaw} (expected read or write)` };
+    }
+    let toolName = args.find((arg) => arg.startsWith("--tool="))?.slice(7);
+    let targetPath = args.find((arg) => arg.startsWith("--path="))?.slice(7);
+
+    if (fromHook && !toolName) {
+      try {
+        const stdinText = readFileSync(0, "utf8");
+        const parsed = parseHookToolPayload(stdinText);
+        if (!parsed) {
+          return {
+            exitCode: 0,
+            output: json
+              ? JSON.stringify({ decision: "allow", reason: "No tool payload on stdin." })
+              : "allow: no tool payload",
+          };
+        }
+        toolName = parsed.tool;
+        targetPath = targetPath ?? parsed.path;
+      } catch {
+        return {
+          exitCode: 0,
+          output: json
+            ? JSON.stringify({ decision: "allow", reason: "Unable to read hook stdin payload." })
+            : "allow: stdin unavailable",
+        };
+      }
+    }
+
+    if (!toolName) {
+      return {
+        exitCode: 1,
+        error:
+          "Usage: aiw policy check-tool --tool=<name> [--mode=read|write] [--path=<file>] [--skill=<name>] [--from-hook] [--json]",
+      };
+    }
+
+    let guard: ActiveSkillGuard | undefined;
+    if (skillName) {
+      const loaded = loadScopedSkill(fs, aiw, skillName);
+      if (!loaded) return { exitCode: 1, error: `Skill not found: ${skillName}` };
+      guard = {
+        schema: 1,
+        skill: loaded.skill.id,
+        mode: loaded.skill.permissions?.mode ?? "write",
+        ...(loaded.skill.permissions?.allowedTools
+          ? { allowedTools: loaded.skill.permissions.allowedTools }
+          : {}),
+        ...(loaded.skill.permissions?.allowedMcp
+          ? { allowedMcp: loaded.skill.permissions.allowedMcp }
+          : {}),
+        ...(loaded.skill.scope?.paths ? { paths: loaded.skill.scope.paths } : {}),
+        loadedAt: "",
+      };
+    } else {
+      guard = readActiveSkillGuard(fs, aiw);
+    }
+
+    const result = evaluateSkillToolPermission(guard, {
+      tool: toolName,
+      ...(modeRaw ? { mode: modeRaw as "read" | "write" } : {}),
+      ...(targetPath ? { path: targetPath } : {}),
+    });
+
+    if (result.decision === "deny") {
+      if (fromHook) {
+        return {
+          exitCode: 2,
+          error: JSON.stringify({
+            hookSpecificOutput: {
+              hookEventName: "PreToolUse",
+              permissionDecision: "deny",
+              permissionDecisionReason: result.reason,
+            },
+          }),
+        };
+      }
+      return {
+        exitCode: 1,
+        error: json ? JSON.stringify(result, null, 2) : `DENY: ${result.reason}`,
+      };
+    }
+    return {
+      exitCode: 0,
+      output: json ? JSON.stringify(result, null, 2) : `ALLOW: ${result.reason}`,
+    };
+  }
   if (action !== "approve")
     return {
       exitCode: 1,
       error:
-        "Usage: aiw policy <init|check|approve> [--file=path] [--package=path] [--paths=<pattern>]",
+        "Usage: aiw policy <init|check|approve|check-tool> [--file=path] [--package=path] [--paths=<pattern>]",
     };
   const pathsArg = args.find((arg) => arg.startsWith("--paths="))?.slice(8);
   if (!pathsArg)

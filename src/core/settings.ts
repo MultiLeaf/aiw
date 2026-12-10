@@ -81,6 +81,20 @@ export function saveSettingOverrides(
   saveSettingsSection(fs, aiwPath, "overrides", serializeSettingOverrides(overrides));
 }
 
+export function loadSkillExposureMode(fs: FileSystem, aiwPath: string): "core" | "all" {
+  try {
+    const settings = loadSettings(fs, aiwPath);
+    const skills = settings?.skills;
+    if (skills && typeof skills === "object" && !Array.isArray(skills)) {
+      const exposure = (skills as Record<string, unknown>).exposure;
+      if (exposure === "all" || exposure === "core") return exposure;
+    }
+  } catch {
+    // Fall back to progressive core default if settings file is unreadable.
+  }
+  return "core";
+}
+
 export function parseSettingOverrides(raw: unknown): FactOverride[] {
   if (!Array.isArray(raw)) throw new Error("Settings overrides section must be a list");
   return raw.map((item): FactOverride => {

@@ -135,8 +135,14 @@ tasks:
     const sync = await syncWithApproval(cwd);
 
     expect(sync.exitCode).toBe(0);
-    await expect(stat(join(cwd, ".agents/skills/brainstorming/SKILL.md"))).resolves.toBeTruthy();
-    await expect(stat(join(cwd, ".agents/skills/tdd-development/SKILL.md"))).resolves.toBeTruthy();
+    await expect(
+      stat(join(cwd, ".aiw/resources/skills/brainstorming/SKILL.md")),
+    ).resolves.toBeTruthy();
+    await expect(
+      stat(join(cwd, ".aiw/resources/skills/tdd-development/SKILL.md")),
+    ).resolves.toBeTruthy();
+    await expect(stat(join(cwd, ".agents/skills/brainstorming/SKILL.md"))).rejects.toThrow();
+    await expect(stat(join(cwd, ".agents/skills/tdd-development/SKILL.md"))).rejects.toThrow();
     await expect(stat(join(cwd, ".agents/rules/tdd-policy/tdd-policy.md"))).resolves.toBeTruthy();
     await expect(
       readFile(join(cwd, ".agents/rules/tdd-policy/tdd-policy.md"), "utf8"),
@@ -182,7 +188,10 @@ tasks:
 
     const sync = await syncWithApproval(cwd);
     expect(sync.exitCode).toBe(0);
-    await expect(stat(join(cwd, ".agents/skills/verification/SKILL.md"))).resolves.toBeTruthy();
+    await expect(
+      stat(join(cwd, ".aiw/resources/skills/verification/SKILL.md")),
+    ).resolves.toBeTruthy();
+    await expect(stat(join(cwd, ".agents/skills/verification/SKILL.md"))).rejects.toThrow();
     await expect(stat(join(cwd, ".agents/rules/tdd-policy/tdd-policy.md"))).resolves.toBeTruthy();
     await expect(
       stat(join(cwd, ".agents/agents/test-engineer/test-engineer.md")),
@@ -205,7 +214,7 @@ tasks:
   ] as const)("syncs selected bundled resources through the %s adapter", async (target, path) => {
     const cwd = await project();
     await run(["install", "--target", target], cwd);
-    await syncCapabilities(cwd, ["brainstorming"]);
+    await syncCapabilities(cwd, ["brainstorming"], ["--all-skills"]);
 
     await expect(stat(join(cwd, path))).resolves.toBeTruthy();
     await expect(

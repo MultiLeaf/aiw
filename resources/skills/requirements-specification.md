@@ -1,6 +1,14 @@
 ---
 name: requirements-specification
 description: Convert a product idea into testable, traceable requirements.
+exposure: on-demand
+scope:
+  lanes: [adaptive, full]
+  stages: [specification]
+permissions:
+  mode: write
+limits:
+  maxTokens: 2000
 ---
 
 # Requirements Specification

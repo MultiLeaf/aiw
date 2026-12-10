@@ -175,14 +175,17 @@ async function handleGenerateOrSync(ctx: CommandContext): Promise<CommandResult>
     selectedArg?.split(",") ?? (command === "sync" ? readSelectedRecommendations(fs, aiw) : []);
   if (command === "sync") {
     const previewOnly = args.includes("--preview");
+    const allSkills = args.includes("--all-skills");
     const planApprovals = args.filter((arg) => arg.startsWith("--approve-plan="));
     if (planApprovals.length > 1 || (previewOnly && planApprovals.length > 0))
       return {
         exitCode: 1,
-        error: "Usage: aiw sync [--preview | --approve-plan=sha256-fingerprint]",
+        error: "Usage: aiw sync [--preview | --approve-plan=sha256-fingerprint] [--all-skills]",
       };
     const approval = planApprovals[0]?.slice("--approve-plan=".length);
-    const result = syncSelectedResources(fs, root, aiw, profile, selected, !previewOnly, approval);
+    const result = syncSelectedResources(fs, root, aiw, profile, selected, !previewOnly, approval, {
+      ...(allSkills ? { skillExposure: "all" } : {}),
+    });
     if (result.error) return { exitCode: 1, error: result.error };
     if (previewOnly) return { exitCode: 0, output: result.preview };
     if (!approval)

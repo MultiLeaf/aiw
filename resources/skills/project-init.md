@@ -1,6 +1,13 @@
 ---
 name: project-init
 description: Inspect a repository, build a project profile, and prepare AI Workflow configuration.
+exposure: on-demand
+scope:
+  lanes: [adaptive, full]
+permissions:
+  mode: write
+limits:
+  maxTokens: 2000
 ---
 
 # Project Initialization

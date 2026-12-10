@@ -16,6 +16,8 @@ import type { FileSystem } from "../core/types.js";
  */
 
 export const CLAUDE_HOOK_COMMAND = "npx --yes --package=@multileaf/ai-workflow -- aiw heartbeat";
+export const CLAUDE_SKILL_GUARD_COMMAND =
+  "npx --yes --package=@multileaf/ai-workflow -- aiw policy check-tool --from-hook";
 export const ANTIGRAVITY_HOOK_COMMAND =
   "npx --yes --package=@multileaf/ai-workflow -- aiw heartbeat --json";
 
@@ -320,10 +322,19 @@ export const AiwHeartbeatPlugin = async (ctx: {
 const CODEX_NOTIFY_LINE =
   'notify = ["npx", "--yes", "--package=@multileaf/ai-workflow", "--", "aiw", "heartbeat"]';
 
+export function installSkillGuardHooks(settings: ClaudeSettings): {
+  settings: ClaudeSettings;
+  added: string[];
+  alreadyPresent: string[];
+} {
+  return mergeGroupedHookEvents(settings, ["PreToolUse"], CLAUDE_SKILL_GUARD_COMMAND);
+}
+
 export function installHarnessHooks(
   fs: FileSystem,
   root: string,
   target: HookHarnessTarget,
+  options: { withSkillGuard?: boolean } = {},
 ): HarnessHookInstallResult {
   const relPath = hookConfigPath(target);
   const fullPath = join(root, relPath);
@@ -335,12 +346,21 @@ export function installHarnessHooks(
   if (target === "claude-code") {
     const settings = parseClaudeSettings(existingContent);
     const merged = installHeartbeatHooks(settings);
-    writeClaudeSettings(fs, fullPath, merged.settings);
+    let finalSettings = merged.settings;
+    const added = [...merged.added];
+    const alreadyPresent = [...merged.alreadyPresent];
+    if (options.withSkillGuard) {
+      const guard = installSkillGuardHooks(finalSettings);
+      finalSettings = guard.settings;
+      added.push(...guard.added);
+      alreadyPresent.push(...guard.alreadyPresent);
+    }
+    writeClaudeSettings(fs, fullPath, finalSettings);
     return {
       target,
       configPath: relPath,
-      added: merged.added,
-      alreadyPresent: merged.alreadyPresent,
+      added,
+      alreadyPresent,
     };
   }
 

@@ -227,9 +227,9 @@ describe("embedding & decision model benchmark harness", () => {
     expect(savings.savedPercent).toBe(90);
 
     const mcp = measureMcpToolOverhead();
-    expect(mcp.toolCount).toBe(9);
+    expect(mcp.toolCount).toBe(10);
     expect(mcp.cliStandingTokensPerTurn).toBe(0);
-    expect(mcp.estimatedTokensPerTurn).toBeLessThan(1000);
+    expect(mcp.estimatedTokensPerTurn).toBeLessThan(1050);
     expect(mcp.projected25Turns).toBe(mcp.estimatedTokensPerTurn * 25);
   });
 });

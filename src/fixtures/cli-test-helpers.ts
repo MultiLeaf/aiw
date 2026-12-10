@@ -8,14 +8,18 @@ export async function project(): Promise<string> {
   return mkdtemp(join(tmpdir(), "aiw-test-"));
 }
 
-export async function syncCapabilities(cwd: string, ids: string[]): Promise<void> {
+export async function syncCapabilities(
+  cwd: string,
+  ids: string[],
+  syncOptions: string[] = [],
+): Promise<void> {
   await writeFile(
     join(cwd, "package.json"),
     JSON.stringify({ scripts: { test: "vitest run" }, devDependencies: { vitest: "latest" } }),
   );
   const recommendation = await run(["recommend", `--select=${ids.join(",")}`], cwd);
   expect(recommendation.exitCode).toBe(0);
-  const result = await syncWithApproval(cwd);
+  const result = await syncWithApproval(cwd, syncOptions);
   expect(result.exitCode).toBe(0);
 }
 

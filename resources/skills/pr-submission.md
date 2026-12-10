@@ -1,6 +1,14 @@
 ---
 name: pr-submission
 description: Take a gated, verified workflow from traceability to a merge-ready pull request: create the PR host-side, pass CI, resolve review comments, clear conflicts, and record merge-ready evidence.
+exposure: on-demand
+scope:
+  lanes: [adaptive, full]
+  stages: [pr]
+permissions:
+  mode: write
+limits:
+  maxTokens: 2000
 ---
 
 # PR Submission

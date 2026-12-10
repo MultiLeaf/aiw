@@ -480,8 +480,12 @@ describe("AI Workflow CLI — SDD workflow and gates", () => {
       "implementation-planning",
       "verification",
       "tdd-development",
-    ])
-      await expect(stat(join(cwd, `.agents/skills/${skill}/SKILL.md`))).resolves.toBeTruthy();
+    ]) {
+      await expect(
+        stat(join(cwd, `.aiw/resources/skills/${skill}/SKILL.md`)),
+      ).resolves.toBeTruthy();
+      await expect(stat(join(cwd, `.agents/skills/${skill}/SKILL.md`))).rejects.toThrow();
+    }
   });
 });
 

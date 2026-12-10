@@ -2,6 +2,7 @@ import { parseDocument } from "yaml";
 import type { ResourceType } from "../packages/package-contract.js";
 import type { Target } from "../core/types.js";
 import { renderAgentForTarget } from "./agent-compiler.js";
+import { renderSkillForTarget } from "./skill-compiler.js";
 
 export interface RuleMetadata {
   description?: string;
@@ -175,5 +176,6 @@ export function renderResourceContentForTarget(
 ): string {
   if (type === "rules") return renderRuleForTarget(target, id, content);
   if (type === "agents") return renderAgentForTarget(target, id, content);
+  if (type === "skills") return renderSkillForTarget(target, id, content);
   return content;
 }

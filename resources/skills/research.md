@@ -1,6 +1,14 @@
 ---
 name: research
 description: Run a bounded, evidence-first investigation from a single question — logs, errors, code, or external sources — and record a durable research artifact.
+exposure: core
+scope:
+  lanes: [light, adaptive, full]
+permissions:
+  mode: read-only
+  allowedTools: [read, search, web]
+limits:
+  maxTokens: 2000
 ---
 
 # Research (bounded, evidence-first)

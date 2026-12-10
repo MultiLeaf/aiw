@@ -1,6 +1,14 @@
 ---
 name: implementation-planning
 description: Break an approved design into independently verifiable implementation tasks.
+exposure: on-demand
+scope:
+  lanes: [adaptive, full]
+  stages: [plan]
+permissions:
+  mode: write
+limits:
+  maxTokens: 2000
 ---
 
 # Implementation Planning

@@ -264,10 +264,12 @@ export async function handleHeartbeat({
 
 export function handleHooks({ args, root, aiw, fs }: CommandContext): CommandResult {
   if (!fs.exists(join(aiw, "manifest.yml"))) return installationRequired();
-  const usage = `Usage: aiw hooks <install|status> [--target=${HOOK_HARNESS_TARGETS.join("|")}]`;
+  const usage = `Usage: aiw hooks <install|status> [--target=${HOOK_HARNESS_TARGETS.join("|")}] [--with-skill-guard]`;
   const action = args[1];
   if (action !== "install" && action !== "status") return { exitCode: 1, error: usage };
-  const parsed = parseNamedOptions(args.slice(2), ["target"]);
+  const withSkillGuard = args.includes("--with-skill-guard");
+  const filteredArgs = args.slice(2).filter((arg) => arg !== "--with-skill-guard");
+  const parsed = parseNamedOptions(filteredArgs, ["target"]);
   if (!parsed) return { exitCode: 1, error: usage };
 
   if (action === "status") {
@@ -312,7 +314,7 @@ export function handleHooks({ args, root, aiw, fs }: CommandContext): CommandRes
     };
   let result;
   try {
-    result = installHarnessHooks(fs, root, target);
+    result = installHarnessHooks(fs, root, target, { withSkillGuard });
   } catch (error) {
     return {
       exitCode: 1,

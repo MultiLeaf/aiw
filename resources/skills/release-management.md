@@ -1,6 +1,15 @@
 ---
 name: release-management
 description: Prepare, validate, and verify a reproducible SemVer release — version bump, changelog accuracy, security audit, release gate checks, and post-publish verification.
+exposure: on-demand
+scope:
+  lanes: [full]
+  stages: [pr]
+  paths: [package.json, CHANGELOG.md, ".github/workflows/**"]
+permissions:
+  mode: write
+limits:
+  maxTokens: 2500
 ---
 
 # Release Management

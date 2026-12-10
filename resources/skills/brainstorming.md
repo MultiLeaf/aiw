@@ -1,6 +1,14 @@
 ---
 name: brainstorming
 description: Turn an early product idea into structured goals, assumptions, constraints, and questions.
+exposure: on-demand
+scope:
+  lanes: [adaptive, full]
+  stages: [brainstorming]
+permissions:
+  mode: write
+limits:
+  maxTokens: 2000
 ---
 
 # Brainstorming
