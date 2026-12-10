@@ -335,4 +335,20 @@ describe("hybrid adaptive scope evaluation", () => {
     expect(codex).toContain("Model Tier: fast");
     expect(codex).toContain("Access: read-only");
   });
+
+  it("activates plan + review and requiresPlanRevision on repeated post-edit test failures even for a 1-file diff", () => {
+    const res = evaluateDeterministicScope({
+      phase: "post-edit",
+      files: ["src/billing/format.ts"],
+      hasCoveringTest: (): boolean => true,
+      testFailures: 2,
+      currentActiveStages: ["implementation", "verification"],
+    });
+    expect(res.zone).toBe("red");
+    expect(res.action).toBe("propose_escalation");
+    expect(res.requiresPlanRevision).toBe(true);
+    expect(res.suggestedStages).toContain("plan");
+    expect(res.suggestedStages).toContain("review");
+    expect(res.reviewDepth).toBe("standard");
+  });
 });
