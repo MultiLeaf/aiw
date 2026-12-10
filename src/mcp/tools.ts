@@ -137,6 +137,21 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: "aiw_load_skill",
+    description: "Load an on-demand AIW skill by name with scope/permission guardrails.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Skill ID." },
+        stage: { type: "string", description: "Optional SDD stage." },
+        lane: { type: "string", enum: ["light", "adaptive", "full"] },
+        paths: { type: "array", items: { type: "string" } },
+      },
+      required: ["name"],
+      additionalProperties: false,
+    },
+  },
 ];
 
 export type McpOverheadReport = {

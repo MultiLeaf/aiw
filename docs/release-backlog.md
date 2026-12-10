@@ -127,7 +127,7 @@ Replaces static upfront lane guessing with an evidence-driven **adaptive workflo
 
 Eliminates startup static context rot across harnesses, turns skills into scoped/testable on-demand capabilities, trims verbose verification output deterministically, and closes the bounded adversarial review loop inside `aiw orchestrate`:
 
-- [ ] **V160-001** Progressive Skill Exposure & Scoped Skill Router (`aiw skills load` / `aiw skills list`).
+- [x] **V160-001** Progressive Skill Exposure & Scoped Skill Router (`aiw skills load` / `aiw skills list`).
   - Extend neutral skill frontmatter with additive declarative metadata (`scope: { lanes, stages, paths }`, `permissions: { mode: read-only | write, allowedTools, allowedMcp }`, `exposure: core | on-demand`, `limits: { maxTokens }`), compiled per target so unsupported keys are stripped cleanly before reaching plain-context harnesses.
   - Shrink default harness-installed skill index from ~19–22 always-loaded skills to 3–4 core entry skills (`ai-init`, `ticket`, `bugfix-diagnosis`, `research`), keeping stage/specialist skills in the internal `.aiw/skills/` catalog loaded on demand via `aiw skills load <name>` / `aiw skills list --stage=<stage> --path=<glob>` and surfaced selectively by `aiw next --compact` (plus `aiw_load_skill` in MCP when enabled), with an explicit opt-in flag (`--all-skills`) for backward compatibility.
   - Enforce declared skill permissions (`read-only`, `allowedTools`, path boundaries) at runtime through `aiw policy` and executable harness hooks (`PreToolUse` / wrappers).

@@ -1,6 +1,14 @@
 ---
 name: tdd-development
 description: Implement repository changes through test-first development.
+exposure: on-demand
+scope:
+  lanes: [light, adaptive, full]
+  stages: [implementation]
+permissions:
+  mode: write
+limits:
+  maxTokens: 2500
 ---
 
 # TDD Development

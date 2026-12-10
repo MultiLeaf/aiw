@@ -1,6 +1,15 @@
 ---
 name: verification
 description: Verify implementation against requirements and produce traceable evidence.
+exposure: on-demand
+scope:
+  lanes: [light, adaptive, full]
+  stages: [verification]
+permissions:
+  mode: write
+  allowedTools: [read, search, execute, edit]
+limits:
+  maxTokens: 2000
 ---
 
 # Verification

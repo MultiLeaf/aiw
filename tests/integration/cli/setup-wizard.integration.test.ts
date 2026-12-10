@@ -89,7 +89,9 @@ describe("guided one-step aiw setup", () => {
     expect(existsSync(join(cwd, ".aiw/manifest.yml"))).toBe(true);
     expect(existsSync(join(cwd, ".aiw/profile.yml"))).toBe(true);
     expect(existsSync(join(cwd, ".aiw/recommendations.yml"))).toBe(true);
-    expect(existsSync(join(cwd, ".claude/skills/prisma-data-access/SKILL.md"))).toBe(true);
+    expect(existsSync(join(cwd, ".aiw/resources/skills/prisma-data-access/SKILL.md"))).toBe(true);
+    expect(existsSync(join(cwd, ".claude/skills/prisma-data-access/SKILL.md"))).toBe(false);
+    expect(existsSync(join(cwd, ".claude/skills/ticket/SKILL.md"))).toBe(true);
     expect(existsSync(join(cwd, ".claude/rules/data-access-policy.md"))).toBe(true);
     expect(inspectMcpConfig(nodeFileSystem, cwd, "claude").state).toBe("missing");
     expect(inspectHarnessHooks(nodeFileSystem, cwd, "claude-code").state).toBe("installed");

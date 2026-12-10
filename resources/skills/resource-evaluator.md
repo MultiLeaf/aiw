@@ -1,6 +1,15 @@
 ---
 name: resource-evaluator
 description: Analyze a project evaluation brief and draft evidence-backed resource proposals.
+exposure: on-demand
+scope:
+  lanes: [adaptive, full]
+  stages: [assessment]
+permissions:
+  mode: read-only
+  allowedTools: [read, search]
+limits:
+  maxTokens: 2000
 ---
 
 # Resource Evaluator

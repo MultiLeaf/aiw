@@ -2,6 +2,8 @@ import { createInterface } from "node:readline";
 import { executeSemanticQuery } from "../commands/intelligence.js";
 import type { WorkflowServices } from "../commands/types.js";
 import { APPROVAL_STAGES, type HumanApprovalStage } from "../sdd/human-approval.js";
+import { formatLoadedSkill, loadScopedSkill, writeActiveSkillGuard } from "../sdd/skill-router.js";
+import type { SkillLane } from "../adapters/adapter.js";
 import {
   createSemanticIndexCache,
   readProjectSlice,
@@ -278,6 +280,54 @@ async function executeToolCall(
     );
     const { text, ...structured } = result;
     return toolSuccess(structured, text);
+  }
+
+  if (name === "aiw_load_skill") {
+    const skillName = typeof args.name === "string" ? args.name.trim() : "";
+    if (!skillName) return toolError("Parameter `name` must be a non-empty string.");
+    let stage: HumanApprovalStage | undefined;
+    if (args.stage !== undefined) {
+      if (
+        typeof args.stage !== "string" ||
+        !(APPROVAL_STAGES as readonly string[]).includes(args.stage)
+      ) {
+        return toolError(`Parameter \`stage\` must be one of: ${APPROVAL_STAGES.join(", ")}.`);
+      }
+      stage = args.stage as HumanApprovalStage;
+    }
+    let lane: SkillLane | undefined;
+    if (args.lane !== undefined) {
+      if (args.lane !== "light" && args.lane !== "adaptive" && args.lane !== "full") {
+        return toolError("Parameter `lane` must be one of: light, adaptive, full.");
+      }
+      lane = args.lane;
+    }
+    const paths = Array.isArray(args.paths)
+      ? args.paths.filter((item): item is string => typeof item === "string" && item.trim() !== "")
+      : undefined;
+    const loaded = loadScopedSkill(ctx.fs, ctx.aiw, skillName, {
+      ...(stage ? { stage } : {}),
+      ...(lane ? { lane } : {}),
+      ...(paths && paths.length > 0 ? { paths } : {}),
+    });
+    if (!loaded) return toolError(`Skill not found: ${skillName}`);
+    if (ctx.fs.exists(`${ctx.aiw}/manifest.yml`)) {
+      writeActiveSkillGuard(ctx.fs, ctx.aiw, loaded.skill);
+    }
+    const payload = {
+      id: loaded.skill.id,
+      name: loaded.skill.name,
+      exposure: loaded.skill.exposure,
+      scope: loaded.skill.scope,
+      permissions: loaded.skill.permissions,
+      limits: loaded.skill.limits,
+      estimatedTokens: loaded.skill.estimatedTokens,
+      withinBudget: loaded.withinBudget,
+      scopeWarnings: loaded.scopeWarnings,
+      permissionSummary: loaded.permissionSummary,
+      body: loaded.skill.body,
+    };
+    return toolSuccess(payload, formatLoadedSkill(loaded, true));
   }
 
   return toolError(`Unknown tool: ${name}`);

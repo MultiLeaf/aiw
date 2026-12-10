@@ -51,7 +51,11 @@ describe("frozen v1.x public contracts, exports, and removed CLI aliases", () =>
     expect(V1_SCHEMA_VERSIONS["checkpoints/usage-sidecar.yml"]).toBe(1);
 
     expect(verifyV1McpSurface()).toEqual({ missingTools: [], missingResources: [] });
-    expect(MCP_TOOLS.map((t) => t.name)).toEqual([...V1_MCP_TOOLS]);
+    const activeToolNames = MCP_TOOLS.map((t) => t.name);
+    for (const v1Tool of V1_MCP_TOOLS) {
+      expect(activeToolNames).toContain(v1Tool);
+    }
+    expect(activeToolNames).toContain("aiw_load_skill");
     expect(MCP_RESOURCES.map((r) => r.uri)).toEqual([...V1_MCP_RESOURCES]);
   });
 

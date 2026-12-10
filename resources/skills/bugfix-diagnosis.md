@@ -1,6 +1,15 @@
 ---
 name: bugfix-diagnosis
 description: Run evidence-first bug diagnosis before editing code — reproduce the failure deterministically, isolate root cause with file:line proof, bound fix scope, and pass the diagnosis gate.
+exposure: core
+scope:
+  lanes: [adaptive, full]
+  stages: [diagnosis]
+permissions:
+  mode: read-only
+  allowedTools: [read, search, execute]
+limits:
+  maxTokens: 2000
 ---
 
 # Bugfix Diagnosis

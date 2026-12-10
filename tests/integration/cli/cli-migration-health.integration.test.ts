@@ -85,7 +85,7 @@ describe("AI Workflow CLI — target migration and health", () => {
   it("blocks removal of modified old-target resources", async () => {
     const cwd = await project();
     await run(["install", "--target", "codex"], cwd);
-    await syncCapabilities(cwd, ["brainstorming"]);
+    await syncCapabilities(cwd, ["brainstorming"], ["--all-skills"]);
     const edited = join(cwd, ".agents/skills/brainstorming/SKILL.md");
     await writeFile(edited, "# User customization\n");
     const result = await run(["target", "claude"], cwd);
@@ -106,7 +106,7 @@ describe("AI Workflow CLI — target migration and health", () => {
   ] as const)("rolls back after an injected %s failure", async (_stage, operation, suffix) => {
     const cwd = await project();
     await run(["install", "--target", "codex"], cwd);
-    await syncCapabilities(cwd, ["brainstorming"]);
+    await syncCapabilities(cwd, ["brainstorming"], ["--all-skills"]);
     const manifest = await readFile(join(cwd, ".aiw/manifest.yml"), "utf8");
     const ownership = await readFile(join(cwd, ".aiw/ownership.yml"), "utf8");
     let triggered = false;
@@ -142,7 +142,7 @@ describe("AI Workflow CLI — target migration and health", () => {
   it("renders all neutral resource categories when changing target", async () => {
     const cwd = await project();
     await run(["install", "--target", "universal"], cwd);
-    await syncCapabilities(cwd, ["brainstorming"]);
+    await syncCapabilities(cwd, ["brainstorming"], ["--all-skills"]);
     const resources = join(cwd, ".aiw/resources");
     const fixtures = [
       ["skills/review/SKILL.md", ".claude/skills/review/SKILL.md"],
@@ -389,7 +389,7 @@ describe("AI Workflow CLI — target migration and health", () => {
   it("preserves and reports an edited installed resource during uninstall", async () => {
     const cwd = await project();
     await run(["install", "--target", "codex"], cwd);
-    await syncCapabilities(cwd, ["brainstorming"]);
+    await syncCapabilities(cwd, ["brainstorming"], ["--all-skills"]);
     const editedResource = join(cwd, ".agents/skills/brainstorming/SKILL.md");
     await writeFile(editedResource, "user-edited skill\n");
     const before = await readFile(join(cwd, ".aiw/manifest.yml"), "utf8");
@@ -428,7 +428,7 @@ describe("AI Workflow CLI — target migration and health", () => {
     const outside = join(outsideRoot, "outside.md");
     await writeFile(outside, "outside user content\n");
     await run(["install", "--target", "codex"], cwd);
-    await syncCapabilities(cwd, ["brainstorming"]);
+    await syncCapabilities(cwd, ["brainstorming"], ["--all-skills"]);
     const owned = join(cwd, ".agents/skills/brainstorming/SKILL.md");
     await rm(owned);
     await symlink(outside, owned);

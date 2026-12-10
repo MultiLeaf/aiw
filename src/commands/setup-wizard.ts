@@ -23,12 +23,13 @@ import type { CommandResult, Target } from "../core/types.js";
 import type { CommandContext, CommandHandler } from "./types.js";
 
 const SETUP_USAGE =
-  "Usage: aiw setup [target | --target=target] [--yes] [--dry-run] [--select=cap1,cap2] [--with-mcp|--no-mcp] [--with-hooks|--no-hooks] [--with-semantic] [--json]";
+  "Usage: aiw setup [target | --target=target] [--yes] [--dry-run] [--select=cap1,cap2] [--all-skills] [--with-mcp|--no-mcp] [--with-hooks|--no-hooks] [--with-semantic] [--json]";
 
 const KNOWN_FLAGS = new Set([
   "--yes",
   "-y",
   "--dry-run",
+  "--all-skills",
   "--with-mcp",
   "--no-mcp",
   "--with-hooks",
@@ -42,6 +43,7 @@ type ParsedSetupArgs = {
   yes: boolean;
   dryRun: boolean;
   select?: string[];
+  allSkills: boolean;
   withMcp?: boolean;
   withHooks?: boolean;
   withSemantic: boolean;
@@ -79,6 +81,7 @@ function parseSetupArgs(args: string[]): ParsedSetupArgs | { error: string } {
   let yes = false;
   let dryRun = false;
   let select: string[] | undefined;
+  let allSkills = false;
   let withMcp: boolean | undefined;
   let withHooks: boolean | undefined;
   let withSemantic = false;
@@ -116,6 +119,7 @@ function parseSetupArgs(args: string[]): ParsedSetupArgs | { error: string } {
     if (!KNOWN_FLAGS.has(arg)) return { error: `Unknown option: ${arg}\n${SETUP_USAGE}` };
     if (arg === "--yes" || arg === "-y") yes = true;
     else if (arg === "--dry-run") dryRun = true;
+    else if (arg === "--all-skills") allSkills = true;
     else if (arg === "--with-mcp") withMcp = true;
     else if (arg === "--no-mcp") withMcp = false;
     else if (arg === "--with-hooks") withHooks = true;
@@ -123,7 +127,17 @@ function parseSetupArgs(args: string[]): ParsedSetupArgs | { error: string } {
     else if (arg === "--with-semantic") withSemantic = true;
     else if (arg === "--json") json = true;
   }
-  return { requestedTarget, yes, dryRun, select, withMcp, withHooks, withSemantic, json };
+  return {
+    requestedTarget,
+    yes,
+    dryRun,
+    select,
+    allSkills,
+    withMcp,
+    withHooks,
+    withSemantic,
+    json,
+  };
 }
 
 function summarizeProfile(profile: ProjectProfile): SetupReport["profile"] {
@@ -315,7 +329,8 @@ async function handleSetup(ctx: CommandContext): Promise<CommandResult> {
     if (recRes.exitCode !== 0) return recRes;
 
     // 4. Sync preview & approval (no manual fingerprint copy-paste)
-    const previewRes = await runSubcommand(["sync", "--preview"]);
+    const syncFlags = parsed.allSkills ? ["--all-skills"] : [];
+    const previewRes = await runSubcommand(["sync", "--preview", ...syncFlags]);
     if (previewRes.exitCode !== 0) return previewRes;
     const preview = JSON.parse(previewRes.output ?? "{}") as {
       plan: { changes: unknown[]; preserved: unknown[]; conflicts: string[] };
@@ -361,7 +376,11 @@ async function handleSetup(ctx: CommandContext): Promise<CommandResult> {
       };
     }
 
-    const applyRes = await runSubcommand(["sync", `--approve-plan=${preview.fingerprint}`]);
+    const applyRes = await runSubcommand([
+      "sync",
+      `--approve-plan=${preview.fingerprint}`,
+      ...syncFlags,
+    ]);
     if (applyRes.exitCode !== 0) return applyRes;
 
     // 5. Optional integrations: MCP, harness hooks, semantic index, and interactive models/telemetry

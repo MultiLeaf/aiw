@@ -1,6 +1,14 @@
 ---
 name: product-requirements
 description: Define a concise, testable Product Requirements Document (PRD) capturing the problem, users, outcomes, non-goals, and success signals before writing technical specifications.
+exposure: on-demand
+scope:
+  lanes: [adaptive, full]
+  stages: [product-requirements]
+permissions:
+  mode: write
+limits:
+  maxTokens: 2000
 ---
 
 # Product Requirements (PRD)

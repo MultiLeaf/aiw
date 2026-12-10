@@ -1,11 +1,15 @@
 import { join, relative, sep } from "node:path";
 import {
   describeResource,
+  parseSkillDocument,
   renderAiInitPath,
   renderResourceContentForTarget,
   renderResourcePath,
+  resolveSkillExposure,
+  type SkillExposureConfigMode,
 } from "../adapters/adapter.js";
 import { BlockingError, describeBlockingReason } from "../core/blocking-reasons.js";
+import { loadSkillExposureMode } from "../core/settings.js";
 import { loadAllStackPackResources, loadBundledResources } from "../packages/bundled-resources.js";
 import { loadInstalledProjectPacks } from "../packages/pack-manager.js";
 import { assertSafeProjectPath } from "../core/files.js";
@@ -188,6 +192,7 @@ export function syncSelectedResources(
   selected: string[],
   apply = false,
   approvedFingerprint?: string,
+  options: { skillExposure?: SkillExposureConfigMode } = {},
 ): {
   output?: string;
   error?: string;
@@ -196,6 +201,8 @@ export function syncSelectedResources(
   conflicts?: string[];
 } {
   const target = parseManifest(fs.read(join(aiw, "manifest.yml"))).target.active;
+  const skillExposure: SkillExposureConfigMode =
+    options.skillExposure ?? loadSkillExposureMode(fs, aiw);
   const resourceSelections = resourcesForCapabilities(selected);
   const bundled = [
     ...loadBundledResources(target),
@@ -207,6 +214,8 @@ export function syncSelectedResources(
   );
   const desired = new Map<string, { content: string; metadata: OwnershipMetadata }>();
   const generatedFiles = new Map<string, string>();
+  let coreHarnessSkills = 0;
+  let onDemandCatalogSkills = 0;
 
   const addOwned = (path: string, content: string, metadata: OwnershipMetadata): void => {
     const previous = desired.get(path);
@@ -228,6 +237,17 @@ export function syncSelectedResources(
       resourceType: type,
       resourceId: id,
     });
+    if (type === "skills") {
+      const parsedSkill = parseSkillDocument(content, id);
+      const exposure = resolveSkillExposure(id, parsedSkill.metadata);
+      const materializeToHarness = skillExposure === "all" || exposure === "core";
+      if (materializeToHarness) {
+        coreHarnessSkills += 1;
+      } else {
+        onDemandCatalogSkills += 1;
+        return;
+      }
+    }
     if (targetPath !== neutralPath) {
       const targetContent = renderResourceContentForTarget(target, type, id, content);
       addOwned(targetPath, targetContent, {
@@ -384,8 +404,12 @@ export function syncSelectedResources(
   if (plan.conflicts.length)
     return { error: `Sync plan has conflicts and made no changes: ${plan.conflicts.join(", ")}` };
   if (changes.length) applyProjectFileChanges(fs, root, changes);
+  const skillSummary =
+    onDemandCatalogSkills > 0
+      ? ` (${coreHarnessSkills} harness-indexed core skill(s), ${onDemandCatalogSkills} on-demand catalog skill(s) via \`aiw skills load\`)`
+      : "";
   return {
-    output: `Synchronized ${resourceSelections.length} selected bundled resources for ${target} and generated ${generatedFiles.size} project-specific files.`,
+    output: `Synchronized ${resourceSelections.length} selected bundled resources for ${target}${skillSummary} and generated ${generatedFiles.size} project-specific files.`,
     preview,
     fingerprint,
     conflicts: plan.conflicts,

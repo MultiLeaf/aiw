@@ -26,6 +26,22 @@ export {
   type AgentToolCapability,
   type ParsedAgentDocument,
 } from "./agent-compiler.js";
+export {
+  CORE_SKILL_IDS,
+  DEFAULT_SKILL_METADATA,
+  parseSkillDocument,
+  renderSkillForTarget,
+  resolveSkillExposure,
+  type ParsedSkillDocument,
+  type SkillAccessMode,
+  type SkillExposure,
+  type SkillExposureConfigMode,
+  type SkillLane,
+  type SkillLimitsMetadata,
+  type SkillMetadata,
+  type SkillPermissionsMetadata,
+  type SkillScopeMetadata,
+} from "./skill-compiler.js";
 
 const TARGET_ALIASES: Readonly<Record<string, Target>> = {
   agy: "antigravity",

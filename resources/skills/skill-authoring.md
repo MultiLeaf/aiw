@@ -1,6 +1,15 @@
 ---
 name: skill-authoring
 description: Create focused, portable AI Workflow skills and validate their contracts.
+exposure: on-demand
+scope:
+  lanes: [adaptive, full]
+  stages: [implementation]
+  paths: ["resources/skills/**", ".aiw/resources/skills/**"]
+permissions:
+  mode: write
+limits:
+  maxTokens: 2000
 ---
 
 # Skill Authoring

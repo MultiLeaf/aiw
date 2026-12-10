@@ -346,7 +346,7 @@ describe("AI Workflow CLI — intelligence, recommend, and sync", () => {
           "Remote skill pending: Package permissions are denied by Engineering: network:external",
         );
         await expect(
-          stat(join(cwd, ".agents/skills/technical-design/SKILL.md")),
+          stat(join(cwd, ".aiw/resources/skills/technical-design/SKILL.md")),
         ).resolves.toBeTruthy();
       } else {
         expect(result.exitCode).toBe(1);
@@ -390,7 +390,11 @@ describe("AI Workflow CLI — intelligence, recommend, and sync", () => {
     expect(result.output).toContain("Synchronized");
     expect(result.output).toContain("Remote skill pending: network:external was not approved");
     expect(externalCalls).toBe(0);
-    await expect(stat(join(cwd, ".agents/skills/brainstorming/SKILL.md"))).resolves.toBeTruthy();
+    await expect(
+      stat(join(cwd, ".aiw/resources/skills/brainstorming/SKILL.md")),
+    ).resolves.toBeTruthy();
+    await expect(stat(join(cwd, ".agents/skills/ticket/SKILL.md"))).resolves.toBeTruthy();
+    await expect(stat(join(cwd, ".agents/skills/brainstorming/SKILL.md"))).rejects.toThrow();
     await expect(
       stat(join(cwd, ".agents/skills/vercel-react-best-practices/SKILL.md")),
     ).rejects.toThrow();
@@ -428,8 +432,11 @@ describe("AI Workflow CLI — intelligence, recommend, and sync", () => {
     const applied = await run(["sync", `--approve-plan=${fingerprint}`], cwd);
     expect(applied.exitCode).toBe(0);
     await expect(
-      stat(join(cwd, ".agents/skills/requirements-specification/SKILL.md")),
+      stat(join(cwd, ".aiw/resources/skills/requirements-specification/SKILL.md")),
     ).resolves.toBeTruthy();
+    await expect(
+      stat(join(cwd, ".agents/skills/requirements-specification/SKILL.md")),
+    ).rejects.toThrow();
   });
 
   it("rejects a sync approval when recommendations change after preview", async () => {
@@ -470,12 +477,12 @@ describe("AI Workflow CLI — intelligence, recommend, and sync", () => {
       }),
     );
     await run(["recommend", "--select=skills/requirements-specification"], cwd);
-    const conflictPath = join(cwd, ".agents/skills/requirements-specification/SKILL.md");
+    const conflictPath = join(cwd, ".aiw/resources/skills/requirements-specification/SKILL.md");
     await mkdir(dirname(conflictPath), { recursive: true });
     await writeFile(conflictPath, "human-owned content\n");
 
     const preview = await run(["sync", "--preview"], cwd);
-    expect(preview.output).toContain(".agents/skills/requirements-specification/SKILL.md");
+    expect(preview.output).toContain(".aiw/resources/skills/requirements-specification/SKILL.md");
     expect(preview.output).toContain('"conflicts": [');
     const fingerprint = preview.output?.match(/"fingerprint": "(sha256-[a-f0-9]{64})"/)?.[1];
     expect(fingerprint).toBeTruthy();
@@ -605,7 +612,10 @@ describe("AI Workflow CLI — intelligence, recommend, and sync", () => {
     expect(selection.exitCode).toBe(0);
     const sync = await syncWithApproval(cwd);
     expect(sync.exitCode).toBe(0);
-    await expect(stat(join(cwd, ".agents/skills/verification/SKILL.md"))).resolves.toBeTruthy();
+    await expect(
+      stat(join(cwd, ".aiw/resources/skills/verification/SKILL.md")),
+    ).resolves.toBeTruthy();
+    await expect(stat(join(cwd, ".agents/skills/verification/SKILL.md"))).rejects.toThrow();
   });
 
   it("allows declining every recommendation explicitly", async () => {
@@ -696,7 +706,7 @@ describe("AI Workflow CLI — intelligence, recommend, and sync", () => {
       JSON.stringify({ devDependencies: { typescript: "latest" } }),
     );
     await run(["recommend", "--select=typescript-quality,verification"], cwd);
-    await syncWithApproval(cwd);
+    await syncWithApproval(cwd, ["--all-skills"]);
     const skillPath = join(cwd, ".agents/skills/verification/SKILL.md");
     const catalogBytes = await readFile(skillPath, "utf8");
     // Simulate an older installed version: different bytes, ownership checksum

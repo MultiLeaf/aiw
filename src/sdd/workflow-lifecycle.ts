@@ -18,6 +18,7 @@ import { evaluateDeterministicScope, loadAdaptiveScopeConfig } from "./adaptive-
 import { collectWorkingTreeChanges, hasCoveringTest } from "./risk-assess.js";
 import type { FileSystem, HumanApprovalStage } from "../core/types.js";
 import { getStageRoleAssignment, resolveStageRoles } from "./stage-roles.js";
+import { resolveStageSkills } from "./skill-router.js";
 
 export type CheckpointGroup = {
   workflowId: string;
@@ -382,6 +383,8 @@ export type NextStepAdvice = {
   installedAgents?: string[];
   agentAccess?: "read-only" | "write";
   agentGuidance?: string;
+  recommendedSkills?: string[];
+  skillLoadCommand?: string;
   command: string;
   reason: string;
   optionalSkipCommand?: string;
@@ -534,11 +537,18 @@ export function resolveNextStep(fs: FileSystem, root: string, aiw: string): Next
     ? `aiw skip ${nextStage} --reason="<why this optional stage is skipped>"`
     : undefined;
   const roles = resolveStageRoles(fs, root, aiw, nextStage);
+  const stageSkills = resolveStageSkills(fs, aiw, nextStage, { lane });
   const roleFields = {
     recommendedAgents: roles.recommended,
     installedAgents: roles.installed,
     agentAccess: roles.access,
     agentGuidance: roles.guidance,
+    ...(stageSkills.length > 0
+      ? {
+          recommendedSkills: stageSkills,
+          skillLoadCommand: `aiw skills load ${stageSkills[0]}`,
+        }
+      : {}),
   };
 
   if (record?.escalated) {
@@ -631,6 +641,11 @@ export function formatNextStep(advice: NextStepAdvice): string {
       `Role agent(s): ${advice.recommendedAgents.join(", ")} (${advice.agentAccess ?? "write"})${installedNote}`,
     );
   }
+  if (advice.recommendedSkills && advice.recommendedSkills.length > 0) {
+    lines.push(
+      `On-demand skill(s): ${advice.recommendedSkills.join(", ")}${advice.skillLoadCommand ? ` (load: ${advice.skillLoadCommand})` : ""}`,
+    );
+  }
   lines.push(`Why: ${advice.reason}`);
   lines.push(`Next command: ${advice.command}`);
   if (advice.optionalSkipCommand) lines.push(`Optional skip: ${advice.optionalSkipCommand}`);
@@ -648,6 +663,9 @@ export function formatNextStepCompact(advice: NextStepAdvice): string {
     `wf=${advice.workflowId ?? "none"}`,
     ...(advice.recommendedAgents && advice.recommendedAgents.length > 0
       ? [`agents=${advice.recommendedAgents.join(",")}(${advice.agentAccess ?? "write"})`]
+      : []),
+    ...(advice.recommendedSkills && advice.recommendedSkills.length > 0
+      ? [`skill=${advice.recommendedSkills[0]}`]
       : []),
   ].join(" | ");
   const cmdLine = [

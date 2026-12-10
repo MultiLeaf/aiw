@@ -1,6 +1,15 @@
 ---
 name: code-review
 description: Review code for correctness, maintainability, design quality, and regression risk.
+exposure: on-demand
+scope:
+  lanes: [adaptive, full]
+  stages: [review]
+permissions:
+  mode: read-only
+  allowedTools: [read, search, execute]
+limits:
+  maxTokens: 2000
 ---
 
 # Code Review
