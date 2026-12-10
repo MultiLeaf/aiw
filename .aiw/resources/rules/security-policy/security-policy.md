@@ -1,4 +1,5 @@
 # Security Policy
 
-Use least privilege. Exclude secrets, validate inputs, avoid unsafe command execution, and require explicit approval for privileged hooks.
+> Consolidated into `rules/security-and-dependencies`. Kept for backward compatibility with explicit selections.
 
+- Enforce least privilege, exclude secrets from code/logs/AI instructions, validate all external inputs, avoid unsafe command execution, and require explicit approval for privileged hooks or MCP servers.

@@ -24,11 +24,13 @@ import {
   readActiveWorkflow,
   stageArtifactWritePath,
 } from "../sdd/workflow-state.js";
+import { formatNextDriftHint } from "../packages/update-checker.js";
 import { runNextStep } from "./next-runner.js";
 import { handleScope } from "./scope-cmd.js";
 import { parseNamedOptions } from "./shared.js";
 import { handleTask } from "./task-cmd.js";
 import type { CommandContext, CommandHandler } from "./types.js";
+import { runAutoUpdateCheck } from "./update-cmd.js";
 import { handleWorkflow } from "./workflow-cmd.js";
 
 function handleApprovalDecision(
@@ -136,27 +138,41 @@ async function handleNext(ctx: CommandContext): Promise<CommandResult> {
   const compactOutput = flags.includes("--compact");
   const runFlag = flags.includes("--run");
   const dryRunFlag = flags.includes("--dry-run");
+  const noUpdateCheck = flags.includes("--no-update-check");
   const extra = flags.filter(
     (argument) =>
       argument !== "--json" &&
       argument !== "--compact" &&
       argument !== "--run" &&
-      argument !== "--dry-run",
+      argument !== "--dry-run" &&
+      argument !== "--no-update-check",
   );
   if (extra.length > 0 || (dryRunFlag && !runFlag)) {
-    return { exitCode: 1, error: "Usage: aiw next [--run [--dry-run]] [--compact] [--json]" };
+    return {
+      exitCode: 1,
+      error: "Usage: aiw next [--run [--dry-run]] [--compact] [--json] [--no-update-check]",
+    };
   }
   if (runFlag) {
     return await runNextStep(ctx, { dryRun: dryRunFlag, json: jsonOutput });
   }
   const advice = resolveNextStep(fs, root, aiw);
+  if (jsonOutput) {
+    return { exitCode: 0, output: JSON.stringify(advice, null, 2) };
+  }
+  let driftHint: string | undefined;
+  if (!noUpdateCheck && advice.state !== "not-installed") {
+    try {
+      const report = await runAutoUpdateCheck(ctx, { offlineOnly: true });
+      driftHint = formatNextDriftHint(report);
+    } catch {
+      // Non-fatal: drift hints must never disrupt `aiw next`.
+    }
+  }
+  const base = compactOutput ? formatNextStepCompact(advice) : formatNextStep(advice);
   return {
     exitCode: 0,
-    output: jsonOutput
-      ? JSON.stringify(advice, null, 2)
-      : compactOutput
-        ? formatNextStepCompact(advice)
-        : formatNextStep(advice),
+    output: driftHint ? `${base}\n${driftHint}` : base,
   };
 }
 

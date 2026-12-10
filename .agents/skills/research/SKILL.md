@@ -1,6 +1,6 @@
 ---
 name: research
-description: Run a bounded, evidence-first investigation from a single question — logs, errors, code, or external sources — and record a durable research artifact.
+description: "Run a bounded, evidence-first investigation from a single question — logs, errors, code, or external sources — and record a durable research artifact."
 ---
 
 # Research (bounded, evidence-first)
@@ -41,18 +41,23 @@ Write the result to `.aiw/generated/reports/<workflowId>/research.md` with exact
 # Research: <question>
 
 ## Question
+
 <the single confirmed question>
 
 ## Sources
+
 - <file:line / log location / reproduction command / URL + consultation date>
 
 ## Findings
+
 - <finding> — state: fact|hypothesis — source: <citation> — confidence: high|medium|low
 
 ## Budget
+
 steps used: <n> / cap · stop reason: <confirmed|budget>
 
 ## Open questions
+
 - <unresolved items, next most-likely source>
 ```
 

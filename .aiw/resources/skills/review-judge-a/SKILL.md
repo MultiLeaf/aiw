@@ -1,6 +1,15 @@
 ---
 name: review-judge-a
 description: First blind reviewer of an adversarial review — inspect the diff independently and report findings with required evidence.
+exposure: on-demand
+scope:
+  lanes: [adaptive, full]
+  stages: [review]
+permissions:
+  mode: read-only
+  allowedTools: [read, search]
+limits:
+  maxTokens: 2000
 ---
 
 # Review Judge A (blind)

@@ -40,6 +40,7 @@ import {
 } from "./shared.js";
 import {
   profileSummaryForRanking,
+  pruneOrphanedOnDemandSkills,
   readSelectedRecommendations,
   syncSelectedResources,
 } from "./sync-helpers.js";
@@ -176,18 +177,32 @@ async function handleGenerateOrSync(ctx: CommandContext): Promise<CommandResult>
   if (command === "sync") {
     const previewOnly = args.includes("--preview");
     const allSkills = args.includes("--all-skills");
+    const prune = args.includes("--prune");
     const planApprovals = args.filter((arg) => arg.startsWith("--approve-plan="));
     if (planApprovals.length > 1 || (previewOnly && planApprovals.length > 0))
       return {
         exitCode: 1,
-        error: "Usage: aiw sync [--preview | --approve-plan=sha256-fingerprint] [--all-skills]",
+        error:
+          "Usage: aiw sync [--preview | --approve-plan=sha256-fingerprint] [--all-skills] [--prune]",
       };
     const approval = planApprovals[0]?.slice("--approve-plan=".length);
     const result = syncSelectedResources(fs, root, aiw, profile, selected, !previewOnly, approval, {
       ...(allSkills ? { skillExposure: "all" } : {}),
     });
     if (result.error) return { exitCode: 1, error: result.error };
-    if (previewOnly) return { exitCode: 0, output: result.preview };
+    if (previewOnly) {
+      if (prune && !allSkills) {
+        const prunePreview = pruneOrphanedOnDemandSkills(fs, root, aiw, {
+          dryRun: true,
+          skillExposure: "core",
+        });
+        const suffix = prunePreview.pruned.length
+          ? `\nPrune preview (${prunePreview.pruned.length} legacy on-demand skill(s)): ${prunePreview.pruned.join(", ")}`
+          : "";
+        return { exitCode: 0, output: `${result.preview}${suffix}` };
+      }
+      return { exitCode: 0, output: result.preview };
+    }
     if (!approval)
       return {
         exitCode: 1,
@@ -204,6 +219,20 @@ async function handleGenerateOrSync(ctx: CommandContext): Promise<CommandResult>
         error: `Sync plan has conflicts and made no changes: ${result.conflicts.join(", ")}`,
       };
     const messages = [result.output ?? "Selected bundled resources synchronized."];
+    if (prune && !allSkills) {
+      const pruned = pruneOrphanedOnDemandSkills(fs, root, aiw, {
+        dryRun: false,
+        skillExposure: "core",
+      });
+      if (pruned.pruned.length > 0) {
+        messages.push(`Pruned ${pruned.pruned.length} legacy on-demand skill(s) from harness dir.`);
+      }
+      if (pruned.preserved.length > 0) {
+        messages.push(
+          `Preserved ${pruned.preserved.length} modified skill(s): ${pruned.preserved.join(", ")}.`,
+        );
+      }
+    }
     if (selected.includes("react-best-practices")) {
       let pendingReason = "network:external was not approved";
       try {

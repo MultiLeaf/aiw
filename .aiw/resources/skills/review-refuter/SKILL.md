@@ -1,6 +1,15 @@
 ---
 name: review-refuter
 description: Adversarial refuter for severe review findings — confirm or drop each claim with proof, degrading unevidenced severe findings to advisory.
+exposure: on-demand
+scope:
+  lanes: [adaptive, full]
+  stages: [review]
+permissions:
+  mode: read-only
+  allowedTools: [read, search, execute]
+limits:
+  maxTokens: 2000
 ---
 
 # Review Refuter

@@ -101,6 +101,7 @@ import {
   writeVercelSkillLock,
 } from "./shared.js";
 import { runBundledUpdate } from "./sync-helpers.js";
+import { handleUpdateCommand } from "./update-cmd.js";
 import type { CommandContext, CommandHandler } from "./types.js";
 import { readActiveWorkflow } from "../sdd/workflow-state.js";
 
@@ -834,7 +835,7 @@ function handlePreset({ args, root, aiw, fs }: CommandContext): CommandResult {
   return { exitCode: 0, output: `Team preset configured: ${preset.name}` };
 }
 
-async function handleUpdate({
+async function handleLegacyPackageUpdate({
   args,
   root,
   aiw,
@@ -884,6 +885,10 @@ async function handleUpdate({
     serializeLock([...existingPackages, resolvePackage(pkg, integrity)]),
   );
   return { exitCode: 0, output: `Package updated: ${pkg.id}@${pkg.version}` };
+}
+
+async function handleUpdate(ctx: CommandContext): Promise<CommandResult> {
+  return await handleUpdateCommand(ctx, handleLegacyPackageUpdate);
 }
 
 async function handleRegistry({

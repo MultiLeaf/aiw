@@ -1,6 +1,8 @@
 # Dependency Policy
 
-Evaluate dependency health before adding packages. Commit lockfiles and reject known critical or high vulnerabilities unless risk is explicitly documented.
+> Consolidated into `rules/security-and-dependencies`. Kept for backward compatibility with explicit selections.
+
+- Evaluate dependency health and license before adding packages, commit lockfiles with manifest updates, and reject known critical or high vulnerabilities unless risk is explicitly documented.
 
 ## Detected project context
 

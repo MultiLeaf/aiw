@@ -1,6 +1,8 @@
 # Quality Gates
 
-A change is complete only when formatting, linting, strict type checking, relevant tests, full tests, and security checks pass.
+> Consolidated into `rules/core-workflow-standards`. Kept for backward compatibility with explicit selections.
+
+- A change is complete only when formatting, linting, strict type checking, relevant tests, full repository tests, and security checks pass with recorded evidence.
 
 ## Detected project context
 
