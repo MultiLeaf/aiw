@@ -1,6 +1,14 @@
+import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { resolveStageArtifact } from "../sdd/artifact-paths.js";
 import { buildStageDigestContext, UPSTREAM_DIGEST_STAGES } from "../sdd/digest.js";
+import { trimCommandOutput } from "../sdd/output-trimmer.js";
+import {
+  appendUsageSidecarEntry,
+  parseUsageSidecar,
+  serializeUsageSidecar,
+  USAGE_SIDECAR_PATH,
+} from "../observability/usage-sidecar.js";
 import { BlockingError, describeBlockingReason } from "../core/blocking-reasons.js";
 import { assertSafeProjectPath } from "../core/files.js";
 import {
@@ -22,6 +30,10 @@ import {
   validateOrchestrationParallelism,
   type OrchestrationAgent,
 } from "../orchestration/engine.js";
+import {
+  validateMaxReviewIterations,
+  type ReviewLoopOptions,
+} from "../orchestration/review-loop.js";
 import type { CommandResult } from "../core/types.js";
 import { installationRequired, parseNamedOptions, safeProjectFile } from "./shared.js";
 import type { CommandContext } from "./types.js";
@@ -178,15 +190,33 @@ export async function handleOrchestrate({
     removeWorktrees(root, leaked, { force: true });
     return { exitCode: 0, output: `Removed ${leaked.length} managed worktree(s).` };
   }
+  const reviewLoopEnabled = args.includes("--review-loop");
   const named = args
     .slice(1)
-    .filter((arg) => arg !== "--execute" && arg !== "--isolate" && arg !== "--cleanup");
-  const parsed = parseNamedOptions(named, ["plan", "max-parallel", "runner", "timeout-ms"]);
+    .filter(
+      (arg) =>
+        arg !== "--execute" &&
+        arg !== "--isolate" &&
+        arg !== "--cleanup" &&
+        arg !== "--review-loop",
+    );
+  const parsed = parseNamedOptions(named, [
+    "plan",
+    "max-parallel",
+    "runner",
+    "timeout-ms",
+    "max-iterations",
+    "reviewer-agent",
+    "gate-cmd",
+    "max-tokens",
+    "max-duration-ms",
+    "max-repeated-failures",
+  ]);
   if (!parsed?.plan)
     return {
       exitCode: 1,
       error:
-        "Usage: aiw orchestrate --plan=path [--execute] [--runner=cli] [--timeout-ms=ms] [--isolate] [--cleanup] [--max-parallel=number]",
+        "Usage: aiw orchestrate --plan=path [--execute] [--runner=cli] [--timeout-ms=ms] [--isolate] [--cleanup] [--max-parallel=number] [--review-loop] [--max-iterations=1..3] [--reviewer-agent=agent] [--gate-cmd=cmd] [--max-tokens=N]",
     };
   if (parsed.runner !== undefined && parsed.runner !== "cli")
     return {
@@ -203,6 +233,44 @@ export async function handleOrchestrate({
     timeoutMs = Number(parsed["timeout-ms"]);
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 3_600_000)
       return { exitCode: 1, error: "Orchestration --timeout-ms must be between 1000 and 3600000." };
+  }
+  let maxIterations: number | undefined;
+  if (parsed["max-iterations"] !== undefined) {
+    try {
+      maxIterations = validateMaxReviewIterations(Number(parsed["max-iterations"]));
+    } catch (error) {
+      return { exitCode: 1, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+  let reviewerAgent: OrchestrationAgent | undefined;
+  if (parsed["reviewer-agent"] !== undefined) {
+    if (!ORCHESTRATION_AGENTS.includes(parsed["reviewer-agent"] as OrchestrationAgent)) {
+      return {
+        exitCode: 1,
+        error: `Unsupported --reviewer-agent: ${parsed["reviewer-agent"]}. Supported: ${ORCHESTRATION_AGENTS.join(", ")}.`,
+      };
+    }
+    reviewerAgent = parsed["reviewer-agent"] as OrchestrationAgent;
+  }
+  const parsePositiveInt = (raw: string | undefined, flag: string): number | undefined => {
+    if (raw === undefined) return undefined;
+    if (!/^\d+$/.test(raw) || Number(raw) <= 0) {
+      throw new Error(`Orchestration ${flag} must be a positive integer.`);
+    }
+    return Number(raw);
+  };
+  let maxTokensPerTask: number | undefined;
+  let maxDurationMsPerTask: number | undefined;
+  let maxRepeatedFailures: number | undefined;
+  try {
+    maxTokensPerTask = parsePositiveInt(parsed["max-tokens"], "--max-tokens");
+    maxDurationMsPerTask = parsePositiveInt(parsed["max-duration-ms"], "--max-duration-ms");
+    maxRepeatedFailures = parsePositiveInt(
+      parsed["max-repeated-failures"],
+      "--max-repeated-failures",
+    );
+  } catch (error) {
+    return { exitCode: 1, error: error instanceof Error ? error.message : String(error) };
   }
   const planPath = safeProjectFile(root, parsed.plan, fs);
   const plan = parseOrchestrationPlan(fs.read(planPath));
@@ -235,7 +303,75 @@ export async function handleOrchestrate({
           worktrees: createTaskWorktrees(root, aiw, plan),
         }
       : undefined;
-    const results = await executeOrchestrationPlan(plan, orchestrator, maxParallel, isolation);
+    let reviewLoopOptions: ReviewLoopOptions | undefined;
+    if (reviewLoopEnabled) {
+      const specPath = approvalArtifactPath(fs, aiw, "specification");
+      const specContext =
+        specPath && fs.exists(specPath) ? fs.read(specPath).slice(0, 2000) : undefined;
+      const standardsPath = join(aiw, "standards/index.yml");
+      const standardsContext = fs.exists(standardsPath)
+        ? fs.read(standardsPath).slice(0, 1000)
+        : undefined;
+      const gateCmd = parsed["gate-cmd"];
+      reviewLoopOptions = {
+        ...(maxIterations !== undefined ? { maxIterations } : {}),
+        ...(maxRepeatedFailures !== undefined ? { maxRepeatedFailures } : {}),
+        ...(maxTokensPerTask !== undefined ? { maxTokensPerTask } : {}),
+        ...(maxDurationMsPerTask !== undefined ? { maxDurationMsPerTask } : {}),
+        ...(reviewerAgent ? { reviewerAgent } : {}),
+        ...(specContext ? { specContext } : {}),
+        ...(standardsContext ? { standardsContext } : {}),
+        ...(gateCmd
+          ? {
+              runMechanicalGate: async ({
+                cwd,
+              }: {
+                cwd: string;
+              }): Promise<{ passed: boolean; summary: string }> => {
+                const isWin = process.platform === "win32";
+                const runRes = spawnSync(isWin ? "cmd.exe" : "sh", [isWin ? "/c" : "-c", gateCmd], {
+                  cwd,
+                  encoding: "utf8",
+                  maxBuffer: 10 * 1024 * 1024,
+                });
+                const exitCode = typeof runRes.status === "number" ? runRes.status : 1;
+                const raw = [runRes.stdout ?? "", runRes.stderr ?? ""].filter(Boolean).join("\n");
+                const trimmed = trimCommandOutput(raw, { command: gateCmd, exitCode });
+                return { passed: exitCode === 0, summary: trimmed.formatted };
+              },
+            }
+          : {}),
+        onUsage: (event): void => {
+          try {
+            const sidecarPath = join(aiw, USAGE_SIDECAR_PATH);
+            const existing = fs.exists(sidecarPath) ? parseUsageSidecar(fs.read(sidecarPath)) : [];
+            const next = appendUsageSidecarEntry(existing, {
+              command: `orchestrate:${event.taskId}:${event.phase}`,
+              label: "estimated",
+              tiers: {
+                "cache-read": 0,
+                "fresh-input": event.estimatedTokens,
+                "cache-write": 0,
+                output: 0,
+              },
+              model: `${event.agent}/${event.modelTier}`,
+              harness: event.agent,
+              workflow: plan.id,
+            });
+            fs.write(sidecarPath, serializeUsageSidecar(next));
+          } catch {
+            // Usage sidecar recording is best-effort during orchestration.
+          }
+        },
+      };
+    }
+    const results = await executeOrchestrationPlan(
+      plan,
+      orchestrator,
+      maxParallel,
+      isolation,
+      reviewLoopOptions,
+    );
     if (isolation) {
       const passedPaths = results
         .filter(({ status, worktree }) => status === "passed" && worktree)
@@ -244,10 +380,15 @@ export async function handleOrchestrate({
     }
     fs.write(checkpoint, serializeOrchestrationResults(plan, results, Date.now() - wallClockStart));
     const failed = results.filter(({ status }) => status !== "passed");
+    const escalated = results.filter(({ escalatedToHuman }) => escalatedToHuman);
     return failed.length
       ? {
           exitCode: 1,
-          error: `Orchestration finished with ${failed.length} failed or blocked tasks: ${checkpoint}`,
+          error:
+            `Orchestration finished with ${failed.length} failed or blocked tasks: ${checkpoint}` +
+            (escalated.length > 0
+              ? ` (${escalated.length} escalated to human review — inspect via \`aiw ui\` or record decision with \`aiw approve review\`)`
+              : ""),
         }
       : { exitCode: 0, output: `Orchestration passed: ${checkpoint}` };
   } finally {

@@ -3,6 +3,13 @@ import { join } from "node:path";
 import { realpathSync } from "node:fs";
 import { debugLog } from "../core/debug.js";
 import { inferRoleForTaskPrompt } from "../sdd/stage-roles.js";
+import {
+  executeTaskWithReviewLoop,
+  type AdversarialReviewFinding,
+  type CircuitBreakerReason,
+  type ReviewLoopOptions,
+  type RoleModelTier,
+} from "./review-loop.js";
 
 export {
   createCliOrchestrator,
@@ -20,6 +27,8 @@ export type OrchestrationTask = {
   agent: OrchestrationAgent;
   /** Optional neutral role agent ID (e.g. `test-engineer`, `security-reviewer`) compiled for the target harness. */
   role?: string;
+  /** Optional model tier hint (`fast`, `balanced`, `reasoning`) for role-based routing (V160-004). */
+  modelTier?: RoleModelTier;
   prompt: string;
   dependsOn: string[];
   /** Set by `orchestrate --isolate`: the per-task git worktree the adapter must run in (OPP-010). */
@@ -37,6 +46,15 @@ export type OrchestrationTaskResult = {
   /** OPP-017 execution evidence. */
   durationMs?: number;
   diffStat?: string;
+  /** V160-004 bounded adversarial review & circuit-breaker metadata. */
+  iterations?: number;
+  reviewVerdict?: "PASS" | "BLOCK" | "SKIPPED";
+  reviewerAgent?: OrchestrationAgent;
+  blockerCount?: number;
+  circuitBreaker?: CircuitBreakerReason;
+  escalatedToHuman?: boolean;
+  estimatedTokens?: number;
+  findings?: AdversarialReviewFinding[];
 };
 
 export type IsolationOptions = {
@@ -450,6 +468,7 @@ export async function executeOrchestrationPlan(
     options: IsolationOptions;
     worktrees: Map<string, { worktree: string; baseCommit: string }>;
   },
+  reviewLoop?: ReviewLoopOptions,
 ): Promise<OrchestrationTaskResult[]> {
   validateOrchestrationParallelism(maxParallel);
   const tasks = new Map(plan.tasks.map((task) => [task.id, task]));
@@ -468,6 +487,53 @@ export async function executeOrchestrationPlan(
           const startedAt = Date.now();
           try {
             const isolated = isolation?.worktrees.get(id);
+            const taskCwd = isolated?.worktree ?? isolation?.options.root ?? process.cwd();
+            if (reviewLoop) {
+              const loopOutcome = await executeTaskWithReviewLoop(
+                isolated ? { ...task, worktree: isolated.worktree } : task,
+                orchestrator,
+                taskCwd,
+                reviewLoop,
+                isolated?.baseCommit,
+              );
+              const finalCommit = isolated ? worktreeFinalCommit(isolated.worktree) : undefined;
+              const diffStat =
+                isolated && finalCommit
+                  ? boundedDiffStat(
+                      gitDiffStat(
+                        isolation!.options.root,
+                        isolated.worktree,
+                        isolated.baseCommit,
+                        finalCommit,
+                      ),
+                    )
+                  : undefined;
+              results.set(id, {
+                id,
+                status: loopOutcome.status,
+                detail: safeDetail(loopOutcome.detail),
+                durationMs: Date.now() - startedAt,
+                iterations: loopOutcome.iterations,
+                reviewVerdict: loopOutcome.reviewVerdict,
+                ...(loopOutcome.reviewerAgent ? { reviewerAgent: loopOutcome.reviewerAgent } : {}),
+                blockerCount: loopOutcome.blockerCount,
+                ...(loopOutcome.circuitBreaker
+                  ? { circuitBreaker: loopOutcome.circuitBreaker }
+                  : {}),
+                ...(loopOutcome.escalatedToHuman ? { escalatedToHuman: true } : {}),
+                estimatedTokens: loopOutcome.estimatedTokens,
+                ...(loopOutcome.findings.length > 0 ? { findings: loopOutcome.findings } : {}),
+                ...(isolated
+                  ? {
+                      worktree: isolated.worktree,
+                      baseCommit: isolated.baseCommit,
+                      finalCommit,
+                      ...(diffStat ? { diffStat } : {}),
+                    }
+                  : {}),
+              });
+              return;
+            }
             const outcome = await orchestrator.run(
               isolated ? { ...task, worktree: isolated.worktree } : task,
             );
@@ -538,7 +604,18 @@ export function serializeOrchestrationResults(
         : result.durationMs !== undefined
           ? `\n    durationMs: ${result.durationMs}`
           : "";
-      return `  - id: ${result.id}\n    status: ${result.status}\n    detail: ${JSON.stringify(result.detail)}${isolation}`;
+      const reviewMeta = [
+        result.iterations !== undefined ? `\n    iterations: ${result.iterations}` : "",
+        result.reviewVerdict ? `\n    reviewVerdict: ${result.reviewVerdict}` : "",
+        result.reviewerAgent ? `\n    reviewerAgent: ${result.reviewerAgent}` : "",
+        result.blockerCount !== undefined ? `\n    blockerCount: ${result.blockerCount}` : "",
+        result.circuitBreaker ? `\n    circuitBreaker: ${result.circuitBreaker}` : "",
+        result.escalatedToHuman ? `\n    escalatedToHuman: true` : "",
+        result.estimatedTokens !== undefined
+          ? `\n    estimatedTokens: ${result.estimatedTokens}`
+          : "",
+      ].join("");
+      return `  - id: ${result.id}\n    status: ${result.status}\n    detail: ${JSON.stringify(result.detail)}${isolation}${reviewMeta}`;
     })
     .join("\n")}${wallClockMs !== undefined ? `\nwallClockMs: ${wallClockMs}` : ""}\n`;
 }
