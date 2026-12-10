@@ -146,7 +146,7 @@ Eliminates startup static context rot across harnesses, turns skills into scoped
   - Short-circuit mechanical `aiw gate` failures back to the implementer before spending reviewer tokens; loop only on `blocker` findings and automatically escalate to human approval (`aiw approve` / `aiw ui`) when `maxIterations` is reached.
   - Wire per-subtask token/time budgets (`aiw usage`), repetitive-failure circuit breakers (`aiw heartbeat`, aborting after 3 identical failing edit/test cycles), and per-role model tier routing (`fast` for research/digests, `balanced`/`reasoning` for implementation and distinct-model adversarial review).
   - _Acceptance:_ mechanical gate failures never invoke the reviewer; clean-context review loops deterministically up to `maxIterations` and escalates with structured findings; circuit breakers halt stuck subtasks with explicit reason codes.
-- [ ] **V160-005** Skill Evaluation & Regression Harness (`aiw skills test`).
+- [x] **V160-005** Skill Evaluation & Regression Harness (`aiw skills test`).
   - Add `aiw skills test [skill-name]` backed by declarative test cases validating skill trigger precision/recall, token footprint budgets, frontmatter/adapter compilation parity across all 7 targets, and declared read-only/tool permission contracts.
   - Wire `aiw skills test` into `npm run check` and `aiw ci init` templates so bundled and project-authored skills cannot silently bloat startup context or regress activation boundaries.
   - _Acceptance:_ bundled core and on-demand skills pass deterministic offline trigger, budget, and contract checks (with optional live model-backed trigger probes).

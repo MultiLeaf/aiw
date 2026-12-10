@@ -69,7 +69,7 @@ export const DEFAULT_SKILL_METADATA: Readonly<Record<string, SkillMetadata>> = {
     exposure: "core",
     scope: { lanes: ["light", "adaptive", "full"] },
     permissions: { mode: "write" },
-    limits: { maxTokens: 4000 },
+    limits: { maxTokens: 4500 },
   },
   ticket: {
     exposure: "core",
