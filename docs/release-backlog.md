@@ -137,7 +137,7 @@ Eliminates startup static context rot across harnesses, turns skills into scoped
   - Flag context-rot anti-patterns: static tax exceeding budget threshold (default `5–10%` of model window), rules duplicating mechanical linter/typecheck/`aiw gate` checks (0-token principle), redundant MCP servers where a CLI already exists (`gh`, `git`, `aiw`), and oversized global rules (`>150` lines) that should be path-scoped.
   - Audit and enforce prompt-cache stability across all generated static files (`AGENTS.md`, compiled rules, skill indexes, digests) by removing volatile timestamps, run counters, or non-deterministic ordering that invalidates provider prompt caches.
   - _Acceptance:_ `aiw context audit` outputs deterministic per-layer token estimates and prioritized remediation advice; repeated `aiw sync` runs produce byte-identical static files verified by automated tests.
-- [ ] **V160-003** Deterministic Output Trimming for Quality Gates & Verification (`aiw gate` / `aiw verify`).
+- [x] **V160-003** Deterministic Output Trimming for Quality Gates & Verification (`aiw gate` / `aiw verify`).
   - Add deterministic failure extraction and log trimming (`--trim`, enabled by default with `--compact`) for common test runners (`vitest`, `jest`, `node --test`, `pytest`, `go test`), linters (`eslint`), and typecheckers (`tsc`).
   - Return compact structured summaries (failing test names, `file:line` locations, assertion diffs, and concise stack traces) to the agent while persisting full raw logs under `.aiw/` for deep debugging.
   - _Acceptance:_ failing multi-suite test/lint runs reduce agent-facing log tokens by `>=70%` while preserving exact failing file/line/assertion evidence and full raw log access.

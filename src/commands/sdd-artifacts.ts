@@ -1,7 +1,16 @@
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { normalizeTarget } from "../adapters/adapter.js";
 import { serializeAdapterCapabilities } from "../adapters/adapter-contract.js";
 import { resolveStageArtifact } from "../sdd/artifact-paths.js";
+import { parseProjectProfile } from "../intelligence/profile.js";
+import {
+  detectRunner,
+  persistRawCheckLog,
+  trimCommandOutput,
+  type TrimmedOutputReport,
+  type TrimRunner,
+} from "../sdd/output-trimmer.js";
 import { BlockingError, describeBlockingReason } from "../core/blocking-reasons.js";
 import { debugLog } from "../core/debug.js";
 import {
@@ -231,7 +240,120 @@ async function handlePlan({ args, aiw, fs, services }: CommandContext): Promise<
   return { exitCode: 0, output: `Implementation plan created: ${path}` };
 }
 
-function handleVerify({ aiw, fs }: CommandContext): CommandResult {
+const VALID_TRIM_RUNNERS = new Set<string>([
+  "vitest",
+  "jest",
+  "node-test",
+  "pytest",
+  "go-test",
+  "eslint",
+  "tsc",
+  "generic",
+]);
+
+function executeTrimmedCheck(
+  root: string,
+  aiw: string,
+  fs: CommandContext["fs"],
+  command: string,
+  logLabel: string,
+  options: { runner?: TrimRunner } = {},
+): { exitCode: number; rawOutput: string; report: TrimmedOutputReport } {
+  const isWin = process.platform === "win32";
+  const result = spawnSync(isWin ? "cmd.exe" : "sh", [isWin ? "/c" : "-c", command], {
+    cwd: root,
+    encoding: "utf8",
+    maxBuffer: 20 * 1024 * 1024,
+  });
+  const exitCode = typeof result.status === "number" ? result.status : 1;
+  const rawOutput = [result.stdout ?? "", result.stderr ?? ""].filter(Boolean).join("\n");
+  const inferredRunner = options.runner ?? detectRunner(command, rawOutput);
+  let rawLogPath: string | undefined;
+  try {
+    rawLogPath = persistRawCheckLog(fs, aiw, `${logLabel}-${inferredRunner}`, rawOutput);
+  } catch {
+    // Best-effort log persistence when `.aiw/` is unavailable.
+  }
+  const report = trimCommandOutput(rawOutput, {
+    command,
+    runner: inferredRunner,
+    exitCode,
+    ...(rawLogPath ? { rawLogPath } : {}),
+  });
+  return { exitCode, rawOutput, report };
+}
+
+function handleVerify({ args, root, aiw, fs }: CommandContext): CommandResult {
+  const cmdArg = args
+    .find((arg) => arg.startsWith("--cmd="))
+    ?.slice(6)
+    ?.trim();
+  const runDetected = args.includes("--run");
+  const useRaw = args.includes("--raw");
+  const json = args.includes("--json");
+  const runnerRaw = args
+    .find((arg) => arg.startsWith("--runner="))
+    ?.slice(9)
+    ?.trim();
+  if (runnerRaw && !VALID_TRIM_RUNNERS.has(runnerRaw)) {
+    return {
+      exitCode: 1,
+      error: `Unknown --runner value: ${runnerRaw} (expected ${[...VALID_TRIM_RUNNERS].join(", ")})`,
+    };
+  }
+  const runner = runnerRaw as TrimRunner | undefined;
+
+  if (cmdArg || runDetected) {
+    const commands: string[] = [];
+    if (cmdArg) {
+      commands.push(cmdArg);
+    } else {
+      const profilePath = join(aiw, "profile.yml");
+      if (fs.exists(profilePath)) {
+        try {
+          const profile = parseProjectProfile(fs.read(profilePath));
+          if (profile.testing?.command) commands.push(profile.testing.command);
+          if (profile.quality.linter?.command) commands.push(profile.quality.linter.command);
+        } catch {
+          // Fall back to npm test below.
+        }
+      }
+      if (commands.length === 0) commands.push("npm test");
+    }
+
+    const reports: TrimmedOutputReport[] = [];
+    const rawChunks: string[] = [];
+    let failed = false;
+    for (let i = 0; i < commands.length; i += 1) {
+      const command = commands[i];
+      const exec = executeTrimmedCheck(
+        root,
+        aiw,
+        fs,
+        command,
+        commands.length === 1 ? "verify" : `verify-${i + 1}`,
+        { ...(runner ? { runner } : {}) },
+      );
+      reports.push(exec.report);
+      rawChunks.push(exec.rawOutput);
+      if (exec.exitCode !== 0) failed = true;
+    }
+
+    if (json) {
+      const payload = reports.length === 1 ? reports[0] : { passed: !failed, checks: reports };
+      const serialized = JSON.stringify(payload, null, 2);
+      return failed
+        ? { exitCode: 1, output: serialized, error: `Verification command failed.` }
+        : { exitCode: 0, output: serialized };
+    }
+    const output = useRaw
+      ? rawChunks.join("\n---\n")
+      : reports.map((r) => r.formatted).join("\n\n");
+    return failed
+      ? { exitCode: 1, output, error: reports.find((r) => !r.passed)?.formatted ?? output }
+      : { exitCode: 0, output };
+  }
+
   if (!fs.exists(join(aiw, "manifest.yml"))) return installationRequired();
   assertStageReady(aiw, fs, "verification");
   const specPath = resolveStageArtifact(fs, aiw, "specification", activeWorkflowId(fs, aiw)).path;
@@ -406,6 +528,12 @@ async function handleGate({
   const observe = args.slice(2).includes("--observe");
   const triageRequested = args.slice(2).includes("--triage");
   const compact = args.slice(2).includes("--compact");
+  const cmdArg = args
+    .slice(2)
+    .find((arg) => arg.startsWith("--cmd="))
+    ?.slice(6)
+    ?.trim();
+  const useTrim = args.slice(2).includes("--trim") || compact || Boolean(cmdArg);
   if (!observe) assertStageReady(aiw, fs, workflowStage);
   const { session: gateSession, ledger: gateLedger } = readActiveWorkflow(aiw, fs);
   if (gateLedger.pendingEscalation && !observe) {
@@ -503,6 +631,16 @@ async function handleGate({
     hasQualityGate && (workflowStage === "implementation" || workflowStage === "verification")
       ? compareVerificationPairs(aiw, fs, workflowStage)
       : [];
+  let checkReport: TrimmedOutputReport | undefined;
+  if (cmdArg) {
+    const exec = executeTrimmedCheck(root, aiw, fs, cmdArg, `gate-${workflowStage}`);
+    checkReport = exec.report;
+    if (exec.exitCode !== 0) {
+      gateIssues.push(
+        useTrim ? exec.report.formatted : `Check command failed (${cmdArg}):\n${exec.rawOutput}`,
+      );
+    }
+  }
   if (observe) {
     const path = recordObserveDecision(
       aiw,
@@ -586,6 +724,9 @@ async function handleGate({
         );
       }
     }
+  }
+  if (checkReport && checkReport.passed) {
+    advisories.push(`Check passed: ${checkReport.summary}`);
   }
   let updated = beginStageApproval(ledger, workflowStage, {
     artifactHash: stageFingerprint(artifactContent),
