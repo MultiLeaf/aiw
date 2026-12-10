@@ -4,6 +4,37 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-10
+
+**Scoped Context Hygiene, Progressive Skill Router & Bounded Adversarial Orchestration**: progressive 4-core-skill exposure (`-81%` global startup index overhead), static context budget auditing (`aiw context audit`), deterministic failure-log output trimming (`aiw verify` / `aiw gate`), bounded clean-context adversarial review loops (`aiw orchestrate --review-loop`), automated skill regression testing (`aiw skills test`), lean onboarding docs, and Benchmark v3 validation (`docs/context-hygiene-benchmark-v1.6.md`).
+
+### Added
+
+- **Progressive Skill Exposure, Scoped Skill Router & Runtime Tool Guardrails (`V160-001`, `#97`)**:
+  - Added `src/adapters/skill-compiler.ts` and enriched all 22 bundled skills with additive YAML frontmatter (`exposure: core | on-demand`, `scope: { lanes, stages, paths }`, `permissions: { mode, allowedTools, allowedMcp }`, `limits: { maxTokens }`).
+  - Added `src/sdd/skill-router.ts`, `aiw skills <list|load|clear>`, `aiw policy check-tool`, optional `PreToolUse` skill guard hook (`aiw hooks install --with-skill-guard`), active-skill checkpointing (`.aiw/checkpoints/active-skill.yml`), stage-matched `recommendedSkills` in `aiw next`, and additive `aiw_load_skill` MCP tool.
+  - Enabled progressive skill exposure by default (`4` core skills in harness target dirs, `19` on-demand in `.aiw/resources/skills/`), with `--all-skills` opt-in for full legacy materialization.
+- **Static Context Budget Auditor & Prompt-Cache Stability (`V160-002`, `#98`)**:
+  - Added `src/context/static-context-audit.ts` and `aiw context audit [--budget-pct=N] [--window=N] [--compact] [--json] [--strict]` measuring always-loaded root files, global vs path-scoped rules, harness-indexed skill metadata, and configured MCP schemas across 6 config formats.
+  - Detects `static_budget_exceeded`, `static_budget_warning`, `oversized_global_rule` (>150 lines), `mechanical_rule_duplication`, `unscoped_on_demand_skills`, `redundant_cli_mcp`, and `cache_volatile_content`, and enforces byte-identical static file stability across repeated `aiw sync` runs.
+- **Deterministic Output Trimming for Quality Gates & Verification (`V160-003`, `#99`)**:
+  - Added `src/sdd/output-trimmer.ts` extracting structured failure diagnostics across `vitest`, `jest`, `node-test`, `pytest`, `go-test`, `eslint`, `tsc`, and `generic` runners while stripping ANSI noise, capping inline failures, cutting failure log tokens by `>=70%` (`-92.5%` to `-94.6%` in Benchmark v3), and archiving raw logs under `.aiw/logs/`.
+  - Wired `--cmd`, `--run`, `--trim`, `--raw`, `--runner`, `--compact`, and `--json` into `aiw verify` and `--cmd` / `--trim` into `aiw gate`.
+- **Bounded Adversarial Review Loop & Subtask Circuit Breakers (`V160-004`, `#100`)**:
+  - Added `src/orchestration/review-loop.ts` implementing `Implementer -> Mechanical Pre-Filter -> Clean-Context Adversarial Reviewer (strict JSON) -> Fix` with distinct reviewer agent routing (`claude` <-> `codex`), `modelTier` routing (`fast`/`balanced`/`reasoning`), human escalation at `maxIterations`, and circuit breakers (`token_budget_exceeded`, `time_budget_exceeded`, `repetitive_failure_loop`, `review_iterations_exhausted`).
+  - Wired `--review-loop`, `--max-iterations`, `--reviewer-agent`, `--gate-cmd`, `--max-tokens`, `--max-duration-ms`, and `--max-repeated-failures` into `aiw orchestrate` with `usage-sidecar.yml` recording.
+- **Skill Evaluation & Regression Harness (`V160-005`, `#101`)**:
+  - Added `src/eval/skill-eval.ts` and `aiw skills test [--skill=<id>] [--suite=<path>] [--compact] [--json]` validating frontmatter contracts, index token ceilings (`<=90`), body `limits.maxTokens`, 7-target adapter compilation parity & determinism, runtime permissions, declarative trigger precision/recall (`BUNDLED_SKILL_TRIGGER_SUITES` + `.aiw/eval/skill-tests.yml`), and `>=70%` startup index savings.
+  - Added `skills:test` to `npm run check` and `--with-skills-test` (with automatic `.aiw/eval/skill-tests.yml` detection) to `aiw ci init`.
+- **Lean Onboarding, GitHub Discoverability & Benchmark v3 (`V160-006`, `#102`)**:
+  - Refreshed `README.md`, `docs/quickstart.md`, and `docs/README.md` around the 3-step human workflow (`aiw setup` -> 4 core skills + Scoped Skill Router -> `aiw ui` / `aiw approve`), framing the 30+ CLI subcommands as the agent internal engine.
+  - Added reproducible Benchmark v3 (`scripts/context-hygiene-bench-v3.mjs`, `scripts/context-hygiene-bench-v3.node-test.mjs` in `npm run release:gate-test`) and empirical report `docs/context-hygiene-benchmark-v1.6.md`.
+
+### Changed
+
+- **Progressive skill exposure default (`V160-001`, `#97`)**:
+  - `aiw setup` and `aiw sync` now default to exposing only core skills (`4`) to harness startup indexes while routing `19` specialized skills on demand (`-77.3%` fixture / `-81%` global skill index overhead); pass `--all-skills` to restore full materialization.
+
 ## [1.5.0] - 2026-12-10
 
 Evidence-driven **Adaptive Workflow Engine**, zero-Ollama **Structural Repo Map**, agent-oriented `--compact` CLI output mode, automatic upstream stage digest injection, and Benchmark v2 validation (`docs/adaptive-benchmark-v1.5.md`).
