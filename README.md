@@ -1,56 +1,59 @@
 # AI Workflow
 
-Portable, spec-driven development for AI coding agents. Configure **Codex**, **Claude Code**, **Cursor**, **Gemini CLI**, **Antigravity (`agy`)**, **GitHub Copilot**, or a **universal** layout from one neutral project state (`.aiw/`).
+Portable, adaptive spec-driven development for AI coding agents. Configure **Codex**, **Claude Code**, **Cursor**, **Gemini CLI**, **Antigravity (`agy`)**, **GitHub Copilot**, or a **universal** layout from one provider-neutral source of truth (`.aiw/`).
 
 Requires **Node.js >= 20.19.0**.
 
-## Quickstart
+## 3-Step Human Surface (Zero-Friction Onboarding)
 
-Set up a repository in one guided step (install, scan, recommend, drift-safe sync, optional MCP/hooks, and health check):
+AI Workflow ships a 30+ subcommand deterministic engine under the hood — **your agent runs those commands**, while you only interact with three simple touchpoints:
 
-```bash
-npx @multileaf/ai-workflow setup --target claude
-```
+1. **Set up once** (guided install, scan, structural Repo Map, progressive 4-core-skill sync, optional hooks, and health check):
 
-- Preview without writing files: `npx @multileaf/ai-workflow setup --target claude --dry-run`
-- Non-interactive setup: `npx @multileaf/ai-workflow setup --target claude --yes`
-- Scaffold a turnkey GitHub Actions workflow: `npx @multileaf/ai-workflow ci init`
+   ```bash
+   npx @multileaf/ai-workflow setup --target claude
+   ```
 
-Prefer granular steps or agent-driven `/ai-init`? See [Quickstart & Installation](docs/quickstart.md).
+   - Preview without writes: `npx @multileaf/ai-workflow setup --target claude --dry-run`
+   - Non-interactive setup: `npx @multileaf/ai-workflow setup --target claude --yes`
+   - Scaffold GitHub Actions CI: `npx @multileaf/ai-workflow ci init`
 
-## Daily workflow (inside your harness)
+2. **Work inside your chat harness** using 3–4 core entry skills (`/ticket`, `/bugfix-diagnosis`, `/research`, `/ai-init`):
+   - **Adaptive ceremony (`aiw task start --auto`)**: starts lightweight (2 stages) and scales stages on real diff, blast-radius (`aiw map`), and risk evidence via `aiw scope check` — pausing for your decision (`aiw scope accept` / `aiw scope keep`) only when complexity actually grows.
+   - **Scoped Skill Router (`-81%` startup index tokens)**: only 4 core entry skills sit in the harness index; specialist stage skills load on demand via `aiw skills load` with runtime `read-only` / path guardrails (`aiw policy check-tool`).
+   - **Context hygiene by default**: `--compact` 2-line outputs, automatic upstream stage digests, deterministic test/lint output trimming (`aiw verify --cmd=...`), static startup tax auditing (`aiw context audit`), and prompt-cache-stable generated files.
 
-Once configured, you work **inside your AI harness** — not manually in the terminal:
+3. **Review and approve gates** in chat, in the local dashboard (`npx @multileaf/ai-workflow ui`), or via terminal (`aiw approve` / `aiw next`).
 
-1. **Start from chat or a skill** in Claude Code, Codex, Cursor, Gemini CLI, Antigravity, or Copilot:
-   - Have a ticket or GitHub issue? Use `/ticket` (or ask your agent to work on issue `#42`).
-   - Exploring an idea or debugging? Use `/brainstorming`, `/bugfix-diagnosis`, or `/research`.
-2. **Scale ceremony to risk** (`aiw task start --auto`): use the fast **`light` lane** (or direct harness edits) for small, well-understood fixes; use the **`full` lane** with specifications, plans, and human gates for multi-file features, public contract changes, and high-risk work.
-3. **Your agent drives `aiw` under the hood** as a deterministic state & verification engine (per-branch ledgers in `.aiw/workflows/<branch>/`, mechanical `aiw gate` checks, risk scoring, TDD verification, traceability, and compact digests for context recovery).
-4. **You review and approve gates** in chat, in the local dashboard (`npx @multileaf/ai-workflow ui`), or via terminal (`aiw approve` / `aiw next`).
+> Prefer granular installation or agent-driven `/ai-init`? See [Quickstart & Installation](docs/quickstart.md).
 
-> Need to inspect state or approve a gate manually? Run `npx @multileaf/ai-workflow next`, `npx @multileaf/ai-workflow ui`, or see the full [SDD Workflow Guide](docs/sdd-workflow.md) for the complete stage and CLI reference.
+## Agent Engine at a Glance
 
-## Capabilities at a glance
+The CLI surface below powers your agent's deterministic state, verification, and multi-agent guardrails:
 
 | Area | Key commands | Guide |
 | --- | --- | --- |
 | **Setup & targets** | `aiw setup`, `aiw install`, `aiw target`, `aiw rollback`, `aiw doctor`, `aiw update` | [Quickstart & Installation](docs/quickstart.md) |
-| **SDD & GitHub** | `aiw task`, `aiw workflow`, `aiw next`, `aiw gate`, `aiw approve`, `aiw risk assess`, `aiw pr` | [SDD Workflow](docs/sdd-workflow.md) |
+| **Adaptive SDD & GitHub** | `aiw task`, `aiw scope`, `aiw workflow`, `aiw next`, `aiw gate`, `aiw verify`, `aiw approve`, `aiw risk assess`, `aiw pr` | [SDD Workflow](docs/sdd-workflow.md) |
+| **Scoped Skills & Policy** | `aiw skills` (`list`/`load`/`test`), `aiw pack`, `aiw registry`, `aiw package`, `aiw policy` (`check`/`check-tool`) | [Package & Resource Model](docs/package-model.md) |
+| **Context Hygiene & Map** | `aiw map`, `aiw context` (`audit`/`bench`), `aiw usage`, `aiw heartbeat`, `aiw telemetry` | [Token Efficiency](docs/token-efficiency.md) · [Telemetry](docs/telemetry.md) |
+| **Intelligence & Models** | `aiw scan`, `aiw recommend`, `aiw semantic`, `aiw decision`, `aiw standards` | [Project Intelligence](docs/project-intelligence.md) |
+| **Bounded Orchestration** | `aiw orchestrate` (`--isolate`, `--review-loop`, `--gate-cmd`, `--max-tokens`), `aiw plugin` | [Orchestration](docs/orchestration.md) · [Plugin Authoring](docs/plugin-authoring.md) |
 | **Local UI, MCP & CI** | `aiw ui`, `aiw mcp status`, `aiw hooks`, `aiw ci init` | [Local UI, MCP & CI](docs/local-ui-and-mcp.md) |
-| **Stack packs & policy** | `aiw registry`, `aiw pack`, `aiw skills`, `aiw package`, `aiw policy` | [Package & Resource Model](docs/package-model.md) |
-| **Intelligence & models** | `aiw scan`, `aiw recommend`, `aiw semantic`, `aiw decision`, `aiw standards` | [Project Intelligence](docs/project-intelligence.md) |
-| **Tokens & telemetry** | `aiw usage`, `aiw context`, `aiw heartbeat`, `aiw telemetry` | [Token Efficiency](docs/token-efficiency.md) · [Telemetry](docs/telemetry.md) |
-| **Orchestration & SDK** | `aiw orchestrate`, `aiw plugin` | [Orchestration](docs/orchestration.md) · [Plugin Authoring](docs/plugin-authoring.md) |
+
+## Empirical Benchmarks
+
+- [Adaptive Workflow Engine Benchmark (`v1.5.0`)](docs/adaptive-benchmark-v1.5.md) — adaptive escalation, compaction recovery (`-56%` to `-68%` tokens at `100%` continuity), and `4/4` seeded defect detection.
+- [Context Hygiene & Skill Router Benchmark (`v1.6.0`)](docs/context-hygiene-benchmark-v1.6.md) — `v1.5.0` vs `v1.6.0` startup static context tax (`-81%` skill index), deterministic output trimming (`>=70%` failure log reduction), and bounded adversarial review loop quality.
 
 ## Developing this repository
 
 ```bash
 npm ci
-npm run check          # format, lint, typecheck, build, unit + integration tests, audit
+npm run check          # format, lint, typecheck, build, unit + integration tests, skills:test, audit
 npm run test:unit      # src/**/*.test.ts
 npm run test:integration  # tests/integration/**/*.integration.test.ts
-npm run release:check  # full check + policy gate + friction benchmark + tarball smoke test
+npm run release:check  # full check + policy gate + release gate tests + tarball smoke test
 ```
 
 ## Documentation
@@ -59,4 +62,4 @@ Browse the full index in [docs/README.md](docs/README.md), including [Architectu
 
 ## License
 
-[MIT](LICENSE) © 2026 MultiLeaf
+MIT

@@ -150,7 +150,7 @@ Eliminates startup static context rot across harnesses, turns skills into scoped
   - Add `aiw skills test [skill-name]` backed by declarative test cases validating skill trigger precision/recall, token footprint budgets, frontmatter/adapter compilation parity across all 7 targets, and declared read-only/tool permission contracts.
   - Wire `aiw skills test` into `npm run check` and `aiw ci init` templates so bundled and project-authored skills cannot silently bloat startup context or regress activation boundaries.
   - _Acceptance:_ bundled core and on-demand skills pass deterministic offline trigger, budget, and contract checks (with optional live model-backed trigger probes).
-- [ ] **V160-006** Lean Onboarding, `v1.5+`/`v1.6` README Refresh, GitHub Discoverability & Benchmark v3.
+- [x] **V160-006** Lean Onboarding, `v1.5+`/`v1.6` README Refresh, GitHub Discoverability & Benchmark v3. ([Context Hygiene & Skill Router Benchmark v1.6](context-hygiene-benchmark-v1.6.md))
   - Refresh `README.md` and `docs/quickstart.md` to lead with the adaptive workflow engine (`aiw task start --auto`, `aiw scope`, `aiw map`, `--compact`, Scoped Skill Router), presenting a minimal 3-step human surface (`aiw setup` → chat skills `/ticket`, `/bugfix-diagnosis`, `/research` → approve in `aiw ui` / `aiw approve`) while clearly framing the 30+ subcommands as the agent's internal engine.
   - Configure GitHub repository metadata (`About` description, homepage, and discovery topics: `ai-agents`, `spec-driven-development`, `mcp`, `claude-code`, `cursor`, `codex`, `agent-skills`).
   - Run Benchmark v3 comparing `v1.5.0` vs `v1.6.0` on startup static context tax, skill-router savings, trimmed gate failure loops, and bounded adversarial review defect detection.

@@ -11,10 +11,10 @@ npx @multileaf/ai-workflow setup --target claude
 `aiw setup` runs the complete onboarding flow in one session without copying sync fingerprints manually:
 
 1. `install` — writes `.aiw/` neutral state and target `ai-init` bootstrap.
-2. `scan` — detects languages, frameworks, package manager, scripts, linters, and tests.
+2. `scan` — detects languages, frameworks, package manager, scripts, linters, tests, and builds the zero-Ollama structural Repo Map (`.aiw/repo-map.yml`, queryable via `aiw map`).
 3. `recommend` — suggests evidence-backed capabilities and curated stack packs.
-4. `sync` — previews and applies drift-safe target files (never overwrites manual edits).
-5. Optional `hooks install` (enabled by default), plus opt-in `mcp install` (CLI-first default: 0 standing tokens) and `semantic index` (advanced opt-in for large >300–500 file or opaque legacy repos; small/medium repos default to zero-cost BM25 + native search).
+4. `sync` — previews and applies drift-safe target files using **progressive skill exposure** by default (only 4 core entry skills—`ai-init`, `ticket`, `bugfix-diagnosis`, `research`—are exposed to the harness index, saving `-81%` startup skill tokens while keeping specialist skills in `.aiw/resources/skills/` for on-demand `aiw skills load <name>`; pass `--all-skills` to opt into exposing every skill directly).
+5. Optional `hooks install` (enabled by default; add `--with-skill-guard` on Claude Code for `PreToolUse` skill permission enforcement), plus opt-in `mcp install` (CLI-first default: 0 standing tokens) and `semantic index` (advanced opt-in for large >300–500 file or opaque legacy repos; small/medium repos default to zero-cost `aiw map` + BM25 + native search).
 6. `doctor` — verifies project health.
 
 Useful flags:
@@ -22,7 +22,15 @@ Useful flags:
 - `--dry-run` — preview planned changes with zero disk writes.
 - `--yes` — accept defaults non-interactively (ideal for CI or dotfiles).
 - `--select=id,id` — pick explicit recommendation IDs.
+- `--all-skills` — expose all selected skills directly into the harness directory instead of progressive core-only exposure.
 - `--with-mcp` / `--no-mcp`, `--with-hooks` / `--no-hooks`, `--with-semantic`, `--json`.
+
+After setup, audit your repository's static startup context tax and skill contracts anytime:
+
+```bash
+npx @multileaf/ai-workflow context audit --compact
+npx @multileaf/ai-workflow skills test --compact
+```
 
 ## 2. Granular installation
 
