@@ -15,6 +15,7 @@ export type CiInitOptions = {
   nodeVersions?: number[];
   includePolicy?: boolean;
   includeVerify?: boolean;
+  includeSkillsTest?: boolean;
   defaultBranch?: string;
 };
 
@@ -24,6 +25,7 @@ export type CiWorkflowPlan = {
   nodeVersions: number[];
   includePolicy: boolean;
   includeVerify: boolean;
+  includeSkillsTest: boolean;
   commands: CiStepSpec[];
   yaml: string;
 };
@@ -151,6 +153,10 @@ export function buildCiWorkflowPlan(
       ? options.includePolicy
       : fs.exists(join(aiw, "organization.yml"));
   const includeVerify = options.includeVerify === true;
+  const includeSkillsTest =
+    options.includeSkillsTest !== undefined
+      ? options.includeSkillsTest
+      : fs.exists(join(aiw, "eval/skill-tests.yml"));
   const defaultBranch = options.defaultBranch ?? "main";
 
   const pmInfo = detectInstallCommand(profile.packageManager, root, fs);
@@ -168,6 +174,12 @@ export function buildCiWorkflowPlan(
     aiwSteps.push({
       name: "AI Workflow verification",
       run: "npx --yes @multileaf/ai-workflow verify",
+    });
+  }
+  if (includeSkillsTest) {
+    aiwSteps.push({
+      name: "AI Workflow skills evaluation",
+      run: "npx --yes @multileaf/ai-workflow skills test --compact",
     });
   }
 
@@ -252,6 +264,7 @@ export function buildCiWorkflowPlan(
     nodeVersions,
     includePolicy,
     includeVerify,
+    includeSkillsTest,
     commands: allCommands,
     yaml: `${lines.join("\n")}\n`,
   };

@@ -11,7 +11,7 @@ import { installationRequired } from "./shared.js";
 import type { CommandContext, CommandHandler } from "./types.js";
 
 const CI_USAGE =
-  "Usage: aiw ci init [--out=.github/workflows/ai-workflow-ci.yml] [--node=20,22,24] [--with-policy|--no-policy] [--with-verify] [--dry-run] [--force] [--json]";
+  "Usage: aiw ci init [--out=.github/workflows/ai-workflow-ci.yml] [--node=20,22,24] [--with-policy|--no-policy] [--with-verify] [--with-skills-test|--no-skills-test] [--dry-run] [--force] [--json]";
 
 function validateWorkflowOutputPath(raw: string): string | undefined {
   const trimmed = raw.trim();
@@ -40,6 +40,7 @@ async function handleCi(ctx: CommandContext): Promise<CommandResult> {
   let nodeVersions: number[] | undefined;
   let includePolicy: boolean | undefined;
   let includeVerify = false;
+  let includeSkillsTest: boolean | undefined;
   let dryRun = false;
   let force = false;
   let jsonOutput = false;
@@ -59,6 +60,12 @@ async function handleCi(ctx: CommandContext): Promise<CommandResult> {
       includePolicy = false;
     } else if (arg === "--with-verify") {
       includeVerify = true;
+    } else if (arg === "--with-skills-test") {
+      if (includeSkillsTest === false) return { exitCode: 1, error: CI_USAGE };
+      includeSkillsTest = true;
+    } else if (arg === "--no-skills-test") {
+      if (includeSkillsTest === true) return { exitCode: 1, error: CI_USAGE };
+      includeSkillsTest = false;
     } else if (arg.startsWith("--out=")) {
       const candidate = validateWorkflowOutputPath(arg.slice("--out=".length));
       if (!candidate) {
@@ -103,6 +110,7 @@ async function handleCi(ctx: CommandContext): Promise<CommandResult> {
     nodeVersions,
     includePolicy,
     includeVerify,
+    includeSkillsTest,
   });
 
   if (!dryRun) {

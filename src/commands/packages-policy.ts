@@ -22,6 +22,12 @@ import {
   writeActiveSkillGuard,
   type ActiveSkillGuard,
 } from "../sdd/skill-router.js";
+import {
+  evaluateSkills,
+  formatSkillEvalReport,
+  formatSkillEvalReportCompact,
+  parseSkillTriggerSuitesYaml,
+} from "../eval/skill-eval.js";
 import { parseLock, resolvePackage, serializeLock } from "../packages/lockfile.js";
 import { parseManifest } from "../core/manifest.js";
 import { resolveWorkflowFiles } from "../sdd/workflow-scope.js";
@@ -294,6 +300,53 @@ async function handleSkills({
     };
   }
 
+  if (action === "test") {
+    const positional = args.slice(2).find((arg) => !arg.startsWith("-"));
+    const skillFlag = args.find((arg) => arg.startsWith("--skill="))?.slice(8);
+    const skillFilter = skillFlag ?? positional;
+    const casesPath = args.find((arg) => arg.startsWith("--cases="))?.slice(8);
+    const installedOnly = args.includes("--installed");
+    const compact = args.includes("--compact");
+    const json = args.includes("--json");
+
+    let customSuites;
+    if (casesPath) {
+      const resolvedCases = join(root, casesPath);
+      if (!fs.exists(resolvedCases)) {
+        return { exitCode: 1, error: `Skill test cases file not found: ${casesPath}` };
+      }
+      try {
+        customSuites = parseSkillTriggerSuitesYaml(fs.read(resolvedCases));
+      } catch (error) {
+        return { exitCode: 1, error: error instanceof Error ? error.message : String(error) };
+      }
+    }
+
+    const report = evaluateSkills(fs, aiw, {
+      ...(skillFilter ? { skillFilter } : {}),
+      includeBundled: !installedOnly,
+      ...(customSuites ? { customSuites } : {}),
+    });
+
+    if (skillFilter && report.skillsChecked === 0) {
+      return { exitCode: 1, error: `Skill not found for testing: ${skillFilter}` };
+    }
+
+    const output = json
+      ? JSON.stringify(report, null, 2)
+      : compact
+        ? formatSkillEvalReportCompact(report)
+        : formatSkillEvalReport(report);
+
+    return report.passed
+      ? { exitCode: 0, output }
+      : {
+          exitCode: 1,
+          output,
+          error: `Skills evaluation failed (${report.skillsFailed} skill(s), ${report.triggers.failed} trigger(s)).`,
+        };
+  }
+
   if (!fs.exists(join(aiw, "manifest.yml"))) return installationRequired();
   const executor = services.externalSkills ?? nodeCommandExecutor;
   const approvedPermissions = parseApprovedPermissions(args);
@@ -354,7 +407,7 @@ async function handleSkills({
   }
   return {
     exitCode: 1,
-    error: "Usage: aiw skills <list|load|clear|search|inspect|install|check|update> [options]",
+    error: "Usage: aiw skills <list|load|clear|test|search|inspect|install|check|update> [options]",
   };
 }
 
