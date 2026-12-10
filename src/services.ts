@@ -38,6 +38,8 @@ export interface WorkflowDependencies {
   privateRegistries?: PrivateRegistryClient;
   /** Overrides fetch for `aiw registry --remote` (injected in tests). */
   curatedRegistryFetch?: typeof fetch;
+  /** Overrides fetch for `aiw update check` / auto-check version metadata (injected in tests). */
+  updateFetch?: typeof fetch;
   environment?: Readonly<Record<string, string | undefined>>;
   policyTracking?: PolicyTracking;
   telemetry?: TelemetryClient;

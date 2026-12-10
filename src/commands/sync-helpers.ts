@@ -1,4 +1,4 @@
-import { join, relative, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import {
   describeResource,
   parseSkillDocument,
@@ -12,6 +12,7 @@ import { BlockingError, describeBlockingReason } from "../core/blocking-reasons.
 import { loadSkillExposureMode } from "../core/settings.js";
 import { loadAllStackPackResources, loadBundledResources } from "../packages/bundled-resources.js";
 import { loadInstalledProjectPacks } from "../packages/pack-manager.js";
+import { findOrphanedOnDemandSkills } from "../packages/update-checker.js";
 import { assertSafeProjectPath } from "../core/files.js";
 import { generateProjectResources } from "../intelligence/generator.js";
 import { stageFingerprint } from "../sdd/human-approval.js";
@@ -500,6 +501,110 @@ export function profileSummaryForRanking(profile: ProjectProfile): string {
     `testing: ${profile.testing?.name ?? "none"}`,
     `linter: ${profile.quality.linter?.name ?? "none"}`,
   ].join("; ");
+}
+
+export type PruneSkillsResult = {
+  pruned: string[];
+  preserved: string[];
+  neutralRestored: string[];
+};
+
+/**
+ * V170-001: safely remove legacy harness-exposed on-demand skills when running
+ * in progressive core exposure mode. User-modified files are always preserved,
+ * and neutral catalog copies under `.aiw/resources/skills/` are ensured before removal.
+ */
+export function pruneOrphanedOnDemandSkills(
+  fs: FileSystem,
+  root: string,
+  aiw: string,
+  options: { dryRun?: boolean; skillExposure?: SkillExposureConfigMode } = {},
+): PruneSkillsResult {
+  const manifestPath = join(aiw, "manifest.yml");
+  if (!fs.exists(manifestPath)) {
+    return { pruned: [], preserved: [], neutralRestored: [] };
+  }
+  const target = parseManifest(fs.read(manifestPath)).target.active;
+  const exposure = options.skillExposure ?? loadSkillExposureMode(fs, aiw);
+  const candidates = findOrphanedOnDemandSkills(fs, root, aiw, target, exposure);
+  if (candidates.length === 0) {
+    return { pruned: [], preserved: [], neutralRestored: [] };
+  }
+
+  const pruned: string[] = [];
+  const preserved: string[] = [];
+  const neutralRestored: string[] = [];
+  const bundledSkills = new Map(
+    loadBundledResources(target)
+      .filter((resource) => resource.type === "skills")
+      .map((resource) => [resource.id, resource]),
+  );
+
+  const ownershipPath = join(aiw, "ownership.yml");
+  const owned = fs.exists(ownershipPath) ? parseOwnership(fs.read(ownershipPath)) : [];
+  const ownedMap = new Map(owned.map((entry) => [entry.path, entry]));
+
+  for (const candidate of candidates) {
+    if (candidate.modified) {
+      preserved.push(candidate.path);
+      continue;
+    }
+    const relNeutralPath = renderResourcePath("universal", "skills", candidate.id);
+    const fullNeutralPath = join(root, relNeutralPath);
+    if (!candidate.neutralCatalogPresent) {
+      const resource = bundledSkills.get(candidate.id);
+      if (!resource) {
+        preserved.push(candidate.path);
+        continue;
+      }
+      const neutralContent = renderResourceContentForTarget(
+        "universal",
+        "skills",
+        candidate.id,
+        resource.content,
+      );
+      neutralRestored.push(relNeutralPath);
+      if (!options.dryRun) {
+        assertSafeProjectPath(fs, root, fullNeutralPath);
+        fs.write(fullNeutralPath, neutralContent);
+        ownedMap.set(
+          relNeutralPath,
+          createOwnedFile(relNeutralPath, neutralContent, {
+            kind: "neutral-resource",
+            target: "universal",
+            resourceType: "skills",
+            resourceId: candidate.id,
+          }),
+        );
+      }
+    }
+    pruned.push(candidate.path);
+    if (!options.dryRun) {
+      const fullTargetPath = join(root, candidate.path);
+      assertSafeProjectPath(fs, root, fullTargetPath);
+      fs.remove?.(fullTargetPath);
+      ownedMap.delete(candidate.path);
+      const parentDir = dirname(fullTargetPath);
+      if (parentDir !== root && fs.list && fs.removeDirectory) {
+        try {
+          if (fs.exists(parentDir) && fs.list(parentDir).length === 0) {
+            fs.removeDirectory(parentDir);
+          }
+        } catch {
+          // Non-fatal: leave non-empty or protected parent directory intact.
+        }
+      }
+    }
+  }
+
+  if (
+    !options.dryRun &&
+    (pruned.length > 0 || neutralRestored.length > 0) &&
+    fs.exists(ownershipPath)
+  ) {
+    fs.write(ownershipPath, serializeOwnership([...ownedMap.values()]));
+  }
+  return { pruned, preserved, neutralRestored };
 }
 
 export function readSelectedRecommendations(fs: FileSystem, aiw: string): string[] {

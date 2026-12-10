@@ -1,37 +1,37 @@
 schema: 1
 files:
   - path: .agents/agents/quality-reviewer/quality-reviewer.md
-    checksum: sha256-f003d881ead6148df61aad3fcb95ff1358a53915b5d80f037d3ce35a1683c12e
+    checksum: sha256-399a71b6e6ddef6302270fa5aac83f24ca904792bc7c66a6c2e1ace153226cb6
     kind: target-resource
     target: codex
     resourceType: agents
     resourceId: quality-reviewer
   - path: .agents/agents/requirements-analyst/requirements-analyst.md
-    checksum: sha256-4041b4fad200c35ed59119fc500d79cd54cc4248eaf16e5d35ffc6eb471c2087
+    checksum: sha256-43dbd4832a2df06bef0722307d3bc7a4085f176ab4314037f51aa8d32d9a85fa
     kind: target-resource
     target: codex
     resourceType: agents
     resourceId: requirements-analyst
   - path: .agents/agents/security-reviewer/security-reviewer.md
-    checksum: sha256-3d9d3470e3e41f92d235bc48fa718d2f37d06d61edcbd4b404ce82307dda7df5
+    checksum: sha256-32f77f803a2b547310bc54fe499c0a6cc110a1069d6426815323d2b7f45e55e6
     kind: target-resource
     target: codex
     resourceType: agents
     resourceId: security-reviewer
   - path: .agents/agents/technical-architect/technical-architect.md
-    checksum: sha256-b6999a64e854417a61f13ad72861faf50aaaccae0e899e060e6ab5dcfb8114e4
+    checksum: sha256-0edfbbd2dd80b87a10fd198ae5c0808c1c91f0cb2c8a89bc483f7f9353da5e47
     kind: target-resource
     target: codex
     resourceType: agents
     resourceId: technical-architect
   - path: .agents/agents/test-engineer/test-engineer.md
-    checksum: sha256-2eb3c19395f99ea933c9f7a5364eb599c228f651c9a49292ebc2cbda724603d5
+    checksum: sha256-ee320e63e018cb7177b0d613d4fd8f2ce3b44012086c4d432b72630961e727e1
     kind: target-resource
     target: codex
     resourceType: agents
     resourceId: test-engineer
   - path: .agents/agents/typescript-engineer/typescript-engineer.md
-    checksum: sha256-f8cdf17863ddc27324b5cab98b0bde6f61907b5a78442cbe03e08cdbdaac1c73
+    checksum: sha256-037afb82c3aa2eca01f50c473bb6e9472ff92d106b19309eb8008769359224f6
     kind: target-resource
     target: codex
     resourceType: agents
@@ -49,13 +49,13 @@ files:
     resourceType: hooks
     resourceId: pre-implementation
   - path: .agents/rules/dependency-policy/dependency-policy.md
-    checksum: sha256-43a99a552ca4a37e62c5bf06c15e29b15fe784c2de2e7251364539ff3069d1ea
+    checksum: sha256-0efee7646ea27dec0d4db2a04c6df3f172cfeab892beba66ad48175093cee121
     kind: target-resource
     target: codex
     resourceType: rules
     resourceId: dependency-policy
   - path: .agents/rules/language-policy/language-policy.md
-    checksum: sha256-5a83eee8399030150f6c9e3eb5a11e94dfa63c0e70e3e0743daf57f552e0021e
+    checksum: sha256-f8d15db2d11b1a8c034edd1c3eaa1e988d866a06ef31cb95c1b3300474bdfb7d
     kind: target-resource
     target: codex
     resourceType: rules
@@ -67,19 +67,19 @@ files:
     resourceType: rules
     resourceId: project-quality
   - path: .agents/rules/quality-gates/quality-gates.md
-    checksum: sha256-8119ede7ea7ece3cb57894c0bdad7dbccb30e424bd0af7077b07aadbd4ac617a
+    checksum: sha256-ea8844f00d4ff0cb61335f0b44afe71cc19306368d88187fb4accedc53246f00
     kind: target-resource
     target: codex
     resourceType: rules
     resourceId: quality-gates
   - path: .agents/rules/security-policy/security-policy.md
-    checksum: sha256-bfbe94c983abf85754777ff6a0f51417a8545efd134f8dab276578510d42f6bb
+    checksum: sha256-d75ce90c2f6eeccfec120c0d5b76b80fb1891587c4c27e5fca401b5d55d03736
     kind: target-resource
     target: codex
     resourceType: rules
     resourceId: security-policy
   - path: .agents/rules/tdd-policy/tdd-policy.md
-    checksum: sha256-8fcb7eecb1264a0fc3d978b5a46ff5c36bb35354caec0c3d5e9dab2db73de793
+    checksum: sha256-6952fc360623e59aea79fc6fa2faba8e538c709b5f8aff0be0869aad6fc93816
     kind: target-resource
     target: codex
     resourceType: rules
@@ -90,120 +90,24 @@ files:
     target: codex
     resourceType: rules
     resourceId: tdd-project-policy
-  - path: .agents/skills/adapter-development/SKILL.md
-    checksum: sha256-84f558594f403e5b69c9fe165ba5112200f796d589c8aa54396cc9fedbb517cf
-    kind: target-resource
-    target: codex
-    resourceType: skills
-    resourceId: adapter-development
   - path: .agents/skills/ai-init/SKILL.md
     checksum: sha256-3be0027ca7e0667edd458bf64eee0add8cfef4f7b98842c94839f0a6f2a9520c
     kind: ai-init
     target: codex
     resourceType: skills
     resourceId: ai-init
-  - path: .agents/skills/brainstorming/SKILL.md
-    checksum: sha256-91bc6c0e23d55e335916770ca580705db0df32e0b34bc22a39a3d69caf15611c
-    kind: target-resource
-    target: codex
-    resourceType: skills
-    resourceId: brainstorming
-  - path: .agents/skills/code-review/SKILL.md
-    checksum: sha256-bb4225f3885671e68f91568fbd217950fe056dff150f35749ce94665ed6ac7f8
-    kind: target-resource
-    target: codex
-    resourceType: skills
-    resourceId: code-review
-  - path: .agents/skills/documentation-maintenance/SKILL.md
-    checksum: sha256-d0c77b968c6c78cb4dc1e77baf6e48658a9e2149789560da6a5ff06871ab160b
-    kind: target-resource
-    target: codex
-    resourceType: skills
-    resourceId: documentation-maintenance
-  - path: .agents/skills/implementation-planning/SKILL.md
-    checksum: sha256-cf4b8f02bf17bba6af5347902a7d56274eaac73adc1789d3b09bb83cd5661287
-    kind: target-resource
-    target: codex
-    resourceType: skills
-    resourceId: implementation-planning
-  - path: .agents/skills/project-init/SKILL.md
-    checksum: sha256-1c06cefd93e5343e388933bbb07ef1c662decce4b3f56404a31ac08d3c57850c
-    kind: target-resource
-    target: codex
-    resourceType: skills
-    resourceId: project-init
-  - path: .agents/skills/requirements-specification/SKILL.md
-    checksum: sha256-0840f669dc0c176646bbd4d49ce9c4c5907601be5946dc776ef2ffa5a29329e8
-    kind: target-resource
-    target: codex
-    resourceType: skills
-    resourceId: requirements-specification
   - path: .agents/skills/research/SKILL.md
-    checksum: sha256-c4293f3fe0f78aa6ac4edc9d35c88e5268a2699993b41edf0a68784882834cb9
+    checksum: sha256-8f932907117d7102b2f98d1ba3bc7648979ced36b51b6161cc8ed1899392af39
     kind: target-resource
     target: codex
     resourceType: skills
     resourceId: research
-  - path: .agents/skills/resource-evaluator/SKILL.md
-    checksum: sha256-f53dced1f5ab55fb37a304ac726784d52c1ea44469df5a4695628805396bc9ff
-    kind: target-resource
-    target: codex
-    resourceType: skills
-    resourceId: resource-evaluator
-  - path: .agents/skills/review-judge-a/SKILL.md
-    checksum: sha256-cb475580d9ccc78923d2dfcef2b16cadc8611e1ee318e029bbeb3cc779ea45cc
-    kind: target-resource
-    target: codex
-    resourceType: skills
-    resourceId: review-judge-a
-  - path: .agents/skills/review-judge-b/SKILL.md
-    checksum: sha256-dddf8652250635eece507850674d7601206a483986d3213d5238a26dc3807623
-    kind: target-resource
-    target: codex
-    resourceType: skills
-    resourceId: review-judge-b
-  - path: .agents/skills/review-refuter/SKILL.md
-    checksum: sha256-454d48bc0f47d58f4ca8c3f626cedbb52a679634c27af3040dff3bf3e3689ee6
-    kind: target-resource
-    target: codex
-    resourceType: skills
-    resourceId: review-refuter
-  - path: .agents/skills/security-review/SKILL.md
-    checksum: sha256-2c8fb5f5c26f03c40786de9b581d01f19c38a87132255764fb1a407effe5bf38
-    kind: target-resource
-    target: codex
-    resourceType: skills
-    resourceId: security-review
-  - path: .agents/skills/skill-authoring/SKILL.md
-    checksum: sha256-3c4724b0fb203f39f4faf09359444118476a3cea8e5c9e9e66afc95b8d2bb830
-    kind: target-resource
-    target: codex
-    resourceType: skills
-    resourceId: skill-authoring
-  - path: .agents/skills/tdd-development/SKILL.md
-    checksum: sha256-a4066ebad2d36f3baab005ba1cd9ce01e044869b2300cb61d607a8c23a378438
-    kind: target-resource
-    target: codex
-    resourceType: skills
-    resourceId: tdd-development
-  - path: .agents/skills/technical-design/SKILL.md
-    checksum: sha256-87a8c8b448b47633fbb81b1c514c4dcd9202c12a54f91370cd39200f5f364115
-    kind: target-resource
-    target: codex
-    resourceType: skills
-    resourceId: technical-design
   - path: .agents/skills/ticket/SKILL.md
-    checksum: sha256-0fc6de694d24116d90cb1193222fb89139a72b039039907259c45f924248e9ae
+    checksum: sha256-ec4f81c28593a459f2a8450a0bf681d943dba731ed500eea7775db3ba6d3ad80
     kind: target-resource
     target: codex
     resourceType: skills
     resourceId: ticket
-  - path: .agents/skills/verification/SKILL.md
-    checksum: sha256-c9fcb7394c6d468a8fee49df257dbf18addec0bffc5c8430b773f24a87025a66
-    kind: target-resource
-    target: codex
-    resourceType: skills
-    resourceId: verification
   - path: .agents/templates/brainstorm/brainstorm.md
     checksum: sha256-fe535e79bcc088ba90983b4a474adff75190576945190d2c95757fe33d9bd4e5
     kind: target-resource
@@ -217,7 +121,7 @@ files:
     resourceType: templates
     resourceId: decision-record
   - path: .agents/templates/implementation-plan/implementation-plan.md
-    checksum: sha256-268a10328e1de1bb4abfb1e76ac619f619c6a79673c638089b1ad6c098387dea
+    checksum: sha256-1665f75be5c51c4ffeb9e4ef8ca27d429b61b68a0a6670b513a680ced4b34b7d
     kind: target-resource
     target: codex
     resourceType: templates
@@ -241,7 +145,7 @@ files:
     resourceType: templates
     resourceId: task
   - path: .agents/templates/technical-design/technical-design.md
-    checksum: sha256-0f4f3041b3b5d00ccd98e52045357fdce6d46214d9c20b493487b161fc7aec86
+    checksum: sha256-3565d8d3824efe6158b564caf8cf879850a07b7098c76225aa6599a579ac1088
     kind: target-resource
     target: codex
     resourceType: templates
@@ -259,37 +163,37 @@ files:
     resourceType: templates
     resourceId: verification-report
   - path: .aiw/resources/agents/quality-reviewer/quality-reviewer.md
-    checksum: sha256-f003d881ead6148df61aad3fcb95ff1358a53915b5d80f037d3ce35a1683c12e
+    checksum: sha256-8b71f5fd0342688a67c8a09d0addf4e9ab321a961612248607797518895ae86d
     kind: neutral-resource
     target: universal
     resourceType: agents
     resourceId: quality-reviewer
   - path: .aiw/resources/agents/requirements-analyst/requirements-analyst.md
-    checksum: sha256-4041b4fad200c35ed59119fc500d79cd54cc4248eaf16e5d35ffc6eb471c2087
+    checksum: sha256-dc573798f06c0516bb0c353956e17fbb92de4b1e6b1199507bb4479ca61bdabc
     kind: neutral-resource
     target: universal
     resourceType: agents
     resourceId: requirements-analyst
   - path: .aiw/resources/agents/security-reviewer/security-reviewer.md
-    checksum: sha256-3d9d3470e3e41f92d235bc48fa718d2f37d06d61edcbd4b404ce82307dda7df5
+    checksum: sha256-9ede2cbf46d0413b72c2de8be1dd3e84213d617db7ab70a9a6078be4ea337e41
     kind: neutral-resource
     target: universal
     resourceType: agents
     resourceId: security-reviewer
   - path: .aiw/resources/agents/technical-architect/technical-architect.md
-    checksum: sha256-b6999a64e854417a61f13ad72861faf50aaaccae0e899e060e6ab5dcfb8114e4
+    checksum: sha256-9e0e83e8b1a5fe77819e4b5a0c4b22babe6db62a7c707f1b59282e8c8ffeb93f
     kind: neutral-resource
     target: universal
     resourceType: agents
     resourceId: technical-architect
   - path: .aiw/resources/agents/test-engineer/test-engineer.md
-    checksum: sha256-2eb3c19395f99ea933c9f7a5364eb599c228f651c9a49292ebc2cbda724603d5
+    checksum: sha256-46dceddb469191d464f35838b5e8a9125338a713156e3b84005326bc7a46f64d
     kind: neutral-resource
     target: universal
     resourceType: agents
     resourceId: test-engineer
   - path: .aiw/resources/agents/typescript-engineer/typescript-engineer.md
-    checksum: sha256-f8cdf17863ddc27324b5cab98b0bde6f61907b5a78442cbe03e08cdbdaac1c73
+    checksum: sha256-69baf14c854d56966cb136019a280fc2579e71d215c57a73f1984b5045e5a94c
     kind: neutral-resource
     target: universal
     resourceType: agents
@@ -313,13 +217,13 @@ files:
     resourceType: hooks
     resourceId: pre-implementation
   - path: .aiw/resources/rules/dependency-policy/dependency-policy.md
-    checksum: sha256-43a99a552ca4a37e62c5bf06c15e29b15fe784c2de2e7251364539ff3069d1ea
+    checksum: sha256-0efee7646ea27dec0d4db2a04c6df3f172cfeab892beba66ad48175093cee121
     kind: neutral-resource
     target: universal
     resourceType: rules
     resourceId: dependency-policy
   - path: .aiw/resources/rules/language-policy/language-policy.md
-    checksum: sha256-5a83eee8399030150f6c9e3eb5a11e94dfa63c0e70e3e0743daf57f552e0021e
+    checksum: sha256-f8d15db2d11b1a8c034edd1c3eaa1e988d866a06ef31cb95c1b3300474bdfb7d
     kind: neutral-resource
     target: universal
     resourceType: rules
@@ -331,19 +235,19 @@ files:
     resourceType: rules
     resourceId: project-quality
   - path: .aiw/resources/rules/quality-gates/quality-gates.md
-    checksum: sha256-8119ede7ea7ece3cb57894c0bdad7dbccb30e424bd0af7077b07aadbd4ac617a
+    checksum: sha256-ea8844f00d4ff0cb61335f0b44afe71cc19306368d88187fb4accedc53246f00
     kind: neutral-resource
     target: universal
     resourceType: rules
     resourceId: quality-gates
   - path: .aiw/resources/rules/security-policy/security-policy.md
-    checksum: sha256-bfbe94c983abf85754777ff6a0f51417a8545efd134f8dab276578510d42f6bb
+    checksum: sha256-d75ce90c2f6eeccfec120c0d5b76b80fb1891587c4c27e5fca401b5d55d03736
     kind: neutral-resource
     target: universal
     resourceType: rules
     resourceId: security-policy
   - path: .aiw/resources/rules/tdd-policy/tdd-policy.md
-    checksum: sha256-8fcb7eecb1264a0fc3d978b5a46ff5c36bb35354caec0c3d5e9dab2db73de793
+    checksum: sha256-6952fc360623e59aea79fc6fa2faba8e538c709b5f8aff0be0869aad6fc93816
     kind: neutral-resource
     target: universal
     resourceType: rules
@@ -355,7 +259,7 @@ files:
     resourceType: rules
     resourceId: tdd-project-policy
   - path: .aiw/resources/skills/adapter-development/SKILL.md
-    checksum: sha256-84f558594f403e5b69c9fe165ba5112200f796d589c8aa54396cc9fedbb517cf
+    checksum: sha256-50a015321304a64604a8ce4d544b91aba3934324dfee6a16090c3315150b688a
     kind: neutral-resource
     target: universal
     resourceType: skills
@@ -367,103 +271,103 @@ files:
     resourceType: skills
     resourceId: ai-init
   - path: .aiw/resources/skills/brainstorming/SKILL.md
-    checksum: sha256-91bc6c0e23d55e335916770ca580705db0df32e0b34bc22a39a3d69caf15611c
+    checksum: sha256-5b4fd9c004cd0500d94557330c1193248029e149230b66e14911a23660921bd5
     kind: neutral-resource
     target: universal
     resourceType: skills
     resourceId: brainstorming
   - path: .aiw/resources/skills/code-review/SKILL.md
-    checksum: sha256-bb4225f3885671e68f91568fbd217950fe056dff150f35749ce94665ed6ac7f8
+    checksum: sha256-c9a5664c6d46418803384e2a763425b3f228920c988186774d3faea43573be90
     kind: neutral-resource
     target: universal
     resourceType: skills
     resourceId: code-review
   - path: .aiw/resources/skills/documentation-maintenance/SKILL.md
-    checksum: sha256-d0c77b968c6c78cb4dc1e77baf6e48658a9e2149789560da6a5ff06871ab160b
+    checksum: sha256-43f280044f60682d604fae4fa8793271699e7362b2d1c8f75ef388c8c9bdec01
     kind: neutral-resource
     target: universal
     resourceType: skills
     resourceId: documentation-maintenance
   - path: .aiw/resources/skills/implementation-planning/SKILL.md
-    checksum: sha256-cf4b8f02bf17bba6af5347902a7d56274eaac73adc1789d3b09bb83cd5661287
+    checksum: sha256-fd2028f762f76ca1a2092ec69a639c3ee2e100c36b1d3c5d04fd38465d0e1b45
     kind: neutral-resource
     target: universal
     resourceType: skills
     resourceId: implementation-planning
   - path: .aiw/resources/skills/project-init/SKILL.md
-    checksum: sha256-1c06cefd93e5343e388933bbb07ef1c662decce4b3f56404a31ac08d3c57850c
+    checksum: sha256-0fef80c3af9affe15dc1f4020697a9609bdc87b68eb7c05e0e8aa76a7ba7e0a0
     kind: neutral-resource
     target: universal
     resourceType: skills
     resourceId: project-init
   - path: .aiw/resources/skills/requirements-specification/SKILL.md
-    checksum: sha256-0840f669dc0c176646bbd4d49ce9c4c5907601be5946dc776ef2ffa5a29329e8
+    checksum: sha256-dfafd91631f8f0853ab6b9489f06daca58bac82a3f6bd1a2b86c43007b61dc81
     kind: neutral-resource
     target: universal
     resourceType: skills
     resourceId: requirements-specification
   - path: .aiw/resources/skills/research/SKILL.md
-    checksum: sha256-c4293f3fe0f78aa6ac4edc9d35c88e5268a2699993b41edf0a68784882834cb9
+    checksum: sha256-cc52d6c854738e48b89749395ad99d8ffa16aeea9f1016bfb68d103bc8bc5894
     kind: neutral-resource
     target: universal
     resourceType: skills
     resourceId: research
   - path: .aiw/resources/skills/resource-evaluator/SKILL.md
-    checksum: sha256-f53dced1f5ab55fb37a304ac726784d52c1ea44469df5a4695628805396bc9ff
+    checksum: sha256-d2c10f8d54cd492d0a611f622ab7dd9e5351fd50aeb79e231aaf3177b3e85c67
     kind: neutral-resource
     target: universal
     resourceType: skills
     resourceId: resource-evaluator
   - path: .aiw/resources/skills/review-judge-a/SKILL.md
-    checksum: sha256-cb475580d9ccc78923d2dfcef2b16cadc8611e1ee318e029bbeb3cc779ea45cc
+    checksum: sha256-7883a18efe79447ba8d6bec97fc7ec2382886156e9daed4bd0259eb40f868e51
     kind: neutral-resource
     target: universal
     resourceType: skills
     resourceId: review-judge-a
   - path: .aiw/resources/skills/review-judge-b/SKILL.md
-    checksum: sha256-dddf8652250635eece507850674d7601206a483986d3213d5238a26dc3807623
+    checksum: sha256-e152a5a6b2eab143850dda213ccb38d81fa734cc597c07dc75b4fc848ff7d061
     kind: neutral-resource
     target: universal
     resourceType: skills
     resourceId: review-judge-b
   - path: .aiw/resources/skills/review-refuter/SKILL.md
-    checksum: sha256-454d48bc0f47d58f4ca8c3f626cedbb52a679634c27af3040dff3bf3e3689ee6
+    checksum: sha256-afa6b042664082b01aaeeebe921909a92cd87534ceb0bb8e6ad37d2d5f2dcb85
     kind: neutral-resource
     target: universal
     resourceType: skills
     resourceId: review-refuter
   - path: .aiw/resources/skills/security-review/SKILL.md
-    checksum: sha256-2c8fb5f5c26f03c40786de9b581d01f19c38a87132255764fb1a407effe5bf38
+    checksum: sha256-974f1ac7f7f4067cb3f782143125ed426f030fa07e5a64caf27029082132b6e7
     kind: neutral-resource
     target: universal
     resourceType: skills
     resourceId: security-review
   - path: .aiw/resources/skills/skill-authoring/SKILL.md
-    checksum: sha256-3c4724b0fb203f39f4faf09359444118476a3cea8e5c9e9e66afc95b8d2bb830
+    checksum: sha256-d0c723b45bed256c3580268a0c1fe8771f0421df4ec55f89bd207c5e59cb0a43
     kind: neutral-resource
     target: universal
     resourceType: skills
     resourceId: skill-authoring
   - path: .aiw/resources/skills/tdd-development/SKILL.md
-    checksum: sha256-a4066ebad2d36f3baab005ba1cd9ce01e044869b2300cb61d607a8c23a378438
+    checksum: sha256-75035cd21025992b531bd1d9e08d017a610b6a036dc918c2e16db6bf22146f87
     kind: neutral-resource
     target: universal
     resourceType: skills
     resourceId: tdd-development
   - path: .aiw/resources/skills/technical-design/SKILL.md
-    checksum: sha256-87a8c8b448b47633fbb81b1c514c4dcd9202c12a54f91370cd39200f5f364115
+    checksum: sha256-83aa7d860f68fc634199a9a84b3338d5f60edb226bb92bddb78cd491f57d2ffa
     kind: neutral-resource
     target: universal
     resourceType: skills
     resourceId: technical-design
   - path: .aiw/resources/skills/ticket/SKILL.md
-    checksum: sha256-0fc6de694d24116d90cb1193222fb89139a72b039039907259c45f924248e9ae
+    checksum: sha256-3ea77d67ba2889e7fd86f1c7c8333836f306dfd47aaa528b87e9254a327dcf52
     kind: neutral-resource
     target: universal
     resourceType: skills
     resourceId: ticket
   - path: .aiw/resources/skills/verification/SKILL.md
-    checksum: sha256-c9fcb7394c6d468a8fee49df257dbf18addec0bffc5c8430b773f24a87025a66
+    checksum: sha256-ac9dc7f4ada2a534d89e7580a6c6df3956b6acc2ee4e440feed89f455d0fa9ee
     kind: neutral-resource
     target: universal
     resourceType: skills
@@ -481,7 +385,7 @@ files:
     resourceType: templates
     resourceId: decision-record
   - path: .aiw/resources/templates/implementation-plan/implementation-plan.md
-    checksum: sha256-268a10328e1de1bb4abfb1e76ac619f619c6a79673c638089b1ad6c098387dea
+    checksum: sha256-1665f75be5c51c4ffeb9e4ef8ca27d429b61b68a0a6670b513a680ced4b34b7d
     kind: neutral-resource
     target: universal
     resourceType: templates
@@ -505,7 +409,7 @@ files:
     resourceType: templates
     resourceId: task
   - path: .aiw/resources/templates/technical-design/technical-design.md
-    checksum: sha256-0f4f3041b3b5d00ccd98e52045357fdce6d46214d9c20b493487b161fc7aec86
+    checksum: sha256-3565d8d3824efe6158b564caf8cf879850a07b7098c76225aa6599a579ac1088
     kind: neutral-resource
     target: universal
     resourceType: templates

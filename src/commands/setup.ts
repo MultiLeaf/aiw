@@ -56,8 +56,10 @@ import {
   parseTelemetryConfig,
 } from "../observability/telemetry.js";
 import type { CommandResult, FileSystem } from "../core/types.js";
+import { formatInlineUpdateNotice, UPDATE_CACHE_FILE } from "../packages/update-checker.js";
 import { EMPTY_LOCKFILE } from "./shared.js";
 import type { CommandContext, CommandHandler } from "./types.js";
+import { runAutoUpdateCheck } from "./update-cmd.js";
 import { readWorkflowState, workflowNextAction } from "../sdd/workflow-state.js";
 
 export async function offerMcpAndHooksOnboarding(
@@ -263,10 +265,12 @@ async function handleInstall({ args, root, aiw, fs }: CommandContext): Promise<C
   };
 }
 
-function handleStatus({ args, root, aiw, fs }: CommandContext): CommandResult {
+async function handleStatus(ctx: CommandContext): Promise<CommandResult> {
+  const { args, root, aiw, fs } = ctx;
   const compact = args.slice(1).includes("--compact");
-  const extra = args.slice(1).filter((arg) => arg !== "--compact");
-  if (extra.length > 0) return { exitCode: 1, error: "Usage: aiw status [--compact]" };
+  const extra = args.slice(1).filter((arg) => arg !== "--compact" && arg !== "--no-update-check");
+  if (extra.length > 0)
+    return { exitCode: 1, error: "Usage: aiw status [--compact] [--no-update-check]" };
   if (!fs.exists(join(aiw, "manifest.yml"))) {
     return {
       exitCode: 0,
@@ -276,15 +280,26 @@ function handleStatus({ args, root, aiw, fs }: CommandContext): CommandResult {
   try {
     const manifest = fs.read(join(aiw, "manifest.yml"));
     const parsedManifest = parseManifest(manifest);
+    let updateNotice: string | undefined;
+    try {
+      const report = await runAutoUpdateCheck(ctx);
+      updateNotice = formatInlineUpdateNotice(report);
+    } catch {
+      // Non-fatal: update notices must never break `aiw status`.
+    }
     const { sessionPath: workflowPath } = resolveWorkflowFiles(aiw, fs, { root });
     if (!fs.exists(workflowPath)) {
       if (compact) {
+        const suffix = updateNotice ? " | updates=available" : "";
         return {
           exitCode: 0,
-          output: `installed=true | target=${parsedManifest.target.active} | wf=none\ncmd: aiw task start --auto`,
+          output: `installed=true | target=${parsedManifest.target.active} | wf=none${suffix}\ncmd: aiw task start --auto`,
         };
       }
-      return { exitCode: 0, output: manifest };
+      return {
+        exitCode: 0,
+        output: updateNotice ? `${manifest.trimEnd()}\n${updateNotice}` : manifest,
+      };
     }
     const { session, ledger } = readWorkflowState(aiw, fs, false);
     const stages = processStages(ledger);
@@ -307,6 +322,7 @@ function handleStatus({ args, root, aiw, fs }: CommandContext): CommandResult {
         `progress=${resolved}/${stages.length}`,
         ...(session.ticket ? [`ticket=${session.ticket}`] : []),
         ...(ledger.pendingEscalation ? ["escalation=pending"] : []),
+        ...(updateNotice ? ["updates=available"] : []),
       ].join(" | ");
       const nextLine = ledger.pendingEscalation
         ? "next: aiw scope accept | aiw scope keep --reason=..."
@@ -316,18 +332,24 @@ function handleStatus({ args, root, aiw, fs }: CommandContext): CommandResult {
       return { exitCode: 0, output: `${header}\n${nextLine}` };
     }
     const ticketSuffix = session.ticket ? ` · ticket: ${session.ticket}` : "";
+    const noticeSuffix = updateNotice ? `\n${updateNotice}` : "";
     return {
       exitCode: 0,
-      output: `${manifest}\nSDD workflow ${session.workflowId} (${session.status})\nProcess: ${processName} · Lane: ${lane}${ticketSuffix} · Progress: ${resolved}/${stages.length} stages\n${workflowNextAction(ledger)}`,
+      output: `${manifest}\nSDD workflow ${session.workflowId} (${session.status})\nProcess: ${processName} · Lane: ${lane}${ticketSuffix} · Progress: ${resolved}/${stages.length} stages\n${workflowNextAction(ledger)}${noticeSuffix}`,
     };
   } catch (error) {
     return { exitCode: 1, error: error instanceof Error ? error.message : String(error) };
   }
 }
 
-async function handleDoctor({ args, root, aiw, fs }: CommandContext): Promise<CommandResult> {
+async function handleDoctor(ctx: CommandContext): Promise<CommandResult> {
+  const { args, root, aiw, fs } = ctx;
   const fixRequested = args.includes("--fix");
-  if (fixRequested && args.length > 2) return { exitCode: 1, error: "Usage: aiw doctor [--fix]" };
+  const doctorFlags = args
+    .slice(1)
+    .filter((arg) => arg !== "--fix" && arg !== "--no-update-check" && arg !== "--non-interactive");
+  if (doctorFlags.length > 0)
+    return { exitCode: 1, error: "Usage: aiw doctor [--fix] [--no-update-check]" };
   const required = ["manifest.yml", "profile.yml", "lock.yml", "ownership.yml"];
   const missing = required.filter((file) => !fs.exists(join(aiw, file)));
   if (missing.length) {
@@ -542,9 +564,17 @@ async function handleDoctor({ args, root, aiw, fs }: CommandContext): Promise<Co
       terminal.close();
     }
   }
+  let updateNote = "";
+  try {
+    const updateReport = await runAutoUpdateCheck(ctx);
+    const notice = formatInlineUpdateNotice(updateReport);
+    if (notice) updateNote = `\n${notice}`;
+  } catch {
+    // Non-fatal: update notices must never fail `aiw doctor`.
+  }
   return {
     exitCode: 0,
-    output: `AI Workflow health check passed.${hookNote}${semanticNote}${mcpNote}${telemetryNote}`,
+    output: `AI Workflow health check passed.${hookNote}${semanticNote}${mcpNote}${telemetryNote}${updateNote}`,
   };
 }
 
@@ -583,6 +613,7 @@ function handleUninstall({ args, root, aiw, fs }: CommandContext): CommandResult
     "registries.yml",
     "telemetry.yml",
     "telemetry-buffer.jsonl",
+    UPDATE_CACHE_FILE,
     "checkpoints/migration-backup.yml",
   ];
   const dryRun = args.includes("--dry-run");

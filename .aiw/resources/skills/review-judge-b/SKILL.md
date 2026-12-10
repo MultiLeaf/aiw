@@ -1,6 +1,15 @@
 ---
 name: review-judge-b
 description: Second blind reviewer of an adversarial review — a fresh, independent pass over the same diff with separately attributable findings.
+exposure: on-demand
+scope:
+  lanes: [adaptive, full]
+  stages: [review]
+permissions:
+  mode: read-only
+  allowedTools: [read, search]
+limits:
+  maxTokens: 2000
 ---
 
 # Review Judge B (blind)

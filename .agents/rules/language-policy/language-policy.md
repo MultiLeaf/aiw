@@ -1,4 +1,5 @@
 # Language Policy
 
-All skills, rules, agents, hooks, templates, specifications, decisions, generated context, and technical documentation must be written in English unless explicitly requested otherwise.
+> Consolidated into `rules/core-workflow-standards`. Kept for backward compatibility with explicit selections.
 
+- Write all skills, rules, agents, hooks, templates, specifications, architecture decisions, generated context, and technical documentation in English unless explicitly requested otherwise.
