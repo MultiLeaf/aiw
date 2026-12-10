@@ -4,6 +4,34 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-10
+
+Evidence-driven **Adaptive Workflow Engine**, zero-Ollama **Structural Repo Map**, agent-oriented `--compact` CLI output mode, automatic upstream stage digest injection, and Benchmark v2 validation (`docs/adaptive-benchmark-v1.5.md`).
+
+### Added
+
+- **Hybrid Adaptive Scope Engine & Read-Only `scope-assessor` Agent (`V150-001`, `#91`)**:
+  - Added `src/sdd/adaptive-scope.ts` with a 2-layer evaluator: Layer 1 deterministic (`<=2` source files / `1` module = `green` `stay`; `>=5` files / `>=3` modules / critical risk category / `>=2` repeated test failures = `red` `propose_escalation`; `3–4` files or `2` modules or ambiguous intake = `gray`) and Layer 2 gray-zone cascade (`aiw decision` → read-only `scope-assessor` `modelTier: fast` subagent directive → direct human fallback with deterministic evidence).
+  - Extended schema-1 workflow ledgers/sessions additively with `adaptive` lane support (`activeStages`, `pendingEscalation`, `acknowledgedScope`, `scopeRevisions`) so human `keep` decisions establish a baseline and prevent repetitive escalation loops unless scope materially grows.
+  - Bundled the read-only `resources/agents/scope-assessor.md` agent (`modelTier: fast`) compiled across all 7 target adapters.
+- **`aiw scope <check|accept|keep>` CLI & Adaptive Workflow Wiring (`V150-002`, `#92`)**:
+  - Added `src/commands/scope-cmd.ts` (`aiw scope check|accept|keep`) and wired adaptive scope re-evaluation across `aiw task start --auto` / `--lane=adaptive`, `aiw next`, `aiw gate`, risk-scaled review depth (`low` → verify only, `medium` → standard review, `high` → adversarial review + traceability), `aiw ui` (Scope Escalation Proposed banner + CSRF-protected `POST /workflow/scope-accept` and `/workflow/scope-keep`), and bundled skills (`ai-init`, `ticket`, `tdd-development`).
+- **Zero-Ollama Structural Repo Map (`V150-003`, `#93`)**:
+  - Added `src/intelligence/repo-map.ts` and `aiw map [--path=prefix] [--focus=file-or-module] [--query=terms] [--budget=chars] [--refresh] [--include-tests] [--json]` (`src/commands/map-cmd.ts`) extracting exported symbols and cross-module dependencies (`dependsOn`, `dependedOnBy`) across TS/JS, Python, Go, and Rust in `<200ms` without Ollama or embeddings (`123.0ms` cold CLI on this 161-file repo).
+  - Automatically generates `.aiw/repo-map.yml` during `aiw scan`, computes cross-module `blastRadius` inside `aiw scope check`, and injects `## Structural Repo Map (Advisory — Zero-Ollama)` into `aiw plan` and `aiw diagnosis` (opt-out via `--no-map`).
+- **Agent-Oriented `--compact` Mode & Automatic Stage Digest Injection (`V150-004`, `#94`)**:
+  - Added `--compact` dense 1–2 line agent output across high-frequency commands: `aiw next --compact`, `aiw status --compact`, `aiw task status --compact`, `aiw workflow status --compact`, `aiw gate <stage> [--observe] --compact`, `aiw risk assess --compact`, and `aiw scope check ... --compact`.
+  - Added `UPSTREAM_DIGEST_STAGES` and `buildStageDigestContext` in `src/sdd/digest.ts`, automatically injecting fingerprint-verified upstream stage digests into downstream scaffolds (`prd`, `spec`, `adr`, `plan`, `pr`), `aiw orchestrate --from-plan` subagent briefs, and gray-zone `scope-assessor` briefs (opt-out via `--no-digests`).
+- **Adaptive Workflow Benchmark v2 & Empirical Report (`V150-005`, `#95`)**:
+  - Added `scripts/adaptive-bench-v2.mjs`, `scripts/adaptive-bench-v2.node-test.mjs`, and `docs/adaptive-benchmark-v1.5.md` comparing Baseline vs AIW `adaptive` vs AIW `full` across multi-module features (-58.0% `--compact` cycle tokens), forced compaction recovery (-56.0% tokens vs verbose `full`, -68.3% vs Baseline at 100% continuity), seeded bugs/security defects (4/4 caught vs 0/4 Baseline), localized 1-file control (8 unnecessary stages avoided), and a live local Ollama `clef-flash:latest` gray-zone probe (215.6ms warm).
+
+### Fixed
+
+- **Post-edit repeated test-failure escalation (`V150-005`, `#95`)**:
+  - Passed `repeatedTestFailures` into `computeSuggestedStages` in `src/sdd/adaptive-scope.ts` so repeated verification failures (`--test-failures=2`) on small 1-file diffs activate `plan` + `review` and set `requiresPlanRevision: true`.
+- **Ignored AIW-managed paths in auto-lane classification (`V150-002`, `#92`)**:
+  - Filtered AIW-managed directories (`.aiw/`, `.agents/`, `.claude/`, `.cursor/`, `.gemini/`, `.context/adrs/INDEX.md`) from `classifyAutoLane` and `normalizeFiles` so freshly installed repos do not misclassify untracked adapter files as user changes.
+
 ## [1.4.1] - 2026-12-07
 
 Benchmark-driven efficiency and low-overhead defaults derived from the 37-run empirical benchmark on `v1.4.0` (`docs/embedding-benchmark-v1.4.md`).
