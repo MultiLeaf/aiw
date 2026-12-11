@@ -96,7 +96,7 @@ export const HELP_OUTPUT = [
   "  aiw task <start|status|escalate|evidence> [--ticket=TEAM-123|--issue=42|--no-ticket] [--auto|--lane=adaptive|--lane=light --lane-reason=text] [--compact]",
   "  aiw brainstorm | prd | spec | adr | plan | pr [--open [--base=branch] [--draft] [--dry-run]] | diagnosis | assess",
   "  aiw gate <stage> [--observe] [--triage] [--cmd=cmd] [--trim] [--compact] | approve <stage> | reject <stage> --reason=text | skip <stage> --reason=text",
-  "  aiw verify [--run|--cmd=cmd] [--trim|--raw] [--compact] [--json] | trace | digest | risk assess [--compact] | self-validate --ticket=TYPE-000",
+  "  aiw verify [--run|--cmd=cmd] [--all-packages] [--trim|--raw] [--compact] [--json] | trace | digest | risk assess [--compact] | self-validate --ticket=TYPE-000",
   "",
   "Project intelligence & sync:",
   "  aiw scan | map [--path=prefix] [--focus=file] [--budget=N] [--json] | confirm | recommend [--select=id,id] | generate | sync [--preview|--approve-plan=fp] [--all-skills] [--prune]",

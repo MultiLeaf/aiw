@@ -90,6 +90,8 @@ export type AdaptiveScopeInput = {
   acknowledgedScope?: AcknowledgedScope;
   /** Number of consecutive verification/test failures observed in this task. */
   testFailures?: number;
+  /** Downstream monorepo workspace packages that depend on the changed files (from repo-map blast radius). */
+  crossPackageDependents?: string[];
 };
 
 export type AdaptiveScopeAction = "stay" | "propose_escalation" | "delegate_fast_assessor";
@@ -416,6 +418,8 @@ export function evaluateDeterministicScope(
   }
 
   // Evaluate deterministic Red triggers (clear escalation, 0 LLM tokens).
+  const dependentPkgs = [...new Set((input.crossPackageDependents ?? []).filter(Boolean))].sort();
+  const effectiveModules = [...new Set([...modules, ...dependentPkgs])].sort();
   const redReasons: string[] = [];
   if (config.escalateOnHighRisk && criticalCategories.length > 0) {
     redReasons.push(`High-risk category detected: ${criticalCategories.join(", ")}`);
@@ -429,6 +433,10 @@ export function evaluateDeterministicScope(
     redReasons.push(
       `Cross-module footprint (${modules.length} modules: ${modules.join(", ")}) reached red threshold (>= ${config.minRedModules})`,
     );
+  } else if (dependentPkgs.length > 0 && effectiveModules.length >= config.minRedModules) {
+    redReasons.push(
+      `Cross-package blast radius affects ${effectiveModules.length} package(s) (downstream: ${dependentPkgs.join(", ")})`,
+    );
   }
   if (testFailures >= config.maxTestFailuresBeforeEscalate) {
     redReasons.push(
@@ -440,7 +448,7 @@ export function evaluateDeterministicScope(
     const { suggestedStages, reviewDepth, requiresPlanRevision } = computeSuggestedStages({
       phase: input.phase,
       nonTestFilesCount: nonTestFiles.length,
-      modulesCount: modules.length,
+      modulesCount: effectiveModules.length,
       riskTier: risk.tier,
       criticalCategories,
       needsDesign: false,
@@ -515,7 +523,7 @@ export function evaluateDeterministicScope(
 
   // Evaluate deterministic Green triggers (clear stay, 0 LLM tokens).
   const withinGreenFiles = nonTestFiles.length <= config.maxGreenFiles;
-  const withinGreenModules = modules.length <= config.maxGreenModules;
+  const withinGreenModules = effectiveModules.length <= config.maxGreenModules;
   const noUntestedHigh = risk.tier !== "high";
   if (withinGreenFiles && withinGreenModules && noUntestedHigh) {
     return {
@@ -538,7 +546,7 @@ export function evaluateDeterministicScope(
     };
   }
 
-  // Otherwise: Gray zone (3-4 files, 2 modules, or untested_regression without critical risk).
+  // Otherwise: Gray zone (3-4 files, 2 modules, cross-package blast radius, or untested_regression without critical risk).
   const grayReasons: string[] = [];
   if (!withinGreenFiles) {
     grayReasons.push(
@@ -547,7 +555,9 @@ export function evaluateDeterministicScope(
   }
   if (!withinGreenModules) {
     grayReasons.push(
-      `Module count (${modules.length}: ${modules.join(", ")}) is in the gray zone (${config.maxGreenModules + 1}-${config.minRedModules - 1})`,
+      dependentPkgs.length > 0
+        ? `Cross-package blast radius affects downstream package(s): ${dependentPkgs.join(", ")}`
+        : `Module count (${modules.length}: ${modules.join(", ")}) is in the gray zone (${config.maxGreenModules + 1}-${config.minRedModules - 1})`,
     );
   }
   if (risk.tier === "high" && criticalCategories.length === 0) {
