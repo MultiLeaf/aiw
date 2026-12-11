@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { scanProject } from "./scanner.js";
 import { buildFacts, type EvidenceFact } from "./evidence.js";
+import { findPolyglotSubAppManifests, parsePnpmWorkspacePatterns } from "./workspaces.js";
 
 export type Tool = { name: string; command?: string };
 export type ProjectModule = {
@@ -171,13 +172,60 @@ export async function profileProject(root: string): Promise<ProjectProfile> {
   const files = scan.files;
   const moduleManifests = files.filter((file) => /(^|\/)package\.json$/.test(file));
   const packageDirectories = moduleManifests.map((file) => dirname(file));
-  const modules = await Promise.all(
+  const nodeModules = await Promise.all(
     moduleManifests
       .filter((file) => dirname(file) !== ".")
       .map((file) =>
         profileModule(root, file, files, scan.evidence, undefined, packageDirectories),
       ),
   );
+  const nodeDirSet = new Set(nodeModules.map((item) => item.path));
+  const polyglotModules: ProjectModule[] = [];
+  for (const subApp of findPolyglotSubAppManifests(files)) {
+    if (nodeDirSet.has(subApp.dir)) continue;
+    nodeDirSet.add(subApp.dir);
+    let raw: string;
+    try {
+      raw = await readFile(join(root, subApp.manifestPath), "utf8");
+    } catch {
+      raw = "";
+    }
+    if (subApp.ecosystem === "python") {
+      const name = raw.match(/^\s*name\s*=\s*["']([^"']+)["']/m)?.[1]?.trim() ?? subApp.dir;
+      polyglotModules.push({
+        path: subApp.dir,
+        name,
+        runtime: { languages: ["python"] },
+        frameworks: [],
+        packageManager: files.includes(`${subApp.dir}/uv.lock`) ? "uv" : "pip",
+        quality: {},
+        testing: { name: "pytest", command: "pytest" },
+      });
+    } else if (subApp.ecosystem === "go") {
+      const name = raw.match(/^\s*module\s+(\S+)/m)?.[1]?.trim() ?? subApp.dir;
+      polyglotModules.push({
+        path: subApp.dir,
+        name,
+        runtime: { languages: ["go"] },
+        frameworks: [],
+        packageManager: "go",
+        quality: {},
+        testing: { name: "go-test", command: "go test ./..." },
+      });
+    } else if (subApp.ecosystem === "rust") {
+      const name = raw.match(/^\s*name\s*=\s*["']([^"']+)["']/m)?.[1]?.trim() ?? subApp.dir;
+      polyglotModules.push({
+        path: subApp.dir,
+        name,
+        runtime: { languages: ["rust"] },
+        frameworks: [],
+        packageManager: "cargo",
+        quality: {},
+        testing: { name: "cargo-test", command: "cargo test" },
+      });
+    }
+  }
+  const modules = [...nodeModules, ...polyglotModules].sort((a, b) => a.path.localeCompare(b.path));
   const rootModule = await profileModule(
     root,
     "package.json",
@@ -216,9 +264,33 @@ export async function profileProject(root: string): Promise<ProjectProfile> {
     : hasDependency(manifest, "jest")
       ? "jest"
       : undefined;
-  const workspaces = Array.isArray(manifest.workspaces)
+  const pkgWorkspaces = Array.isArray(manifest.workspaces)
     ? manifest.workspaces
     : (manifest.workspaces?.packages ?? []);
+  let pnpmWorkspaces: string[] = [];
+  if (files.includes("pnpm-workspace.yaml")) {
+    try {
+      pnpmWorkspaces = parsePnpmWorkspacePatterns(
+        await readFile(join(root, "pnpm-workspace.yaml"), "utf8"),
+      );
+    } catch {
+      pnpmWorkspaces = [];
+    }
+  }
+  const monorepoMarkers = [
+    ...(files.includes("turbo.json") ? ["turborepo"] : []),
+    ...(files.includes("nx.json") ? ["nx"] : []),
+  ];
+  const workspaces = [
+    ...new Set([
+      ...pkgWorkspaces,
+      ...pnpmWorkspaces,
+      ...monorepoMarkers,
+      ...(pkgWorkspaces.length === 0 && pnpmWorkspaces.length === 0 && modules.length > 1
+        ? modules.map((m) => m.path)
+        : []),
+    ]),
+  ];
   const profile: ProjectProfile = {
     runtime: { languages },
     frameworks,

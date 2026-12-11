@@ -4,6 +4,7 @@ import { normalizeTarget } from "../adapters/adapter.js";
 import { serializeAdapterCapabilities } from "../adapters/adapter-contract.js";
 import { resolveStageArtifact } from "../sdd/artifact-paths.js";
 import { parseProjectProfile } from "../intelligence/profile.js";
+import { resolveScopedVerificationCommands } from "../intelligence/workspaces.js";
 import {
   detectRunner,
   persistRawCheckLog,
@@ -289,6 +290,7 @@ function handleVerify({ args, root, aiw, fs }: CommandContext): CommandResult {
     ?.slice(6)
     ?.trim();
   const runDetected = args.includes("--run");
+  const allPackages = args.includes("--all-packages");
   const useRaw = args.includes("--raw");
   const json = args.includes("--json");
   const runnerRaw = args
@@ -304,43 +306,71 @@ function handleVerify({ args, root, aiw, fs }: CommandContext): CommandResult {
   const runner = runnerRaw as TrimRunner | undefined;
 
   if (cmdArg || runDetected) {
-    const commands: string[] = [];
+    type PlannedCheck = { command: string; cwd: string; label: string; packagePath?: string };
+    const checks: PlannedCheck[] = [];
     if (cmdArg) {
-      commands.push(cmdArg);
+      checks.push({ command: cmdArg, cwd: root, label: "verify" });
     } else {
       const profilePath = join(aiw, "profile.yml");
       if (fs.exists(profilePath)) {
         try {
           const profile = parseProjectProfile(fs.read(profilePath));
-          if (profile.testing?.command) commands.push(profile.testing.command);
-          if (profile.quality.linter?.command) commands.push(profile.quality.linter.command);
+          const changed = collectWorkingTreeChanges(root) ?? [];
+          const scoped = resolveScopedVerificationCommands(root, profile, changed, { allPackages });
+          if (scoped && scoped.length > 0) {
+            checks.push(...scoped);
+          } else {
+            if (profile.testing?.command) {
+              checks.push({ command: profile.testing.command, cwd: root, label: "verify-test" });
+            }
+            if (profile.quality.linter?.command) {
+              checks.push({
+                command: profile.quality.linter.command,
+                cwd: root,
+                label: "verify-lint",
+              });
+            }
+          }
         } catch {
           // Fall back to npm test below.
         }
       }
-      if (commands.length === 0) commands.push("npm test");
+      if (checks.length === 0) checks.push({ command: "npm test", cwd: root, label: "verify" });
     }
 
-    const reports: TrimmedOutputReport[] = [];
+    const reports: Array<TrimmedOutputReport & { packagePath?: string }> = [];
     const rawChunks: string[] = [];
     let failed = false;
-    for (let i = 0; i < commands.length; i += 1) {
-      const command = commands[i];
+    for (let i = 0; i < checks.length; i += 1) {
+      const check = checks[i];
       const exec = executeTrimmedCheck(
-        root,
+        check.cwd,
         aiw,
         fs,
-        command,
-        commands.length === 1 ? "verify" : `verify-${i + 1}`,
+        check.command,
+        checks.length === 1 ? "verify" : check.label || `verify-${i + 1}`,
         { ...(runner ? { runner } : {}) },
       );
-      reports.push(exec.report);
+      reports.push({
+        ...exec.report,
+        ...(check.packagePath ? { packagePath: check.packagePath } : {}),
+      });
       rawChunks.push(exec.rawOutput);
       if (exec.exitCode !== 0) failed = true;
     }
 
+    const scopedPackages = [
+      ...new Set(reports.map((r) => r.packagePath).filter((p): p is string => Boolean(p))),
+    ];
     if (json) {
-      const payload = reports.length === 1 ? reports[0] : { passed: !failed, checks: reports };
+      const payload =
+        reports.length === 1 && scopedPackages.length === 0
+          ? reports[0]
+          : {
+              passed: !failed,
+              ...(scopedPackages.length > 0 ? { scopedPackages } : {}),
+              checks: reports,
+            };
       const serialized = JSON.stringify(payload, null, 2);
       return failed
         ? { exitCode: 1, output: serialized, error: `Verification command failed.` }
@@ -348,7 +378,9 @@ function handleVerify({ args, root, aiw, fs }: CommandContext): CommandResult {
     }
     const output = useRaw
       ? rawChunks.join("\n---\n")
-      : reports.map((r) => r.formatted).join("\n\n");
+      : reports
+          .map((r) => (r.packagePath ? `[pkg: ${r.packagePath}]\n${r.formatted}` : r.formatted))
+          .join("\n\n");
     return failed
       ? { exitCode: 1, output, error: reports.find((r) => !r.passed)?.formatted ?? output }
       : { exitCode: 0, output };

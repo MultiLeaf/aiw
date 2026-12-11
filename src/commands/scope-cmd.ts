@@ -48,7 +48,14 @@ function formatScopeEvaluationCompact(
     `risk=${evaluation.riskTier}`,
     `review=${evaluation.reviewDepth}`,
     ...(blastRadius
-      ? [`blast=${blastRadius.dependentModules.length}m/${blastRadius.dependentFiles.length}f`]
+      ? [
+          `blast=${blastRadius.dependentModules.length}m/${blastRadius.dependentFiles.length}f`,
+          ...(blastRadius.crossPackage
+            ? [
+                `pkgs=${blastRadius.directPackages?.length ?? 0}+${blastRadius.dependentPackages?.length ?? 0}`,
+              ]
+            : []),
+        ]
       : []),
   ].join(" | ");
   if (evaluation.action === "propose_escalation") {
@@ -231,6 +238,9 @@ export async function handleScope(ctx: CommandContext): Promise<CommandResult> {
         currentActiveStages,
         acknowledgedScope,
         testFailures,
+        ...(blastRadius?.dependentPackages?.length
+          ? { crossPackageDependents: blastRadius.dependentPackages }
+          : {}),
       },
       {
         config,

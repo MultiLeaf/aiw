@@ -2,6 +2,15 @@ import { join, posix } from "node:path";
 import { parseDocument, stringify } from "yaml";
 import type { FileSystem } from "../core/types.js";
 import { deriveModuleKey } from "../sdd/adaptive-scope.js";
+import {
+  discoverWorkspacePackages,
+  findOwningPackagePath,
+  parseTsConfigAliases,
+  resolveTsConfigAliasCandidates,
+  resolveWorkspaceImportCandidates,
+  type TsConfigAliasRule,
+  type WorkspacePackage,
+} from "./workspaces.js";
 
 export const REPO_MAP_PATH = "repo-map.yml";
 export const DEFAULT_REPO_MAP_BUDGET_CHARS = 6000;
@@ -30,6 +39,10 @@ export type RepoMapFileEntry = {
   module: string;
   symbols: string[];
   imports: string[];
+  /** Files re-exported via barrel statements (`export * from ...`, `export { ... } from ...`). */
+  reexports?: string[];
+  /** Owning workspace package path when inside a monorepo package (e.g. `packages/shared`). */
+  packagePath?: string;
 };
 
 export type RepoMapModuleSummary = {
@@ -44,6 +57,8 @@ export type RepoMap = {
   schema: 1;
   fileCount: number;
   moduleCount: number;
+  /** Discovered workspace package paths (empty for single-package repos). */
+  packages?: string[];
   modules: RepoMapModuleSummary[];
   files: RepoMapFileEntry[];
 };
@@ -70,6 +85,9 @@ export type RepoMapBlastRadius = {
   dependsOnModules: string[];
   dependentModules: string[];
   dependentFiles: string[];
+  directPackages?: string[];
+  dependentPackages?: string[];
+  crossPackage?: boolean;
   summary: string;
 };
 
@@ -195,15 +213,13 @@ export function extractFileSymbols(filePath: string, content: string): string[] 
   return [];
 }
 
-function resolveRelativeImport(
-  fromFile: string,
-  specifier: string,
+function resolveCandidatePath(
+  rawTarget: string,
   fileLookup: ReadonlySet<string>,
 ): string | undefined {
-  const dir = posix.dirname(fromFile);
-  const rawTarget = posix.normalize(posix.join(dir, specifier));
-  if (fileLookup.has(rawTarget)) return rawTarget;
-  const stem = rawTarget.replace(/\.(?:[cm]?js|jsx|ts|tsx)$/i, "");
+  const normalized = rawTarget.replaceAll("\\", "/").replace(/^\.\//, "");
+  if (fileLookup.has(normalized)) return normalized;
+  const stem = normalized.replace(/\.(?:[cm]?js|jsx|ts|tsx)$/i, "");
   const candidates = [
     `${stem}.ts`,
     `${stem}.tsx`,
@@ -222,12 +238,46 @@ function resolveRelativeImport(
   return undefined;
 }
 
-function extractRelativeImports(
+function resolveRelativeImport(
+  fromFile: string,
+  specifier: string,
+  fileLookup: ReadonlySet<string>,
+): string | undefined {
+  const dir = posix.dirname(fromFile);
+  const rawTarget = posix.normalize(posix.join(dir, specifier));
+  return resolveCandidatePath(rawTarget, fileLookup);
+}
+
+function resolveSpecifier(
+  fromFile: string,
+  specifier: string,
+  fileLookup: ReadonlySet<string>,
+  aliasRules: readonly TsConfigAliasRule[],
+  workspacePackages: readonly WorkspacePackage[],
+): string | undefined {
+  if (specifier.startsWith(".")) {
+    return resolveRelativeImport(fromFile, specifier, fileLookup);
+  }
+  for (const aliasCandidate of resolveTsConfigAliasCandidates(fromFile, specifier, aliasRules)) {
+    const match = resolveCandidatePath(aliasCandidate, fileLookup);
+    if (match) return match;
+  }
+  for (const pkgCandidate of resolveWorkspaceImportCandidates(specifier, workspacePackages)) {
+    const match = resolveCandidatePath(pkgCandidate, fileLookup);
+    if (match) return match;
+  }
+  return undefined;
+}
+
+function extractImportsAndReexports(
   filePath: string,
   content: string,
   fileLookup: ReadonlySet<string>,
-): string[] {
+  aliasRules: readonly TsConfigAliasRule[],
+  workspacePackages: readonly WorkspacePackage[],
+): { imports: string[]; reexports: string[] } {
   const resolved = new Set<string>();
+  const reexported = new Set<string>();
   const ext = fileExtension(filePath);
   if (
     ext === ".ts" ||
@@ -237,12 +287,24 @@ function extractRelativeImports(
     ext === ".mjs" ||
     ext === ".cjs"
   ) {
+    // Match imports, re-exports (`export * from`, `export * as x from`, `export { ... } from`), and require()
     for (const match of content.matchAll(
-      /(?:(?:import|export)\s+(?:[^"'`]*?\s+from\s+)?|require\s*\(\s*)["'](\.[^"']+)["']/g,
+      /(?:(import|export)\s+(?:[^"'`;]*?\s+from\s+)?|require\s*\(\s*)["']([^"']+)["']/g,
     )) {
-      if (!match[1]) continue;
-      const target = resolveRelativeImport(filePath, match[1], fileLookup);
-      if (target && target !== filePath) resolved.add(target);
+      const keyword = match[1];
+      const specifier = match[2];
+      if (!specifier) continue;
+      const target = resolveSpecifier(
+        filePath,
+        specifier,
+        fileLookup,
+        aliasRules,
+        workspacePackages,
+      );
+      if (target && target !== filePath) {
+        resolved.add(target);
+        if (keyword === "export") reexported.add(target);
+      }
     }
   } else if (ext === ".py") {
     for (const match of content.matchAll(/^\s*from\s+(\.[A-Za-z0-9_.]*)\s+import\s+/gm)) {
@@ -254,11 +316,15 @@ function extractRelativeImports(
       if (target && target !== filePath) resolved.add(target);
     }
   }
-  return [...resolved].sort();
+  return {
+    imports: [...resolved].sort(),
+    reexports: [...reexported].sort(),
+  };
 }
 
 /**
- * Build a deterministic, zero-Ollama structural repository map (exports + cross-module dependency graph).
+ * Build a deterministic, zero-Ollama structural repository map (exports + cross-module dependency graph),
+ * resolving relative imports, barrel re-exports, `tsconfig.json` `paths` aliases, and monorepo workspace imports.
  */
 export async function buildRepoMap(
   files: readonly string[],
@@ -266,11 +332,23 @@ export async function buildRepoMap(
   options: { includeTests?: boolean } = {},
 ): Promise<RepoMap> {
   const includeTests = options.includeTests === true;
-  const normalizedFiles = files
-    .map((file) => file.replaceAll("\\", "/").replace(/^\.\//, ""))
-    .filter((file) => isMappableCodeFile(file, includeTests))
-    .sort();
+  const allNormalized = files.map((file) => file.replaceAll("\\", "/").replace(/^\.\//, "")).sort();
+  const normalizedFiles = allNormalized.filter((file) => isMappableCodeFile(file, includeTests));
   const fileLookup = new Set(normalizedFiles);
+
+  // Discover tsconfig.json path aliases & monorepo workspace packages cleanly offline
+  const aliasRules: TsConfigAliasRule[] = [];
+  for (const file of allNormalized) {
+    if (
+      posix.basename(file) === "tsconfig.json" ||
+      /^tsconfig\..+\.json$/.test(posix.basename(file))
+    ) {
+      const content = await readContent(file);
+      if (content) aliasRules.push(...parseTsConfigAliases(file, content));
+    }
+  }
+  const workspacePackages = await discoverWorkspacePackages(allNormalized, readContent);
+  const workspacePackagePaths = workspacePackages.map((pkg) => pkg.path);
 
   const entries: RepoMapFileEntry[] = [];
   const moduleFiles = new Map<string, number>();
@@ -288,15 +366,30 @@ export async function buildRepoMap(
   for (const file of normalizedFiles) {
     const content = await readContent(file);
     if (content === undefined) continue;
-    const mod = deriveModuleKey(file);
+    const pkgPath = findOwningPackagePath(file, workspacePackagePaths);
+    const mod = pkgPath ?? deriveModuleKey(file);
     ensureModule(mod);
     const symbols = extractFileSymbols(file, content);
-    const imports = extractRelativeImports(file, content, fileLookup);
-    entries.push({ path: file, module: mod, symbols, imports });
+    const { imports, reexports } = extractImportsAndReexports(
+      file,
+      content,
+      fileLookup,
+      aliasRules,
+      workspacePackages,
+    );
+    entries.push({
+      path: file,
+      module: mod,
+      symbols,
+      imports,
+      ...(reexports.length > 0 ? { reexports } : {}),
+      ...(pkgPath ? { packagePath: pkgPath } : {}),
+    });
     moduleFiles.set(mod, (moduleFiles.get(mod) ?? 0) + 1);
     moduleExports.set(mod, (moduleExports.get(mod) ?? 0) + symbols.length);
     for (const target of imports) {
-      const targetMod = deriveModuleKey(target);
+      const targetPkg = findOwningPackagePath(target, workspacePackagePaths);
+      const targetMod = targetPkg ?? deriveModuleKey(target);
       if (targetMod !== mod) {
         ensureModule(targetMod);
         moduleDeps.get(mod)!.add(targetMod);
@@ -317,6 +410,7 @@ export async function buildRepoMap(
     schema: 1,
     fileCount: entries.length,
     moduleCount: modules.length,
+    ...(workspacePackagePaths.length > 0 ? { packages: workspacePackagePaths } : {}),
     modules,
     files: entries,
   };
@@ -351,17 +445,28 @@ export function parseRepoMap(text: string): RepoMap {
   });
   const files: RepoMapFileEntry[] = raw.files.map((item) => {
     const entry = item as Record<string, unknown>;
+    const reexports = Array.isArray(entry.reexports) ? entry.reexports.map(String) : undefined;
+    const packagePath =
+      typeof entry.packagePath === "string" && entry.packagePath.trim()
+        ? entry.packagePath.trim()
+        : undefined;
     return {
       path: String(entry.path ?? ""),
       module: String(entry.module ?? ""),
       symbols: Array.isArray(entry.symbols) ? entry.symbols.map(String) : [],
       imports: Array.isArray(entry.imports) ? entry.imports.map(String) : [],
+      ...(reexports && reexports.length > 0 ? { reexports } : {}),
+      ...(packagePath ? { packagePath } : {}),
     };
   });
+  const packages = Array.isArray(raw.packages)
+    ? raw.packages.map(String).filter(Boolean)
+    : undefined;
   return {
     schema: 1,
     fileCount: files.length,
     moduleCount: modules.length,
+    ...(packages && packages.length > 0 ? { packages } : {}),
     modules,
     files,
   };
@@ -378,7 +483,8 @@ export function loadRepoMap(fs: FileSystem, aiwPath: string): RepoMap | undefine
 }
 
 /**
- * Compute structural cross-module blast radius for a set of planned or changed files.
+ * Compute structural cross-module (and cross-package) blast radius for a set of planned
+ * or changed files, expanding transitively through barrel re-exports (`export * from`).
  */
 export function computeBlastRadius(
   map: RepoMap,
@@ -389,9 +495,30 @@ export function computeBlastRadius(
       .map((file) => file.trim().replaceAll("\\", "/").replace(/^\.\//, ""))
       .filter(Boolean),
   );
+  const packagePaths = map.packages ?? [];
+  const fileByPath = new Map(map.files.map((entry) => [entry.path, entry]));
+
+  // Expand targets transitively through barrel re-export files (cycle-safe)
+  const effectiveTargets = new Set(normalizedTargets);
+  let expanded = true;
+  while (expanded) {
+    expanded = false;
+    for (const entry of map.files) {
+      if (effectiveTargets.has(entry.path)) continue;
+      if (entry.reexports?.some((reexp) => effectiveTargets.has(reexp))) {
+        effectiveTargets.add(entry.path);
+        expanded = true;
+      }
+    }
+  }
+
   const directModulesSet = new Set<string>();
+  const directPackagesSet = new Set<string>();
   for (const file of normalizedTargets) {
-    directModulesSet.add(deriveModuleKey(file));
+    const entry = fileByPath.get(file);
+    const pkg = entry?.packagePath ?? findOwningPackagePath(file, packagePaths);
+    if (pkg) directPackagesSet.add(pkg);
+    directModulesSet.add(entry?.module ?? pkg ?? deriveModuleKey(file));
   }
   const moduleByName = new Map(map.modules.map((m) => [m.module, m]));
   const dependsOn = new Set<string>();
@@ -406,23 +533,48 @@ export function computeBlastRadius(
     .filter(
       (entry) =>
         !normalizedTargets.has(entry.path) &&
-        entry.imports.some((imp) => normalizedTargets.has(imp)),
+        entry.imports.some((imp) => effectiveTargets.has(imp)),
     )
     .map((entry) => entry.path)
     .sort();
 
+  const dependentPackagesSet = new Set<string>();
+  for (const depFile of dependentFiles) {
+    const entry = fileByPath.get(depFile);
+    const pkg = entry?.packagePath ?? findOwningPackagePath(depFile, packagePaths);
+    if (pkg && !directPackagesSet.has(pkg)) dependentPackagesSet.add(pkg);
+  }
+  for (const revMod of dependentModules) {
+    if (packagePaths.includes(revMod) && !directPackagesSet.has(revMod)) {
+      dependentPackagesSet.add(revMod);
+    }
+  }
+
   const directModules = [...directModulesSet].sort();
   const dependsOnModules = [...dependsOn].sort();
   const revModules = [...dependentModules].sort();
+  const directPackages = [...directPackagesSet].sort();
+  const dependentPackages = [...dependentPackagesSet].sort();
+  const crossPackage =
+    packagePaths.length > 0 && (directPackages.length > 1 || dependentPackages.length > 0);
+
+  const pkgNote = crossPackage
+    ? ` | cross-package: ${directPackages.join(", ")} -> ${dependentPackages.length ? dependentPackages.join(", ") : "multiple packages"}`
+    : directPackages.length === 1
+      ? ` | intra-package: ${directPackages[0]}`
+      : "";
   const summary =
     revModules.length > 0 || dependentFiles.length > 0
-      ? `Blast radius: ${directModules.join(", ")} -> depended on by ${revModules.length} module(s) [${revModules.join(", ") || "same module"}] (${dependentFiles.length} direct importer file(s))`
-      : `Blast radius: contained in ${directModules.join(", ") || "none"} (0 external dependent modules)`;
+      ? `Blast radius: ${directModules.join(", ")} -> depended on by ${revModules.length} module(s) [${revModules.join(", ") || "same module"}] (${dependentFiles.length} direct importer file(s))${pkgNote}`
+      : `Blast radius: contained in ${directModules.join(", ") || "none"} (0 external dependent modules)${pkgNote}`;
   return {
     directModules,
     dependsOnModules,
     dependentModules: revModules,
     dependentFiles,
+    ...(directPackages.length > 0 ? { directPackages } : {}),
+    ...(dependentPackages.length > 0 ? { dependentPackages } : {}),
+    ...(packagePaths.length > 0 ? { crossPackage } : {}),
     summary,
   };
 }
