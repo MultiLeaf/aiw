@@ -449,4 +449,144 @@ describe("dashboard", () => {
       await dashboard.close();
     }
   });
+
+  it("renders v1.6+ context hygiene, skill router, review loops, raw logs, and interactive updates with strict CSRF & path confinement", async () => {
+    const fs = memoryFileSystem({
+      "/project/.aiw/manifest.yml":
+        "schema: 1\nproject:\n  name: hygiene-demo\ntarget:\n  active: claude\npolicies:\n  artifact_language: en\n",
+      "/project/.aiw/ownership.yml": "schema: 1\nfiles: []\n",
+      "/project/.aiw/lock.yml": "schema: 1\npackages:\n",
+      "/project/.aiw/update-cache.yml":
+        "schema: 1\ncheckedAt: 2026-12-10T18:00:00.000Z\nchannel: stable\ncliLatest: 9.9.9\n",
+      "/project/.aiw/checkpoints/active-skill.yml":
+        "schema: 1\nskill: security-review\nmode: read-only\nallowedTools:\n  - Read\n  - Grep\nloadedAt: 2026-12-10T18:00:00.000Z\n",
+      "/project/.aiw/checkpoints/orchestration-plan-42.yml":
+        'schema: 1\nplan: plan-42\nresults:\n  - id: TASK-001\n    status: completed\n    detail: "approved"\n    iterations: 2\n    reviewVerdict: pass\n    reviewerAgent: codex\n    blockerCount: 0\n  - id: TASK-002\n    status: blocked\n    detail: "max iterations reached"\n    iterations: 2\n    reviewVerdict: fail\n    circuitBreaker: review_iterations_exhausted\n    escalatedToHuman: true\nwallClockMs: 4200\n',
+      "/project/.aiw/logs/verify-vitest-1.log":
+        "FAIL src/auth.test.ts\nAssertionError: expected 401 to be 200\n",
+      "/project/AGENTS.md": "# Project Context\n\nKeep code clean.\n",
+      "/project/secret.txt": "TOP_SECRET_OUTSIDE_LOGS\n",
+    });
+
+    const execute = vi.fn(async (args: string[]) => {
+      if (args[0] === "update" && args[1] === "apply" && args.includes("--dry-run")) {
+        return { exitCode: 0, output: "updated: 2\nprune preview: 1 legacy on-demand skill(s)" };
+      }
+      if (args[0] === "update" && args[1] === "check") {
+        return { exitCode: 0, output: "updates=UPDATES | cli=1.6.0->9.9.9" };
+      }
+      return { exitCode: 0, output: "Update applied\npruned legacy on-demand skills: 1" };
+    });
+
+    const dashboard = await startDashboard("/project", fs, execute);
+    try {
+      const htmlRes = await fetch(dashboard.url);
+      expect(htmlRes.status).toBe(200);
+      const html = await htmlRes.text();
+      expect(html).not.toContain("<script");
+      expect(html).toContain("Updates available (");
+      expect(html).toContain("Updates &amp; Lifecycle");
+      expect(html).toContain("Static Context Budget &amp; Prompt-Cache");
+      expect(html).toContain("Scoped Skill Router &amp; Eval Health");
+      expect(html).toContain("Active Skill Guard: <code>security-review</code>");
+      expect(html).toContain("Bounded Review Loops &amp; Verification Logs");
+      expect(html).toContain("plan-42");
+      expect(html).toContain("review_iterations_exhausted");
+      expect(html).toContain("human-escalation");
+      expect(html).toContain("verify-vitest-1.log");
+      expect(html).toContain("AssertionError: expected 401 to be 200");
+
+      // Path-confined raw log API
+      const okLog = await fetch(`${dashboard.url}/api/log?name=verify-vitest-1.log`);
+      expect(okLog.status).toBe(200);
+      const okLogJson = (await okLog.json()) as { exists: boolean; content: string };
+      expect(okLogJson.exists).toBe(true);
+      expect(okLogJson.content).toContain("FAIL src/auth.test.ts");
+
+      const traversalLog = await fetch(
+        `${dashboard.url}/api/log?name=${encodeURIComponent("../../secret.txt")}`,
+      );
+      expect(traversalLog.status).toBe(400);
+
+      const missingLog = await fetch(`${dashboard.url}/api/log?name=does-not-exist.log`);
+      expect(missingLog.status).toBe(404);
+
+      // Updates API & CSRF/Origin checks
+      const updatesApi = await fetch(`${dashboard.url}/api/updates`);
+      expect(updatesApi.status).toBe(200);
+      const updatesJson = (await updatesApi.json()) as {
+        updates: { cliUpdateAvailable: boolean; cliLatest: string };
+      };
+      expect(updatesJson.updates.cliUpdateAvailable).toBe(true);
+      expect(updatesJson.updates.cliLatest).toBe("9.9.9");
+
+      const badCsrf = await fetch(`${dashboard.url}/updates/apply`, {
+        method: "POST",
+        headers: {
+          Origin: dashboard.url,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ csrf: "0".repeat(64), prune: "true" }),
+        redirect: "manual",
+      });
+      expect(badCsrf.status).toBe(403);
+      expect(execute).not.toHaveBeenCalled();
+
+      const badOrigin = await fetch(`${dashboard.url}/updates/check`, {
+        method: "POST",
+        headers: {
+          Origin: "https://evil.example",
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ csrf: dashboard.csrfToken }),
+        redirect: "manual",
+      });
+      expect(badOrigin.status).toBe(400);
+
+      // Valid POST /updates/check
+      const checkRes = await fetch(`${dashboard.url}/updates/check`, {
+        method: "POST",
+        headers: {
+          Origin: dashboard.url,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ csrf: dashboard.csrfToken }),
+        redirect: "manual",
+      });
+      expect(checkRes.status).toBe(303);
+      expect(execute).toHaveBeenCalledWith(["update", "check", "--remote", "--compact"]);
+
+      // Valid POST /updates/preview stores dry-run preview in HTML
+      const previewRes = await fetch(`${dashboard.url}/updates/preview`, {
+        method: "POST",
+        headers: {
+          Origin: dashboard.url,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ csrf: dashboard.csrfToken, prune: "true" }),
+        redirect: "manual",
+      });
+      expect(previewRes.status).toBe(303);
+      expect(execute).toHaveBeenCalledWith(["update", "apply", "--dry-run", "--prune"]);
+
+      const htmlWithPreview = await (await fetch(dashboard.url)).text();
+      expect(htmlWithPreview).toContain("Upgrade dry-run preview");
+      expect(htmlWithPreview).toContain("prune preview: 1 legacy on-demand skill(s)");
+
+      // Valid POST /updates/apply delegates and clears preview
+      const applyRes = await fetch(`${dashboard.url}/updates/apply`, {
+        method: "POST",
+        headers: {
+          Origin: dashboard.url,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ csrf: dashboard.csrfToken, prune: "true" }),
+        redirect: "manual",
+      });
+      expect(applyRes.status).toBe(303);
+      expect(execute).toHaveBeenCalledWith(["update", "apply", "--prune"]);
+    } finally {
+      await dashboard.close();
+    }
+  });
 });
