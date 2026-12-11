@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { parseDocument } from "yaml";
 import { renderSkillForTarget, type SkillLane } from "../adapters/skill-compiler.js";
 import { TARGETS, type FileSystem, type HumanApprovalStage } from "../core/types.js";
+import { loadInstalledPackSkillTestSuites } from "../packages/pack-manager.js";
 import {
   discoverCatalogSkills,
   evaluateSkillToolPermission,
@@ -580,12 +581,19 @@ export function evaluateSkills(
 
   // 5. Declarative trigger precision & recall evaluation
   const defaultProjectSuitePath = join(aiw, "eval/skill-tests.yml");
+  const packSuites = loadInstalledPackSkillTestSuites(fs, aiw).flatMap((content) => {
+    try {
+      return parseSkillTriggerSuitesYaml(content);
+    } catch {
+      return [];
+    }
+  });
   const projectSuites =
     options.customSuites ??
     (fs.exists(defaultProjectSuitePath)
       ? parseSkillTriggerSuitesYaml(fs.read(defaultProjectSuitePath))
       : []);
-  const allSuites = [...BUNDLED_SKILL_TRIGGER_SUITES, ...projectSuites];
+  const allSuites = [...BUNDLED_SKILL_TRIGGER_SUITES, ...packSuites, ...projectSuites];
   const catalogById = new Map(targetSkills.map((s) => [s.id, s]));
   const triggerOutcomes: SkillTriggerOutcome[] = [];
   let tp = 0;

@@ -174,7 +174,7 @@ Closes the post-`v1.6.0` adoption, visibility, and scale gaps: unified configura
   - Scope `aiw verify --run` and `aiw gate --cmd` to packages affected by the active diff (with `--all-packages` opt-out) and teach `aiw scope check` to distinguish intra-package changes from cross-package blast radius (`shared/` → downstream apps).
   - Upgrade `src/intelligence/repo-map.ts` (`aiw map`) to resolve `tsconfig.json` `paths` aliases, barrel re-exports (`export * from`), and workspace package imports while staying `<250ms` offline with zero Ollama dependency.
   - _Acceptance:_ monorepo fixtures correctly scope verification to affected packages, compute cross-package blast radius accurately, and resolve `tsconfig` path aliases + barrel re-exports in unit and CLI integration tests.
-- [ ] **V170-004** Team Skill Authoring Scaffolder (`aiw skills init`) & v1.6 Pack Contracts.
+- [x] **V170-004** Team Skill Authoring Scaffolder (`aiw skills init`) & v1.6 Pack Contracts.
   - Add `aiw skills init <name> [--exposure=core|on-demand] [--mode=read-only|write] [--stages=...] [--paths=...]` generating a compliant neutral `SKILL.md` with valid v1.6 frontmatter plus matching trigger test cases in `.aiw/eval/skill-tests.yml`.
   - Extend `aiw pack` validation and `aiw skills test` so curated and team-authored stack packs can ship scoped v1.6 skills with verified trigger suites and permission contracts.
   - _Acceptance:_ newly scaffolded skills immediately pass `aiw skills test --compact` and compile cleanly across all 7 target adapters without manual edits.

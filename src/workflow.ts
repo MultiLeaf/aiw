@@ -106,7 +106,7 @@ export const HELP_OUTPUT = [
   "Packages, skills & policy:",
   "  aiw registry [--search=query] [--stacks] [--remote[=url]] [--private=name] | registry configure --file=path [--replace]",
   "  aiw pack <list|install|update|remove> [stack|pack-id] [--remote[=url]] [--allow=network:external] [--json]",
-  "  aiw skills <list|load|clear|test|search|inspect|install|check|update> [options]",
+  "  aiw skills <init|list|load|clear|test|search|inspect|install|check|update> [options]",
   "  aiw package <validate|resolve|audit|verify> [--package=path] [--checksum=sha256]",
   "  aiw validate [--package=path] | resolve --package=path | update <check|apply|config> [--remote] [--prune] [--dry-run] [--compact] [--json]",
   "  aiw policy <init|check|approve> [--file=path] [--package=path] [--paths=...] | policy check-tool --tool=<name> [--from-hook] | preset --file=path [--replace]",
