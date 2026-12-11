@@ -4,6 +4,39 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-11
+
+**Lifecycle Updates, Monorepo Intelligence, v1.6 Dashboard & Live Multi-Harness Validation**: unified update detection and safe upgrades (`aiw update <check|apply|config>` + `--prune`), full `v1.6+` observability and interactive updates in `aiw ui`, workspace-aware verification and alias/barrel-resolving `repo-map` v2, team skill authoring (`aiw skills init`) with `v1.6` pack contracts, internal command modularization (`<500` LOC) with `0` audit advisories, and a 16-run live coding-agent benchmark across Codex and Antigravity (`docs/live-agent-benchmark-v1.7.md`).
+
+### Added
+
+- **Unified Update Detection, Safe Upgrade & Configurable Auto-Check (`V170-001`, `#104`)**:
+  - Added `src/packages/update-checker.ts` and `aiw update <check|apply|config>` detecting 4 update sources in one report: local offline workspace drift (running CLI vs `.aiw/manifest.yml`/`.aiw/lock.yml`, stale hooks/rules, orphaned legacy skills), latest `@multileaf/ai-workflow` on npm, newer stack pack versions, and external skills/packages in `.aiw/lock.yml`.
+  - Persisted configurable update policy under `updates` in `.aiw/settings.yml` (`mode: auto-check | notify | manual | off`, default `auto-check`, `24h` TTL in gitignored `.aiw/update-cache.yml`, `1.5s` timeout, silent offline fallback, automatic suppression under `CI=true`, `AIW_NO_UPDATE_CHECK=1`, `--no-update-check`, or `--json`).
+  - Added `--prune` cleanup in `aiw update apply` and `aiw sync` to remove orphaned legacy on-demand skills from target directories, plus discrete 1-line update/drift notices in `aiw status`, `aiw doctor`, and `aiw next`.
+- **`aiw ui` v1.6+ Upgrade (`V170-002`, `#105`)**:
+  - Added `src/ui/dashboard-hygiene-model.ts` and `src/ui/dashboard-hygiene.ts` surfacing Static Context Budget (`aiw context audit`), Scoped Skill Router catalog + active guard + `aiw skills test` health, Bounded Review Loops with path-confined `.aiw/logs/` raw log viewer (`GET /api/log?name=...`), and an interactive **Updates Available** badge/panel (`GET /api/updates`, CSRF/Origin-protected `POST /updates/check|preview|apply`) with zero inline JS and strict `default-src 'none'` CSP.
+- **Monorepo / Multi-Package Awareness & `repo-map` v2 (`V170-003`, `#106`)**:
+  - Added `src/intelligence/workspaces.ts` detecting `pnpm-workspace.yaml`, `package.json` `workspaces`, `turbo.json`, `nx.json`, and polyglot sub-app directories during `aiw scan`.
+  - Upgraded `src/intelligence/repo-map.ts` to resolve JSONC `tsconfig.json` `paths` aliases, workspace package imports, and transitive barrel re-exports (`export * from`), computing `directPackages`, `dependentPackages`, and `crossPackage` blast radius.
+  - Scoped `aiw verify --run` to packages affected by the active diff (with `--all-packages` opt-out) and wired cross-package blast radius into `aiw scope check`.
+- **Team Skill Authoring Scaffolder & v1.6 Pack Contracts (`V170-004`, `#107`)**:
+  - Added `src/sdd/skill-scaffolder.ts` and `aiw skills init <name> [--exposure=core|on-demand] [--mode=read-only|write] [--stages=...] [--paths=...]` scaffolding compliant neutral `SKILL.md` files plus trigger test suites in `.aiw/eval/skill-tests.yml`.
+  - Extended `src/packages/pack-manager.ts`, `src/sdd/skill-router.ts`, and `src/eval/skill-eval.ts` so installed stack packs ship validated scoped `v1.6` skills and declarative trigger test suites.
+- **Live End-to-End Coding-Agent Benchmark & Skill-Router Tuning (`V170-006`, `#109`)**:
+  - Added reproducible live multi-harness benchmark runner (`scripts/live-agent-bench-v1.7.mjs`) and published `docs/live-agent-benchmark-v1.7.md` covering 16 live runs across Codex (`codex-cli`) and Antigravity (`agy`) plus a `PreToolUse` `--from-hook` enforcement probe (`6/6` pass, `0` FP, `0` FN).
+  - Added a prompt-cache-stable `## Scoped skills (on-demand)` pointer in generated `root-context.md` (`src/intelligence/generator.ts`) and `renderAiInit` (`src/adapters/adapter.ts`), lifting T1 spontaneous `aiw skills load` recall from `0%` to `100%` across both harnesses while cutting total live tokens by `-29.5%` and wall-clock time by `-31.6%` vs Legacy `--all-skills`.
+
+### Changed
+
+- **Internal Command Modularization (`V170-005`, `#108`)**:
+  - Split `src/commands/packages-policy.ts` (`1,078 → 356` LOC) with `src/commands/skills-cmd.ts` and `src/commands/policy-cmd.ts`, and split `src/commands/sdd-artifacts.ts` (`894 → 330` LOC) with `src/commands/verify-cmd.ts` and `src/commands/gate-cmd.ts`, bringing all command modules back under `<500` LOC while preserving all CLI behaviors and architecture boundaries.
+
+### Fixed
+
+- **Dependency Hygiene (`V170-005`, `#108`)**:
+  - Resolved the low-severity `minimatch` advisory via `npm audit fix` (`npm audit` now reports `0` vulnerabilities).
+
 ## [1.6.0] - 2026-12-10
 
 **Scoped Context Hygiene, Progressive Skill Router & Bounded Adversarial Orchestration**: progressive 4-core-skill exposure (`-81%` global startup index overhead), static context budget auditing (`aiw context audit`), deterministic failure-log output trimming (`aiw verify` / `aiw gate`), bounded clean-context adversarial review loops (`aiw orchestrate --review-loop`), automated skill regression testing (`aiw skills test`), lean onboarding docs, and Benchmark v3 validation (`docs/context-hygiene-benchmark-v1.6.md`).
