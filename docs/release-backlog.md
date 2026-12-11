@@ -182,7 +182,7 @@ Closes the post-`v1.6.0` adoption, visibility, and scale gaps: unified configura
   - Split oversized command modules back under the `<500` LOC maintainability threshold (`src/commands/packages-policy.ts` → `skills-cmd.ts`, `policy-cmd.ts`, `packages-cmd.ts`; `src/commands/sdd-artifacts.ts` → `verify-gate-cmd.ts`, `sdd-artifacts.ts`) while preserving all CLI behaviors and `src/architecture.test.ts` boundaries.
   - Resolve the low-severity `minimatch` advisory (`npm audit fix`) and verify `npm audit` reports `0` vulnerabilities.
   - _Acceptance:_ refactored modules stay `<500` LOC each, `npm run check` and `src/architecture.test.ts` pass with zero regressions, and `npm audit` is clean.
-- [ ] **V170-006** Live End-to-End Coding-Agent Benchmark (`v1.6/v1.7` vs `v1.4` vs Baseline).
+- [x] **V170-006** Live End-to-End Coding-Agent Benchmark (`v1.6/v1.7` vs `v1.4` vs Baseline). ([Live Coding-Agent Benchmark Report v1.7](live-agent-benchmark-v1.7.md))
   - Run a reproducible multi-task live benchmark across real coding harnesses measuring spontaneous `aiw skills load` discovery rate under 4 core skills, `PreToolUse` skill-guard false positives/negatives, real provider `cache-read` vs `fresh-input` USD cost, and defect detection.
   - Tune `ai-init` / `aiw next` skill-router pointers based on empirical findings and publish the report in `docs/live-agent-benchmark-v1.7.md`.
   - _Acceptance:_ live benchmark data documents real-harness skill-load recall, cache-hit stability, and cost deltas, with any discovered prompt/routing friction fixed and covered by regression tests.

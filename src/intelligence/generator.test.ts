@@ -72,6 +72,9 @@ describe("project resource generator", () => {
     expect(rule).toContain("--refresh");
     expect(rule).toMatch(/grep|rg/);
     const rootContext = files.get("generated/context/root-context.md");
+    expect(rootContext).toContain("## Scoped skills (on-demand)");
+    expect(rootContext).toContain(`${AIW_CLI_INVOCATION} skills load <name>`);
+    expect(rootContext).toContain(`${AIW_CLI_INVOCATION} skills list --compact`);
     expect(rootContext).toContain("## Semantic search (managed by AI Workflow)");
     expect(rootContext).toContain(`${AIW_CLI_INVOCATION} task status`);
     expect(rootContext).toContain(`${AIW_CLI_INVOCATION} mcp install`);
@@ -79,7 +82,7 @@ describe("project resource generator", () => {
     expect(rootContext).not.toContain("`aiw ");
     expect(rootContext).toContain("--refresh");
     expect(rootContext).toContain("avoid unprompted doc/changelog churn");
-    expect((rootContext ?? "").length).toBeLessThan(1050);
+    expect((rootContext ?? "").length).toBeLessThan(1450);
   });
 
   it("omits the semantic-retrieval rule and root-context section when semantic mapping is disabled", () => {
@@ -89,8 +92,9 @@ describe("project resource generator", () => {
     );
     expect(filesDefault.has("generated/rules/semantic-retrieval.md")).toBe(false);
     const defaultRoot = filesDefault.get("generated/context/root-context.md") ?? "";
+    expect(defaultRoot).toContain("## Scoped skills (on-demand)");
     expect(defaultRoot).not.toContain("## Semantic search");
-    expect(defaultRoot.length).toBeLessThan(680);
+    expect(defaultRoot.length).toBeLessThan(1100);
     const filesDisabled = new Map<string, string>();
     generateProjectResources(
       profile,
