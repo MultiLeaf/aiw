@@ -23,6 +23,7 @@ AI Workflow is a portable, spec-driven development system for AI coding agents. 
 ## Efficiency, quality & governance
 
 - [Token Efficiency](token-efficiency.md) — standing-context benchmarks, `aiw context audit`, usage sidecar, heartbeat cache-TTL, and cost attribution.
+- [Live End-to-End Coding-Agent Benchmark (`v1.7.0`)](live-agent-benchmark-v1.7.md) — 16-run live evaluation across Codex and Antigravity validating progressive skill exposure, Scoped Skill Router tuning, `PreToolUse` skill-guard enforcement, and real token/cache-hit/latency deltas.
 - [Context Hygiene & Skill Router Benchmark (`v1.6.0`)](context-hygiene-benchmark-v1.6.md) — empirical `v1.5.0` vs `v1.6.0` evaluation of startup static context tax, skill router savings, trimmed verification loops, and bounded adversarial review.
 - [Adaptive Workflow Engine Benchmark (`v1.5.0`)](adaptive-benchmark-v1.5.md) — empirical comparison of Baseline vs `adaptive` vs `full` lanes, compaction recovery, and seeded defect detection.
 - [Embedding & AIW Empirical Benchmark (`v1.4.0`)](embedding-benchmark-v1.4.md) — 37-run cross-model evaluation (`GLM 5.4`, `Claude Sonnet 5.5`, `GPT 6 Luna`) comparing baseline, AIW+BM25, and AIW+embeddings.
