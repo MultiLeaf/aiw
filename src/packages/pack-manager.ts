@@ -1,7 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { renderResourcePath } from "../adapters/adapter.js";
+import {
+  parseSkillDocument,
+  renderResourcePath,
+  renderSkillForTarget,
+} from "../adapters/adapter.js";
+import { TARGETS, type FileSystem, type Target } from "../core/types.js";
 import type { BootstrapResource } from "./bundled-resources.js";
 import { parseLock, resolvePackage, serializeLock, type LockedPackage } from "./lockfile.js";
 import {
@@ -24,7 +29,6 @@ import {
   validateRemoteRegistryUrl,
   type RegistryPackage,
 } from "./registry.js";
-import type { FileSystem, Target } from "../core/types.js";
 
 const packageBase = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
@@ -41,6 +45,12 @@ export type InstalledPackInfo = {
   resources: Record<ResourceType, string[]>;
 };
 
+export type PackSkillContractReport = {
+  total: number;
+  validated: number;
+  issues: string[];
+};
+
 export type PackInstallResult = {
   id: string;
   slug: string;
@@ -50,6 +60,7 @@ export type PackInstallResult = {
   integrity: string;
   filesWritten: number;
   resources: Record<ResourceType, string[]>;
+  skillContracts?: PackSkillContractReport;
 };
 
 export type PackUpdateEntry = {
@@ -269,6 +280,8 @@ export async function installCuratedPack(
   );
   writeLockEntry(fs, aiw, lockEntry);
 
+  const skillContracts = validatePackSkillContracts(fs, packDir, installedContract);
+
   return {
     id: installedContract.id,
     slug,
@@ -278,6 +291,7 @@ export async function installCuratedPack(
     integrity,
     filesWritten: resourceFiles.size + 1,
     resources: summarizeResources(installedContract),
+    skillContracts,
   };
 }
 
@@ -408,6 +422,113 @@ export function loadInstalledProjectPacks(
     }
   }
   return resources;
+}
+
+/**
+ * V170-004: validate v1.6 skill frontmatter, index ceiling, and 7-target adapter
+ * compilation contracts for every skill shipped inside a stack pack.
+ */
+export function validatePackSkillContracts(
+  fs: FileSystem,
+  packDir: string,
+  contract: PackageContract,
+): PackSkillContractReport {
+  const issues: string[] = [];
+  let validated = 0;
+  for (const skill of contract.resources.skills) {
+    const source = resolve(packDir, skill.path);
+    const rel = relative(packDir, source);
+    if (rel === ".." || rel.startsWith(`..${sep}`) || !fs.exists(source)) {
+      issues.push(`${skill.id}: missing or unsafe skill path ${skill.path}`);
+      continue;
+    }
+    const raw = fs.read(source);
+    const parsed = parseSkillDocument(raw, skill.id);
+    const skillIssues: string[] = [];
+    const name = (parsed.metadata.name ?? skill.id).trim();
+    const description = (parsed.metadata.description ?? "").trim();
+    const indexTokens = Math.ceil(`- ${name}: ${description}`.length / 4);
+    if (!parsed.body.trim()) {
+      skillIssues.push("body is empty");
+    }
+    if (indexTokens > 90) {
+      skillIssues.push(`index metadata (~${indexTokens} tok) exceeds 90-token ceiling`);
+    }
+    const maxTokens = parsed.metadata.limits?.maxTokens ?? 4000;
+    const bodyTokens = Math.ceil(parsed.body.length / 4);
+    if (bodyTokens > maxTokens) {
+      skillIssues.push(`body (~${bodyTokens} tok) exceeds limits.maxTokens (${maxTokens})`);
+    }
+    for (const target of TARGETS) {
+      const compiled = renderSkillForTarget(target, skill.id, raw);
+      if (target !== "universal" && /^(?:exposure|scope|limits|allowedMcp):/m.test(compiled)) {
+        skillIssues.push(`target '${target}' leaked unsupported frontmatter`);
+        break;
+      }
+    }
+    if (skillIssues.length > 0) {
+      issues.push(`${skill.id}: ${skillIssues.join("; ")}`);
+    } else {
+      validated += 1;
+    }
+  }
+  return { total: contract.resources.skills.length, validated, issues };
+}
+
+/** Discover raw skill entries shipped inside installed `.aiw/packs/<slug>/` directories. */
+export function loadInstalledPackSkills(
+  fs: FileSystem,
+  aiw: string,
+): Array<{ id: string; path: string; content: string }> {
+  const packsRoot = join(aiw, PACKS_DIRECTORY);
+  if (!fs.exists(packsRoot) || !fs.list) return [];
+  const slugs = fs
+    .list(packsRoot)
+    .filter(
+      (entry) => SLUG_PATTERN.test(entry) && fs.exists(join(packsRoot, entry, "package.yaml")),
+    )
+    .sort();
+  const entries: Array<{ id: string; path: string; content: string }> = [];
+  for (const slug of slugs) {
+    const dir = join(packsRoot, slug);
+    try {
+      const manifest = fs.read(join(dir, "package.yaml"));
+      const contract = validatePackageContract(manifest, (relPath) =>
+        fs.exists(join(dir, relPath)),
+      );
+      for (const skill of contract.resources.skills) {
+        const source = resolve(dir, skill.path);
+        const rel = relative(dir, source).split(sep).join("/");
+        if (rel === ".." || rel.startsWith("../") || !fs.exists(source)) continue;
+        entries.push({
+          id: skill.id,
+          path: `.aiw/${PACKS_DIRECTORY}/${slug}/${rel}`,
+          content: fs.read(source),
+        });
+      }
+    } catch {
+      // Ignore invalid pack directories during catalog discovery.
+    }
+  }
+  return entries;
+}
+
+/** Load optional `eval/skill-tests.yml` contents shipped by installed stack packs. */
+export function loadInstalledPackSkillTestSuites(fs: FileSystem, aiw: string): string[] {
+  const packsRoot = join(aiw, PACKS_DIRECTORY);
+  if (!fs.exists(packsRoot) || !fs.list) return [];
+  const slugs = fs
+    .list(packsRoot)
+    .filter((entry) => SLUG_PATTERN.test(entry))
+    .sort();
+  const contents: string[] = [];
+  for (const slug of slugs) {
+    const suitePath = join(packsRoot, slug, "eval", "skill-tests.yml");
+    if (fs.exists(suitePath) && (!fs.pathType || fs.pathType(suitePath) === "file")) {
+      contents.push(fs.read(suitePath));
+    }
+  }
+  return contents;
 }
 
 export { checksumPackage, DEFAULT_CURATED_REGISTRY_URL };

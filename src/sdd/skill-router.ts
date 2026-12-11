@@ -12,6 +12,7 @@ import {
 } from "../adapters/skill-compiler.js";
 import type { FileSystem, HumanApprovalStage } from "../core/types.js";
 import { loadBundledResources } from "../packages/bundled-resources.js";
+import { loadInstalledPackSkills } from "../packages/pack-manager.js";
 
 export type CatalogSkill = {
   id: string;
@@ -196,6 +197,14 @@ export function discoverCatalogSkills(
         );
       }
     }
+  }
+
+  for (const packSkill of loadInstalledPackSkills(fs, aiw)) {
+    if (byId.has(packSkill.id)) continue;
+    byId.set(
+      packSkill.id,
+      buildCatalogEntry(packSkill.id, packSkill.content, "installed", packSkill.path),
+    );
   }
 
   if (includeBundled) {

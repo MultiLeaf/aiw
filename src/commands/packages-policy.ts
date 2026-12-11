@@ -22,6 +22,7 @@ import {
   writeActiveSkillGuard,
   type ActiveSkillGuard,
 } from "../sdd/skill-router.js";
+import { scaffoldTeamSkill } from "../sdd/skill-scaffolder.js";
 import {
   evaluateSkills,
   formatSkillEvalReport,
@@ -134,6 +135,58 @@ async function handleSkills({
   services,
 }: CommandContext): Promise<CommandResult> {
   const action = args[1];
+  if (action === "init") {
+    const name = args.slice(2).find((arg) => !arg.startsWith("-"));
+    if (!name) {
+      return {
+        exitCode: 1,
+        error:
+          "Usage: aiw skills init <name> [--exposure=core|on-demand] [--mode=read-only|write] [--lanes=adaptive,full] [--stages=stage1,stage2] [--paths=glob1,glob2] [--description=text] [--max-tokens=1200] [--force] [--json]",
+      };
+    }
+    const readOpt = (prefix: string): string | undefined =>
+      args
+        .slice(2)
+        .find((arg) => arg.startsWith(prefix))
+        ?.slice(prefix.length);
+    const csv = (raw: string | undefined): string[] | undefined =>
+      raw
+        ? raw
+            .split(",")
+            .map((v) => v.trim())
+            .filter(Boolean)
+        : undefined;
+    const maxTokensRaw = readOpt("--max-tokens=");
+    const maxTokens = maxTokensRaw !== undefined ? Number(maxTokensRaw) : undefined;
+    try {
+      const result = scaffoldTeamSkill(fs, aiw, {
+        id: name,
+        description: readOpt("--description="),
+        exposure: readOpt("--exposure=") as "core" | "on-demand" | undefined,
+        mode: readOpt("--mode=") as "read-only" | "write" | undefined,
+        lanes: csv(readOpt("--lanes=")) as SkillLane[] | undefined,
+        stages: csv(readOpt("--stages=")) as HumanApprovalStage[] | undefined,
+        paths: csv(readOpt("--paths=")),
+        allowedTools: csv(readOpt("--tools=")),
+        ...(maxTokens !== undefined ? { maxTokens } : {}),
+        force: args.includes("--force"),
+      });
+      if (args.includes("--json")) {
+        return { exitCode: 0, output: JSON.stringify(result, null, 2) };
+      }
+      return {
+        exitCode: 0,
+        output: [
+          `Scaffolded v1.6 skill '${result.id}' (${result.exposure}, mode=${result.mode}):`,
+          `- Skill: ${result.skillPath}`,
+          `- Trigger tests: ${result.testSuitePath}`,
+          `Verify with: aiw skills test --skill=${result.id} --compact`,
+        ].join("\n"),
+      };
+    } catch (error) {
+      return { exitCode: 1, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
   if (action === "list") {
     const stageRaw = args.find((arg) => arg.startsWith("--stage="))?.slice(8);
     if (stageRaw && !(APPROVAL_STAGES as readonly string[]).includes(stageRaw)) {
@@ -408,7 +461,8 @@ async function handleSkills({
   }
   return {
     exitCode: 1,
-    error: "Usage: aiw skills <list|load|clear|test|search|inspect|install|check|update> [options]",
+    error:
+      "Usage: aiw skills <init|list|load|clear|test|search|inspect|install|check|update> [options]",
   };
 }
 
