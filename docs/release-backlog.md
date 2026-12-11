@@ -178,7 +178,7 @@ Closes the post-`v1.6.0` adoption, visibility, and scale gaps: unified configura
   - Add `aiw skills init <name> [--exposure=core|on-demand] [--mode=read-only|write] [--stages=...] [--paths=...]` generating a compliant neutral `SKILL.md` with valid v1.6 frontmatter plus matching trigger test cases in `.aiw/eval/skill-tests.yml`.
   - Extend `aiw pack` validation and `aiw skills test` so curated and team-authored stack packs can ship scoped v1.6 skills with verified trigger suites and permission contracts.
   - _Acceptance:_ newly scaffolded skills immediately pass `aiw skills test --compact` and compile cleanly across all 7 target adapters without manual edits.
-- [ ] **V170-005** Internal Modularization & Dependency Hygiene.
+- [x] **V170-005** Internal Modularization & Dependency Hygiene.
   - Split oversized command modules back under the `<500` LOC maintainability threshold (`src/commands/packages-policy.ts` → `skills-cmd.ts`, `policy-cmd.ts`, `packages-cmd.ts`; `src/commands/sdd-artifacts.ts` → `verify-gate-cmd.ts`, `sdd-artifacts.ts`) while preserving all CLI behaviors and `src/architecture.test.ts` boundaries.
   - Resolve the low-severity `minimatch` advisory (`npm audit fix`) and verify `npm audit` reports `0` vulnerabilities.
   - _Acceptance:_ refactored modules stay `<500` LOC each, `npm run check` and `src/architecture.test.ts` pass with zero regressions, and `npm audit` is clean.
