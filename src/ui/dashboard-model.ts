@@ -37,6 +37,37 @@ import { parseTraceabilityGraph } from "../sdd/traceability.js";
 import { buildWorkflowSummary, type WorkflowSummaryModel } from "../sdd/workflow-lifecycle.js";
 import { listWorkflowSessions, resolveWorkflowFiles } from "../sdd/workflow-scope.js";
 import { workflowNextAction } from "../sdd/workflow-state.js";
+import type { StaticContextAuditReport } from "../context/static-context-audit.js";
+import {
+  API_LOG_MAX_BYTES,
+  buildContextHygieneModel,
+  buildReviewLoopsModel,
+  buildSkillRouterModel,
+  buildUpdatesStateModel,
+  isValidLogFilename,
+  listRawLogs,
+  readRawLogFile,
+  type DashboardRawLogEntry,
+  type DashboardReviewLoopRun,
+  type DashboardReviewLoopTask,
+  type DashboardSkillRouter,
+  type DashboardSkillSummary,
+  type DashboardUpdatePreview,
+  type DashboardUpdatesState,
+} from "./dashboard-hygiene-model.js";
+
+export {
+  API_LOG_MAX_BYTES,
+  isValidLogFilename,
+  readRawLogFile,
+  type DashboardRawLogEntry,
+  type DashboardReviewLoopRun,
+  type DashboardReviewLoopTask,
+  type DashboardSkillRouter,
+  type DashboardSkillSummary,
+  type DashboardUpdatePreview,
+  type DashboardUpdatesState,
+};
 
 export type DashboardFact = { key: string; value: string; state: string; confidence: string };
 export type DashboardRecommendation = { id: string; provider: string; selected: boolean };
@@ -122,6 +153,11 @@ export type DashboardModel = {
   telemetry?: TelemetrySummary;
   telemetryState?: DashboardTelemetryState;
   integrations?: DashboardIntegrations;
+  contextHygiene?: StaticContextAuditReport;
+  skillRouter?: DashboardSkillRouter;
+  reviewLoops?: DashboardReviewLoopRun[];
+  rawLogs?: DashboardRawLogEntry[];
+  updates?: DashboardUpdatesState;
 };
 export type DashboardCommand = (
   args: string[],
@@ -430,6 +466,12 @@ export function buildDashboardModel(root: string, fs: FileSystem): DashboardMode
     }
   }
 
+  const contextHygiene = buildContextHygieneModel(root, fs);
+  const skillRouter = buildSkillRouterModel(fs, aiw, hooks);
+  const reviewLoops = buildReviewLoopsModel(fs, aiw);
+  const rawLogs = listRawLogs(root, fs);
+  const updates = buildUpdatesStateModel(root, fs, aiw);
+
   return {
     project,
     target,
@@ -453,5 +495,10 @@ export function buildDashboardModel(root: string, fs: FileSystem): DashboardMode
         chunks: semanticChunks,
       },
     },
+    ...(contextHygiene ? { contextHygiene } : {}),
+    ...(skillRouter ? { skillRouter } : {}),
+    reviewLoops,
+    rawLogs,
+    ...(updates ? { updates } : {}),
   };
 }

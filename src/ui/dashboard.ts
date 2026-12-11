@@ -17,11 +17,15 @@ import {
 } from "./dashboard-http.js";
 import {
   API_ARTIFACT_MAX_BYTES,
+  API_LOG_MAX_BYTES,
   buildDashboardModel,
+  isValidLogFilename,
+  readRawLogFile,
   readStageArtifact,
   type DashboardCommand,
   type DashboardHandle,
   type DashboardSyncPreview,
+  type DashboardUpdatePreview,
 } from "./dashboard-model.js";
 import { escapeHtml, renderDashboard, type DashboardRenderOptions } from "./dashboard-render.js";
 
@@ -51,10 +55,12 @@ export async function startDashboard(
   const csrfToken = randomBytes(32).toString("hex");
   let notice = "";
   let latestSyncPreview: DashboardSyncPreview | null = null;
+  let latestUpdatePreview: DashboardUpdatePreview | null = null;
 
   const renderOptions = (): DashboardRenderOptions => ({
     csrfToken,
     syncPreview: latestSyncPreview,
+    updatePreview: latestUpdatePreview,
   });
 
   const handleActionError = (response: ServerResponse, error: unknown): void => {
@@ -179,6 +185,48 @@ export async function startDashboard(
       } catch {
         response.statusCode = 500;
         response.end(JSON.stringify({ error: "Dashboard project state is unsafe or unreadable." }));
+      }
+      return;
+    }
+
+    if (request.method === "GET" && pathname === "/api/updates") {
+      try {
+        const model = buildDashboardModel(root, fs);
+        response.setHeader("Content-Type", "application/json; charset=utf-8");
+        response.end(
+          JSON.stringify({
+            updates: model.updates ?? null,
+            preview: latestUpdatePreview,
+          }),
+        );
+      } catch {
+        response.statusCode = 500;
+        response.end(JSON.stringify({ error: "Dashboard update state is unreadable." }));
+      }
+      return;
+    }
+
+    if (request.method === "GET" && pathname === "/api/log") {
+      response.setHeader("Content-Type", "application/json; charset=utf-8");
+      const nameParam = parsedUrl.searchParams.get("name") ?? "";
+      if (!isValidLogFilename(nameParam)) {
+        response.statusCode = 400;
+        response.end(
+          JSON.stringify({ error: "Query parameter `name` must be a valid log filename." }),
+        );
+        return;
+      }
+      try {
+        const entry = readRawLogFile(root, fs, nameParam, API_LOG_MAX_BYTES);
+        if (!entry) {
+          response.statusCode = 404;
+          response.end(JSON.stringify({ error: `Raw log not found: ${nameParam}` }));
+          return;
+        }
+        response.end(JSON.stringify({ exists: true, ...entry }));
+      } catch {
+        response.statusCode = 500;
+        response.end(JSON.stringify({ error: "Raw log file is unsafe or unreadable." }));
       }
       return;
     }
@@ -403,6 +451,78 @@ export async function startDashboard(
         return {
           ok: result.exitCode === 0,
           notice: result.output ?? result.error ?? "Telemetry buffer purged.",
+        };
+      });
+      return;
+    }
+
+    if (request.method === "POST" && pathname === "/updates/check") {
+      await runPostAction(response, async () => {
+        assertSameOriginPost(request, expectedOrigin, "Update check");
+        const params = parseStrictForm(
+          await requestBody(request),
+          ["csrf"],
+          ["csrf"],
+          "Update check",
+        );
+        verifyCsrfToken(csrfToken, params.csrf);
+        const result = await execute(["update", "check", "--remote", "--compact"]);
+        return {
+          ok: result.exitCode === 0,
+          notice: result.output ?? result.error ?? "Update check completed.",
+        };
+      });
+      return;
+    }
+
+    if (request.method === "POST" && pathname === "/updates/preview") {
+      await runPostAction(response, async () => {
+        assertSameOriginPost(request, expectedOrigin, "Update preview");
+        const params = parseStrictForm(
+          await requestBody(request),
+          ["csrf", "prune"],
+          ["csrf"],
+          "Update preview",
+        );
+        verifyCsrfToken(csrfToken, params.csrf);
+        const prune = params.prune !== "false";
+        const cmd = ["update", "apply", "--dry-run", ...(prune ? ["--prune"] : [])];
+        const result = await execute(cmd);
+        if (result.exitCode === 0) {
+          latestUpdatePreview = {
+            prune,
+            output: result.output ?? "",
+            generatedAt: new Date().toISOString(),
+          };
+        }
+        return {
+          ok: result.exitCode === 0,
+          notice:
+            result.exitCode === 0
+              ? `Upgrade dry-run preview ready (${prune ? "with --prune" : "no prune"}).`
+              : (result.error ?? result.output ?? "Update preview failed."),
+        };
+      });
+      return;
+    }
+
+    if (request.method === "POST" && pathname === "/updates/apply") {
+      await runPostAction(response, async () => {
+        assertSameOriginPost(request, expectedOrigin, "Update apply");
+        const params = parseStrictForm(
+          await requestBody(request),
+          ["csrf", "prune"],
+          ["csrf"],
+          "Update apply",
+        );
+        verifyCsrfToken(csrfToken, params.csrf);
+        const prune = params.prune !== "false";
+        const cmd = ["update", "apply", ...(prune ? ["--prune"] : [])];
+        const result = await execute(cmd);
+        if (result.exitCode === 0) latestUpdatePreview = null;
+        return {
+          ok: result.exitCode === 0,
+          notice: result.output ?? result.error ?? "Safe upgrade applied.",
         };
       });
       return;

@@ -38,6 +38,23 @@ export function memoryFileSystem(initial: Record<string, string> = {}): MemoryFi
       directories.delete(path);
     },
     mkdir: (path) => addDirectory(path),
+    list: (path): string[] => {
+      const prefix = path.endsWith("/") ? path : `${path}/`;
+      const children = new Set<string>();
+      for (const filePath of files.keys()) {
+        if (!filePath.startsWith(prefix)) continue;
+        const rest = filePath.slice(prefix.length);
+        const child = rest.split("/", 1)[0];
+        if (child) children.add(child);
+      }
+      for (const dirPath of directories) {
+        if (!dirPath.startsWith(prefix)) continue;
+        const rest = dirPath.slice(prefix.length);
+        const child = rest.split("/", 1)[0];
+        if (child) children.add(child);
+      }
+      return [...children].sort();
+    },
     pathType: (path) =>
       files.has(path) ? "file" : directories.has(path) ? "directory" : "missing",
     realpath: (path) => path,
